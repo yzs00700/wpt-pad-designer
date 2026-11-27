@@ -154,7 +154,12 @@
 
   function buildLegend() {
     var box = el('legend'); if (!box) return;
-    var items = LAYERS.slice();
+    var items = LAYERS.map(function (l) {
+      if (l.k === 'alu' && VIEW.d) {
+        return { k: l.k, n: VIEW.d.aluType === 'heatsink' ? '散热器' : '铝板', c: l.c };
+      }
+      return l;
+    });
     if (VIEW.d && VIEW.d.shape === 'dd' && (VIEW.d.ddType || 'dd') === 'ddq') {
       items.push({ k: 'coilQ', n: 'Q 线圈', c: '#4da3ff' });
     }

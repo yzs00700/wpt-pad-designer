@@ -339,17 +339,26 @@
       });
       var lh = 19, total = items.length * lh;
       var y0 = Math.max(14, (VIEW.h - total) / 2 + lh / 2);
-      var lx = 14, valX = 152, lineX0 = 162;
+      var lx = 14;
+      var LBL_FONT = '11px ui-monospace,Consolas,"Microsoft YaHei",monospace';
       items.forEach(function (o, i) {
-        var y = y0 + i * lh;
+        var y = y0 + i * lh, lineX0;
         if (o.kind === 'title') {
-          drawPill(ctx, lx, y, o.name, 'left', o.name.indexOf('RX') >= 0 ? p.warn : p.blue, true);
+          var pw0 = drawPill(ctx, lx, y, o.name, 'left', o.name.indexOf('RX') >= 0 ? p.warn : p.blue, true);
+          lineX0 = lx + pw0 + 6;
         } else {
           ctx.fillStyle = LAYER_COL[o.k] || p.text;
           ctx.fillRect(lx, y - 4.5, 3, 9);
+          ctx.font = LBL_FONT;
           ctx.fillStyle = p.text; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           ctx.fillText(o.name, lx + 8, y + 0.5);
-          if (o.val) { ctx.textAlign = 'right'; ctx.fillText(o.val, valX, y + 0.5); }
+          var nw = ctx.measureText(o.name).width;
+          var vx = lx + 8 + nw + 6;
+          lineX0 = vx;
+          if (o.val) {
+            ctx.fillText(o.val, vx, y + 0.5);
+            lineX0 = vx + ctx.measureText(o.val).width + 8;
+          }
         }
         var s = project(o.p, cam.vp);
         if (s) {

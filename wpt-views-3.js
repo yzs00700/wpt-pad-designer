@@ -285,10 +285,10 @@
       }
       out += '</g>';
       trows.forEach(function (r, ri) {
-        var yy = ty0 + ri * rh, xx = tx0;
+        var yy = ty0 + ri * rh, xc = gx;
         for (var ci = 0; ci < 4; ci++) {
-          out += svgText(xx + cw[ci] / 2, yy, r[ci], 'middle', fs, ri === 0 ? P.tx : P.tx2, ri === 0 ? 700 : 500);
-          xx += cw[ci];
+          out += svgText(xc + cw[ci] / 2, yy, r[ci], 'middle', fs, ri === 0 ? P.tx : P.tx2, ri === 0 ? 700 : 500);
+          xc += cw[ci];
         }
       });
     }

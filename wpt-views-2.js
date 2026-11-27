@@ -250,7 +250,8 @@
         /* 同一引出半径，保证标注的上下顺序与层序一致 */
         var p = [-(d.DhousL || d.Dhous) * 0.485, (y0 + y1) / 2, 0];
         if (xf) p = xf(p);
-        labels.push({ p: p, text: LABEL_NAME[k] + ' ' + fmt(t, t < 1 ? 2 : 1), kind: 'layer', k: k });
+        var lnm = (k === 'alu') ? (d.aluType === 'heatsink' ? '散热器' : '铝板') : LABEL_NAME[k];
+        labels.push({ p: p, text: lnm + ' ' + fmt(t, t < 1 ? 2 : 1), kind: 'layer', k: k });
       }
     }
     var outY = Math.max(8, d.Dhous * 0.045);
