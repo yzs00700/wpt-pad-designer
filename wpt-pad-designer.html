@@ -220,7 +220,7 @@ body[data-theme="light"] .stage .xparamHead{background:rgba(255,255,255,.86);bor
 .xpRow{display:flex;justify-content:space-between;gap:16px;padding:2px 0;font-size:11px}
 .xpRow b{color:var(--tx);font-weight:600;font-variant-numeric:tabular-nums}
 .xpSep{height:1px;background:var(--line);margin:6px 0;opacity:.8}
-.xpLayer{display:grid;grid-template-columns:8px 44px 54px 1fr;gap:7px;align-items:center;padding:2.5px 0;font-size:11px}
+.xpLayer{display:grid;grid-template-columns:8px 42px 66px 1fr;gap:7px;align-items:center;padding:2.5px 0;font-size:11px}
 .xpDot{width:8px;height:8px;border-radius:2px}
 .xpLayer .nm{color:var(--tx)}
 .xpLayer .mt{color:var(--tx2)}
@@ -1097,12 +1097,14 @@ body.simLocked .side .sech:after{opacity:.85}
     <section class="sec">
       <div class="sech">冷却与环境<label class="secInstall" title="安装铝板 / 风冷散热"><input type="checkbox" id="aluOn" checked> 安装</label></div>
 
-      <div class="subhd"><i></i><span>铝板风冷</span></div>
+      <div class="subhd"><i></i><span>散热风冷</span></div>
       <div class="grp">
-        <label>铝板材质</label>
+        <label>材质选择</label>
         <select id="aluMat">
           <option value="1060">1060 纯铝 · 导热 234</option>
           <option value="6061">6061-T6 · 导热 167</option>
+          <option value="6063">6063-T5 · 导热 201</option>
+          <option value="6063t6">AL6063-T6 型材铝 · 导热 201</option>
           <option value="5052">5052 · 导热 138</option>
           <option value="3003">3003 · 导热 193</option>
           <option value="adc12">ADC12 压铸 · 导热 96</option>
@@ -3306,6 +3308,8 @@ const FER_MAT={
 const ALU_MAT={
   '1060':{n:'1060 纯铝',sig:3.55e7,k:234,rho:2705},
   '6061':{n:'6061-T6',sig:2.46e7,k:167,rho:2700},
+  '6063':{n:'6063-T5',sig:2.05e7,k:201,rho:2690},
+  '6063t6':{n:'AL6063-T6 型材铝',sig:3.00e7,k:201,rho:2690},
   '5052':{n:'5052',sig:1.90e7,k:138,rho:2680},
   '3003':{n:'3003',sig:2.00e7,k:193,rho:2730},
   adc12:{n:'ADC12 压铸',sig:1.10e7,k:96,rho:2700},
@@ -5955,6 +5959,12 @@ window.__xparamRender = function(d, pair){
   const body=document.getElementById('xparamBody'); if(!body) return;
   const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
   const shortMat=s=>{s=String(s||'').trim(); if(!s) return '—'; const a=s.split(/\s+/); return a[a.length-1];};
+  /* 材质牌号 */
+  const SHELL_G={fr4:'FR-4',pa66:'PA66-GF30',pps:'PPS-GF40',pc:'PC',abs:'ABS+PC'};
+  const ALU_G={'1060':'AL1060','6061':'AL6061-T6','6063':'AL6063-T5','6063t6':'AL6063-T6','5052':'AL5052','3003':'AL3003',adc12:'ADC12'};
+  const FER_G={pc95:'PC95',pc47:'PC47',n97:'3C97',smc:'SMC',amor:'1K101'};
+  const INS_G={pi:'PI',nomex:'Nomex',pet:'PET'};
+  const TIM_G={tape:'Tape-0.8',pad:'Pad-1.5',pot:'Potting-2.0'};
   const dimOf=(len,d1,t)=>((d.ferShape==='square')?(len+'×'+d1):('Ø'+d1))+(t!=null?'×'+t:'');
   const f2=state.fem, f3=state.fem3d;
   const sideName=d.side==='rx'?'RX 单侧':(d.side==='compare'?'TX/RX 对比':(d.side==='both'?'TX+RX 组合':'TX 单侧'));
@@ -5974,14 +5984,14 @@ window.__xparamRender = function(d, pair){
   rows.push(['2D 校核',(f2&&f2.L!=null)?('L '+(+f2.L).toFixed(2)+' µH'):'未运行']);
   rows.push(['3D 校核',(f3&&f3.L!=null)?('L '+(+f3.L).toFixed(2)+' µH'):'未运行']);
   const L=[];
-  if(d.shellOn!==false) L.push(['#7d9ab8','外壳',shortMat(d.shellName),dimOf(d.DhousL||d.Dhous,d.Dhous)+'×'+(+d.shell).toFixed(1)]);
-  L.push(['#d0863f','线圈','Cu',(d.shape==='dd'?(d.ddL+'×'+d.ddW):((d.shape==='sq'||d.shape==='rect')?(d.geomLout+'×'+d.geomWout):('Ø'+d.OD+'/Ø'+d.ID.toFixed(1))))+'×'+(+d.coilH).toFixed(2)]);
-  if(d.insOn!==false) L.push(['#31443c','绝缘','PI','Ø'+d.Dfer+'×'+(+d.ins).toFixed(2)]);
-  if(d.ferOn!==false) L.push(['#41535c','磁板',shortMat(d.ferName),dimOf(d.DferL||d.Dfer,d.Dfer,d.tf)]);
-  if(d.timOn!==false) L.push(['#6e8794','导热','TIM',d.timD+'×'+d.timL+'×'+(+d.tim).toFixed(2)]);
+  if(d.shellOn!==false) L.push(['#7d9ab8','外壳',SHELL_G[d.shellMat]||shortMat(d.shellName),dimOf(d.DhousL||d.Dhous,d.Dhous)+'×'+(+d.shell).toFixed(1)]);
+  L.push(['#d0863f','线圈','Cu-ETP',(d.shape==='dd'?(d.ddL+'×'+d.ddW):((d.shape==='sq'||d.shape==='rect')?(d.geomLout+'×'+d.geomWout):('Ø'+d.OD+'/Ø'+d.ID.toFixed(1))))+'×'+(+d.coilH).toFixed(2)]);
+  if(d.insOn!==false) L.push(['#31443c','绝缘',INS_G[d.insMat]||shortMat(d.insName),'Ø'+d.Dfer+'×'+(+d.ins).toFixed(2)]);
+  if(d.ferOn!==false) L.push(['#41535c','磁板',FER_G[d.ferMat]||shortMat(d.ferName),dimOf(d.DferL||d.Dfer,d.Dfer,d.tf)]);
+  if(d.timOn!==false) L.push(['#6e8794','导热',TIM_G[d.timMat]||shortMat(d.timName),d.timD+'×'+d.timL+'×'+(+d.tim).toFixed(2)]);
   if(d.aluOn!==false){
     const aH=(d.aluType==='heatsink')?((+d.ta)+(+d.finH)):(+d.ta);
-    L.push(['#b6c2ce',(d.aluType==='heatsink'?'散热器':'铝板'),shortMat(d.aluName),dimOf(d.DaluL||d.Dalu,d.Dalu,aH.toFixed(1))]);
+    L.push(['#b6c2ce',(d.aluType==='heatsink'?'散热器':'铝板'),ALU_G[d.aluMat]||shortMat(d.aluName),dimOf(d.DaluL||d.Dalu,d.Dalu,aH.toFixed(1))]);
   }
   let html='';
   rows.forEach(r=>{html+='<div class="xpRow"><span>'+esc(r[0])+'</span><b>'+esc(r[1])+'</b></div>';});
