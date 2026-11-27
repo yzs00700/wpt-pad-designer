@@ -201,23 +201,26 @@ input[readonly]{opacity:.72;cursor:default;background:var(--panel3);border-style
 .xsec:after{content:"真实比例";position:absolute;right:10px;top:5px;font-size:10px;color:rgba(239,91,82,.75);
   font-family:inherit;letter-spacing:.5px;pointer-events:none}
 /* 3D 区右上角：仿真设置参数（可折叠，瀑布式展开） */
-.xparam{position:absolute;right:12px;top:48px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;
+.xparam{position:absolute;right:12px;top:12px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;
   font:11px/1.5 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#b8c9da}
-.xparamHead{display:flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line);border-radius:99px;
-  background:rgba(12,18,24,.78);color:var(--tx2);cursor:pointer;font:600 10.5px/1.2 inherit;letter-spacing:.2px;
-  backdrop-filter:blur(5px);transition:.16s}
+.xparamHead{display:flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line);border-radius:7px;
+  background:var(--panel2);color:var(--tx2);cursor:pointer;font-size:11px;line-height:1.2;font-family:inherit;
+  transition:.16s}
 .xparamHead:hover{color:var(--brand);border-color:var(--brand2)}
 .xparam.open .xparamHead{color:var(--brand);border-color:var(--brand2)}
 .xparamArrow{display:inline-block;transition:transform .15s}
 .xparam.open .xparamArrow{transform:rotate(90deg)}
 .xparamBody{max-height:0;opacity:0;overflow:hidden;margin-top:0;padding:0 10px;border:1px solid transparent;border-radius:9px;
-  background:rgba(8,13,18,.92);backdrop-filter:blur(7px);box-shadow:0 8px 26px rgba(0,0,0,.35);min-width:236px;
+  background:rgba(20,26,33,.92);backdrop-filter:blur(7px);box-shadow:0 8px 26px rgba(0,0,0,.35);min-width:236px;
   transition:max-height .28s ease,opacity .2s ease,margin .2s ease,padding .2s ease}
 .xparam.open .xparamBody{max-height:300px;opacity:1;overflow:auto;margin-top:6px;padding:8px 10px;border-color:var(--line)}
-.xpRow{display:flex;justify-content:space-between;gap:16px;padding:2px 0;font-size:10.5px}
+/* 与左上角“立体/正视/侧视/顶视”按钮组保持同一视觉 */
+.stage .xparamHead{background:rgba(20,26,33,.82);border-color:rgba(90,112,134,.28);backdrop-filter:blur(4px)}
+body[data-theme="light"] .stage .xparamHead{background:rgba(255,255,255,.86);border-color:rgba(90,112,134,.24);color:#5a6d80}
+.xpRow{display:flex;justify-content:space-between;gap:16px;padding:2px 0;font-size:11px}
 .xpRow b{color:var(--tx);font-weight:600;font-variant-numeric:tabular-nums}
 .xpSep{height:1px;background:var(--line);margin:6px 0;opacity:.8}
-.xpLayer{display:grid;grid-template-columns:8px 44px 54px 1fr;gap:7px;align-items:center;padding:2.5px 0;font-size:10.5px}
+.xpLayer{display:grid;grid-template-columns:8px 44px 54px 1fr;gap:7px;align-items:center;padding:2.5px 0;font-size:11px}
 .xpDot{width:8px;height:8px;border-radius:2px}
 .xpLayer .nm{color:var(--tx)}
 .xpLayer .mt{color:var(--tx2)}
@@ -1193,7 +1196,6 @@ body.simLocked .side .sech:after{opacity:.85}
         <button data-v="side">侧视</button>
         <button data-v="top">顶视</button>
       </div>
-      <div class="chip"><span id="chipShape">圆形</span><span id="chipGap">间隙 30 mm</span></div>
       <div class="xparam" id="xparam">
         <button type="button" class="xparamHead" id="xparamHead" aria-expanded="false">仿真设置参数 <span class="xparamArrow">▸</span></button>
         <div class="xparamBody" id="xparamBody"></div>
@@ -4231,8 +4233,8 @@ function update(preserveResults){
 
   if($('shellMatTip')) $('shellMatTip').innerHTML=`<b>${d.shellName}</b> · k ${d.shellK} W/mK · 密度 ${d.shellRho} kg/m³；${d.shellTip}。线圈面不得用金属板。`;
   const pairView=(state.side||'both')==='both'||state.side==='compare';
-  $('chipShape').textContent=shapeName;
-  $('chipGap').textContent=pairView
+  if($('chipShape')) $('chipShape').textContent=shapeName;
+  if($('chipGap')) $('chipGap').textContent=pairView
     ? (`Z 间隙 ${d.gap} mm`+(d.delta>0.5?` · 偏心 ${d.delta.toFixed(0)} mm`:'')+(d.tilt>0.05?` · 倾斜 ${d.tilt.toFixed(1)}°`:''))
     : (d.side==='rx'?'RX 单侧':'TX 单侧');
   $('dimline').textContent='  '+(d.shape==='dd'?d.ddL+' × '+d.ddW+' mm':d.shape==='rect'?d.geomLout+' × '+d.geomWout+' / '+d.geomLin.toFixed(1)+' × '+d.geomWin.toFixed(1)+' mm':d.shape==='sq'?'□'+d.geomLout+' / □'+d.geomLin.toFixed(1)+' mm':'Ø'+d.OD+' / Ø'+d.ID.toFixed(1)+(d.autoInnerC?' 自动内径':''))+` · 单板 ${d.stack.toFixed(1)} mm`+(pairView?` · 总高 ${(2*d.stack+d.gap).toFixed(1)} mm`:'')+` · ${d.N} 匝 × ${d.bundleOD.toFixed(1)} mm · ${(d.freq/1000).toFixed(0)} kHz`+(d.shape==='dd'?` · ${shapeName}`:'');
