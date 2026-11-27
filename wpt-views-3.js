@@ -174,8 +174,10 @@
     var out = '';
     out += '<defs>' +
       '<pattern id="hatchAlu" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+      '<rect x="-10" y="-10" width="26" height="26" fill="' + P.alu + '"/>' +
       '<line x1="0" y1="0" x2="0" y2="6" stroke="#ffffff" stroke-opacity="0.13" stroke-width="0.8"/></pattern>' +
       '<pattern id="hatchFer" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">' +
+      '<rect x="-10" y="-10" width="25" height="25" fill="' + P.fer + '"/>' +
       '<line x1="0" y1="0" x2="0" y2="5" stroke="' + P.tile + '" stroke-opacity="0.10" stroke-width="0.8"/></pattern>' +
       '</defs>';
     out += line(minX - 8, 0, maxX + 8, 0, '#40505f', 0.7, '5 5');
