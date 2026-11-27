@@ -60,10 +60,10 @@
   var LAYERS = [
     { k: 'shell', n: '外壳', c: '#7d9ab8' },
     { k: 'coil',  n: '线圈', c: '#d0863f' },
-    { k: 'ins',   n: '绝缘层', c: '#31443c' },
+    { k: 'ins',   n: '绝缘', c: '#31443c' },
     { k: 'fer',   n: '磁板', c: '#41535c' },
-    { k: 'tim',   n: '绝缘导热层', c: '#6e8794' },
-    { k: 'alu',   n: '铝板/散热底板', c: '#b6c2ce' },
+    { k: 'tim',   n: '导热', c: '#6e8794' },
+    { k: 'alu',   n: '散热器/铝板', c: '#b6c2ce' },
     { k: 'fin',   n: '散热筋', c: '#93a0ac' }
   ];
   var LAYER_COL = {}, LABEL_NAME = {};
