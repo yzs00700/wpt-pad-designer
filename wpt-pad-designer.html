@@ -5101,7 +5101,8 @@ function poll3d(){
         runThermal=!!($('thermalOpt')&&$('thermalOpt').checked);
       }else if(j.status==='cancelled'){
         $('stat3d').className='stat err';
-        $('stat3d').textContent='■ 已中止 · 已终止 3D 子进程与 AEDT；可修改参数后重新仿真';
+        const why=(j.cancel_note&&/失联|页面/.test(j.cancel_note))?'（页面失联超时自动取消）':'';
+        $('stat3d').textContent='■ 已中止'+why+' · 已终止 3D 子进程与 AEDT；可修改参数后重新仿真';
         simDoneShow('已中止','3D 已停止，AEDT 已关闭',true,7000);
       }else{
         $('stat3d').className='stat err';
@@ -5129,6 +5130,10 @@ function poll3d(){
   tick();
   job3dTimer=setInterval(tick,2000);
 }
+document.addEventListener('visibilitychange',()=>{
+  /* 从后台切回时立即拉一次状态，避免定时器被节流漏掉完成事件 */
+  if(document.visibilityState==='visible' && job3d && job3d!=='posting'){ poll3d(); }
+});
 function render3d(r){
   state.fem3d=r;
   const f=v=>v==null?'—':(+v).toFixed(2);
