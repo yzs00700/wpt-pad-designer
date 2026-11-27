@@ -331,9 +331,10 @@
       });
     } else if (VIEW.ann && !topish) {
       /* 固定左中标注：名称左对齐、厚度右对齐；引线先水平直线、再斜线指向模型 */
-      var items = [];
+      var items = [], titles = [];
       VIEW.labels.forEach(function (l) {
         var t = String(l.text || '');
+        if (l.kind === 'title') { titles.push({ text: t }); return; }
         var m = t.match(/^(.*?)\s+([\d.]+)$/);
         items.push({ name: m ? m[1] : t, val: m ? m[2] : '', k: l.k, kind: l.kind, p: l.p });
       });
@@ -379,6 +380,15 @@
           ctx.fillStyle = p.dot;
           ctx.beginPath(); ctx.arc(s[0], s[1], 1.4, 0, TAU); ctx.fill();
         }
+      });
+      /* 板名（发射板 TX / 接收板 RX）固定底部居中，无引线；仿真动画开启时上移避让 */
+      var simOn = false;
+      try { var sfx = el('simFx'); simOn = !!(sfx && sfx.classList.contains('on')); } catch (e) {}
+      var yb = VIEW.h - (simOn ? 74 : 26);
+      titles.forEach(function (t, ti) {
+        var yy = yb - ti * 19;
+        drawPill(ctx, VIEW.w / 2, yy, t.text, 'middle',
+          t.text.indexOf('RX') >= 0 ? p.warn : p.blue, true);
       });
     }
     var pair = (d.side || 'both') === 'both' || d.side === 'compare';
