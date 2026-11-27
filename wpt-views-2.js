@@ -253,7 +253,8 @@
         var p = [-(d.DhousL || d.Dhous) * 0.485, (y0 + y1) / 2, 0];
         if (xf) p = xf(p);
         var lnm = (k === 'alu') ? (d.aluType === 'heatsink' ? '散热器' : '铝板') : LABEL_NAME[k];
-        labels.push({ p: p, text: lnm + ' ' + fmt(t, t < 1 ? 2 : 1), kind: 'layer', k: k });
+        var lval = (k === 'alu' && d.aluType === 'heatsink') ? (d.ta + d.finH) : t;
+        labels.push({ p: p, text: lnm + ' ' + fmt(lval, lval < 1 ? 2 : 1), kind: 'layer', k: k });
       }
     }
     var outY = Math.max(8, d.Dhous * 0.045);

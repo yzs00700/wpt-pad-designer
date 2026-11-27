@@ -74,7 +74,7 @@
     var minX = Math.min(-pad, d.dx - pad), maxX = Math.max(pad, d.dx + pad);
     var cxMm = (minX + maxX) / 2, Wmm = maxX - minX + 18, Hmm = pair ? (2 * stack + gap + 10) : (stack + 10);
     var sc = Math.min((W - 118) / Wmm, (H - 54) / Hmm);
-    var cx = W / 2, cy = H / 2 - 2 - (pair ? 0 : 42);
+    var cx = W / 2, cy = H / 2 - 2;
     function X(x) { return cx + (x - cxMm) * sc; }
     function Y(y) { return cy - y * sc; }
     function line(x1, y1, x2, y2, c, w, dash) {
@@ -209,7 +209,7 @@
       out += pair ? svgArrow(X(xl), Y(ya), X(xl), Y(yb), cDim)
                   : svgDimTicks(X(xl), Y(ya), X(xl), Y(yb), cDim);
       out += svgText(X(xl) - 7, Y((ya + yb) / 2) + 4, '单板 ' + fmt(stack, 1), 'end', 9, P.tx);
-      var yd = pair ? (-gap / 2 - stack - 10) : (-stack / 2 - 3);
+      var yd = pair ? (-gap / 2 - stack - 10) : (-stack / 2 - 10);
       var dimTxt;
       if (pair) {
         /* 组合/对比：标注整板叠层的外壳、磁板与铝板包络 */
@@ -238,7 +238,7 @@
         else dimTxt = 'Ø' + d.OD + ' / Ø' + d.ID.toFixed(1) + ' 线圈';
         dimTxt += ' · ' + d.N + ' 匝 · 束径 ' + (+d.bundleOD || 0).toFixed(2) + ' mm · 高 ' + (+d.coilH || 0).toFixed(2) + ' mm';
       }
-      out += svgText(X(0), Y(yd) + 10, dimTxt, 'middle', 9, P.tx2);
+      out += svgText(X(0), Y(yd) + 16, dimTxt, 'middle', 9, P.tx2);
       if (pair && (Math.abs(d.dx) > 0.05 || Math.abs(d.dy) > 0.05)) {
         out += svgArrow(X(0), Y(0), X(d.dx), Y(0), cOff);
         out += svgText(X(d.dx / 2), Y(0) - 7, 'δx ' + fmt(d.dx, 0) + ' mm', 'middle', 9, cOff);
@@ -251,48 +251,8 @@
         out += svgText(X(d.dx + pad) - 4, Y(gap / 2) - 5, '倾斜 ' + fmt(d.tilt, 1) + '°', 'end', 9, P.warn);
       }
     }
-    /* 左下角：安装状态简易表（字体同备注 9px 级别） */
-    if (!pair) {
-      var SH = function (v) { return v ? '已装' : '未装'; };
-      var shortMat = function (s) { s = String(s || '').trim(); if (!s) return '—'; var a = s.split(/\s+/); return a[a.length - 1]; };
-      var dimOf = function (len, d1, t) { return (d.ferShape === 'square' ? (len + '×' + d1) : ('Ø' + d1)) + (t != null ? '×' + t : ''); };
-      var trows = [
-        ['状态', '名称', '材质', '尺寸'],
-        [SH(d.shellOn !== false), '外壳', d.shellOn !== false ? shortMat(d.shellName) : '—', d.shellOn !== false ? (dimOf(d.DhousL || d.Dhous, d.Dhous) + '×' + (+d.shell).toFixed(1)) : '—'],
-        ['已装', '线圈', 'Cu', (d.shape === 'dd' ? (d.ddL + '×' + d.ddW) : (isRectShape ? (d.geomLout + '×' + d.geomWout) : ('Ø' + d.OD + '/Ø' + d.ID.toFixed(1)))) + '×' + (+d.coilH).toFixed(2)],
-        [SH(d.insOn !== false), '绝缘', d.insOn !== false ? 'PI' : '—', d.insOn !== false ? ('Ø' + d.Dfer + '×' + (+d.ins).toFixed(2)) : '—'],
-        [SH(d.ferOn !== false), '磁板', d.ferOn !== false ? shortMat(d.ferName) : '—', d.ferOn !== false ? dimOf(d.DferL || d.Dfer, d.Dfer, d.tf) : '—'],
-        [SH(d.timOn !== false), '导热', d.timOn !== false ? 'TIM' : '—', d.timOn !== false ? (d.timD + '×' + d.timL + '×' + (+d.tim).toFixed(2)) : '—'],
-        [SH(d.aluOn !== false), (d.aluType === 'heatsink' ? '散热器' : '铝板'), d.aluOn !== false ? shortMat(d.aluName) : '—', d.aluOn !== false ? dimOf(d.DaluL || d.Dalu, d.Dalu, (+d.ta).toFixed(1)) : '—']
-      ];
-      var big = H >= 240;
-      var rh = big ? 16 : 12;
-      var fs = big ? 11 : 9;              /* 封顶 11px，小于轴截面标题 11.5px */
-      var cw = big ? [42, 58, 76, 130] : [34, 43, 58, 120];
-      var tw = cw[0] + cw[1] + cw[2] + cw[3];
-      var tx0 = 12, ty0 = H - 10 - trows.length * rh;
-      /* 纯线框：无背景色块，固定中性线色（明暗主题都一致） */
-      var gx = tx0 - 6, gy = ty0 - 11, gw = tw + 12, gh = trows.length * rh + 7;
-      out += '<g stroke="#8b98a6" stroke-opacity="0.62" stroke-width="0.55" fill="none">';
-      out += '<rect x="' + gx + '" y="' + gy + '" width="' + gw + '" height="' + gh + '"/>';
-      for (var ri = 1; ri < trows.length; ri++) {
-        out += '<line x1="' + gx + '" y1="' + (gy + ri * rh) + '" x2="' + (gx + gw) + '" y2="' + (gy + ri * rh) + '"/>';
-      }
-      for (var ci = 1; ci < 4; ci++) {
-        var cxx = gx;
-        for (var cj = 0; cj < ci; cj++) cxx += cw[cj];
-        out += '<line x1="' + cxx + '" y1="' + gy + '" x2="' + cxx + '" y2="' + (gy + gh) + '"/>';
-      }
-      out += '</g>';
-      trows.forEach(function (r, ri) {
-        var yy = ty0 + ri * rh, xc = gx;
-        for (var ci = 0; ci < 4; ci++) {
-          out += svgText(xc + cw[ci] / 2, yy, r[ci], 'middle', fs, ri === 0 ? P.tx : P.tx2, ri === 0 ? 700 : 500);
-          xc += cw[ci];
-        }
-      });
-    }
     svg.innerHTML = out;
+    if (window.__xparamRender) window.__xparamRender(d, pair);
     var sl = el('xsecScale'); if (sl) sl.textContent = '1 mm ≈ ' + sc.toFixed(2) + ' px';
   }
 
