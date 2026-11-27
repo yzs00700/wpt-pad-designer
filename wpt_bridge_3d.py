@@ -240,9 +240,17 @@ def build_and_solve_3d(q):
         R_IN = min(max(WIRE_D * 1.1, ID / 2.0 + WIRE_D / 2.0), R_OUT - WIRE_D * 1.1)
     # 圆线直径可能大于线圈标称高度：3D 绕组高度取两者较大值，保证线体不穿入 PI 层
     COIL_H3 = max(COIL_H, WIRE_D + 0.2)
-    RB = max(230.0, OD / 2 + 100.0, DFERL / 2 + 50.0, DALUL / 2 + 50.0)
-    if LEAD > 0:
-        RB = max(R_OUT + LEAD, OD / 2 + 10.0, DFERL / 2 + 10.0, DALUL / 2 + 10.0)
+    # 引线/求解域包络：只计入实际安装的层，避免未安装的磁板/铝板把模型撑大
+    _lat_ref = OD / 2.0
+    if INS_ON:
+        _lat_ref = max(_lat_ref, DFERL / 2.0)
+    if FER_ON:
+        _lat_ref = max(_lat_ref, DFERL / 2.0)
+    if TIM_ON:
+        _lat_ref = max(_lat_ref, TIMD / 2.0)
+    if ALU_ON:
+        _lat_ref = max(_lat_ref, DALUL / 2.0)
+    RB = max(_lat_ref + 10.0, R_OUT + LEAD)
     Z_RX = (GAP + COIL_H3) if PAIR else 0.0
 
     tag = time.strftime("%H%M%S")
@@ -458,8 +466,14 @@ def build_and_solve_3d(q):
         except Exception:
             pass
 
-        box = mdl.create_box(origin=[-RB, -RB, -180],
-                             sizes=[2 * RB, 2 * RB, 460], name="Region")
+        # 求解域：横向到引线末端 + 15% 余量；z 按实际叠层高度（不再固定 460 mm）
+        _pad = max(60.0, 0.60 * RB)  # z ?????????????? 180?
+        _reg = RB  # ????????????????????
+        _below = (INS if INS_ON else 0.0) + (TF if FER_ON else 0.0) + (TIM if TIM_ON else 0.0) + (TA if ALU_ON else 0.0)
+        _z0 = -_below - _pad
+        _z1 = ((Z_RX + COIL_H3) if PAIR else COIL_H3) + _below + _pad
+        box = mdl.create_box(origin=[-_reg, -_reg, _z0],
+                             sizes=[2 * _reg, 2 * _reg, _z1 - _z0], name="Region")
         box.material_name = "vacuum"
         m.assign_radiation([box])
         # 隐藏求解域，再全览模型：否则 FitAll 会把巨大 Region 算进去，
@@ -637,6 +651,7 @@ def build_and_solve_rect_3d(q):
     FER_MU = float(q.get("ferMu", 3300))
     ALU_SIG = float(q.get("aluSig", 3.55e7))
     COIL_H = float(q.get("coilH", 4))
+    LEAD_R = float(q.get("lead_mm") or 0.0)
 
     WIRE_D = max(0.8, min(20.0, float(q.get("copperEqD") or q.get("bundleOD") or 4.0)))
     A_OUT = max(WIRE_D, (LOUT - WIRE_D) / 2.0)
@@ -653,7 +668,11 @@ def build_and_solve_rect_3d(q):
     if A_IN >= A_OUT - WIRE_D or B_IN >= B_OUT - WIRE_D:
         raise ValueError("矩形绕组窗口/边宽过小，无法建立螺旋绕组")
     COIL_H3 = max(COIL_H, WIRE_D + 0.2)
-    rb = max(230.0, LOUT / 2.0 + 100.0, DFERL / 2.0 + 50.0, DALUL / 2.0 + 50.0)
+    rb = max(max(LOUT, WOUT) / 2.0 + 10.0,
+             (DFERL / 2.0) if FER_ON else 0.0,
+             (DALUL / 2.0) if ALU_ON else 0.0,
+             (TIMDL / 2.0) if TIM_ON else 0.0,
+             WOUT / 2.0 + LEAD_R, WIRE_D * 2.0)
     z_rx = (GAP + COIL_H3) if PAIR else 0.0
 
     tag = time.strftime("%H%M%S")
@@ -872,9 +891,13 @@ def build_and_solve_rect_3d(q):
         except Exception:
             pass
 
-        z_bot = -INS - TF - TIM - TA - 180.0
-        z_top = (z_rx if PAIR else 0.0) + COIL_H + INS + TF + TIM + TA + 180.0
-        region = box("Region", -rb, rb, -rb, rb, z_bot, z_top, "vacuum")
+        # 求解域：横向 = 引线末端 + 15%；z 按实际叠层（不再固定 460 mm）
+        _pad = max(60.0, 0.60 * rb)  # z ?????????????? 180?
+        _reg = rb  # ????????????????????
+        _below = (INS if INS_ON else 0.0) + (TF if FER_ON else 0.0) + (TIM if TIM_ON else 0.0) + (TA if ALU_ON else 0.0)
+        z_bot = -_below - _pad
+        z_top = ((z_rx + COIL_H) if PAIR else COIL_H) + _below + _pad
+        region = box("Region", -_reg, _reg, -_reg, _reg, z_bot, z_top, "vacuum")
         m.assign_radiation([region])
         try:
             m.modeler[region.name].visibility = False
@@ -1082,6 +1105,7 @@ def build_and_solve_dd_3d(q):
     FER_MU = float(q.get("ferMu", 3300))
     ALU_SIG = float(q.get("aluSig", 3.55e7))
     COIL_H = float(q.get("coilH", 4))
+    LEAD_D = float(q.get("lead_mm") or 0.0)
 
     gap_c = max(2.0, L * 0.03)
     wd = (L - gap_c) / 2.0                 # 单个 D 的外宽
@@ -1092,7 +1116,11 @@ def build_and_solve_dd_3d(q):
     wc = max(12.0, wd - pack)              # 中心线宽
     dc = max(12.0, dd - pack)              # 中心线深
     cx = gap_c / 2.0 + wd / 2.0
-    rb = max(230.0, DALUL / 2.0 + 100.0, L / 2.0 + 100.0)
+    rb = max(max(L, W) / 2.0 + 10.0,
+             (DFERL / 2.0) if FER_ON else 0.0,
+             (DALUL / 2.0) if ALU_ON else 0.0,
+             (TIMDL / 2.0) if TIM_ON else 0.0,
+             L / 2.0 + LEAD_D, WIRE_D * 2.0)
     z_rx = (GAP + COIL_H) if PAIR else 0.0
 
     tag = time.strftime("%H%M%S")
@@ -1311,9 +1339,13 @@ def build_and_solve_dd_3d(q):
         except Exception:
             pass
 
-        z_bot = -INS - TF - TIM - TA - 180.0
-        z_top = (z_rx if PAIR else 0.0) + COIL_H + INS + TF + TIM + TA + 180.0
-        region = box("Region", -rb, rb, -rb, rb, z_bot, z_top, "vacuum")
+        # 求解域：横向 = 引线末端 + 15%；z 按实际叠层（不再固定 460 mm）
+        _pad = max(60.0, 0.60 * rb)  # z ?????????????? 180?
+        _reg = rb  # ????????????????????
+        _below = (INS if INS_ON else 0.0) + (TF if FER_ON else 0.0) + (TIM if TIM_ON else 0.0) + (TA if ALU_ON else 0.0)
+        z_bot = -_below - _pad
+        z_top = ((z_rx + COIL_H) if PAIR else COIL_H) + _below + _pad
+        region = box("Region", -_reg, _reg, -_reg, _reg, z_bot, z_top, "vacuum")
         m.assign_radiation([region])
         try:
             m.modeler[region.name].visibility = False

@@ -103,6 +103,11 @@ h1:before{display:none}
 .secno{font:700 10px/1 ui-monospace,Consolas,monospace;color:var(--onBrand);background:var(--brand);
   border:1px solid var(--brand);border-radius:5px;padding:3px 5px;flex:none;letter-spacing:0}
 .sec:last-child{border-bottom:0}
+/* 选中行/节：比主题底色深 2~3 档，突出当前编辑项 */
+.sech.active,.rsech.active{background:rgba(0,0,0,.30);border-radius:7px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
+.sec.active,.rsec.active{background:rgba(0,0,0,.20);border-radius:9px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.035)}
+body[data-theme="light"] .sech.active,body[data-theme="light"] .rsech.active{background:rgba(15,40,30,.13)}
+body[data-theme="light"] .sec.active,body[data-theme="light"] .rsec.active{background:rgba(15,40,30,.06)}
 .sech{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:800;letter-spacing:.45px;
   color:var(--tx);position:sticky;top:0;z-index:3;background:var(--panel);
   padding:7px 0 8px;margin:-3px 0 8px;cursor:pointer;user-select:none;transition:color .16s}
@@ -1318,7 +1323,7 @@ body.simLocked .side{pointer-events:none}
         <div class="simTaskHead"><span class="play"></span><b>3D 连接 Ansys 求解</b><em>全模型涡流场</em></div>
         <div class="simTaskBody">
           <button class="btn" id="solve3dBtn" style="width:100%;margin-bottom:7px" disabled>▶ 3D Ansys 求解（当前结构）</button>
-          <label class="chk" style="margin:0 0 7px"><input type="checkbox" id="bareCoil"> 裸线圈（仅铜线圈，不含外壳/磁板/绝缘/TIM/铝板）</label>
+          <div class="stat" id="bareHint" style="display:none">当前未安装外壳/绝缘/磁板/TIM/铝板 → 自动按裸线圈建模</div>
           <div class="stat" id="stat3d">3D 真模型：圆形已验证；DD 双 D 已验证；DDQ/BP 待开发</div>
           <table class="tbl" id="fem3d"></table>
           <div id="fem3dGallery" style="display:none;margin-top:8px">
@@ -3708,6 +3713,7 @@ function computeCore(inp){
     ferMode,ferShape,ferAuto,ferSize,ferR,
     aluType,aluAuto,aluSize,timAuto,timSize,timD,timL,
     tf:TF,ta:TA,ferMat:inp.ferMat,aluMat:inp.aluMat,ferOn,aluOn,shellOn,insOn,timOn,
+    bareCoil:!shellOn&&!insOn&&!ferOn&&!timOn&&!aluOn,
     dx,dy,delta,fmis:fmisVal,misDecay,gEff,tilt,
     topo,topoC,det,workPoint,RL,topoName:TOPO_NAME[topo],Req,
     vdc,vbat,modIndex,rectType:inp.rectType||'full',chargeMode:inp.chargeMode||'cc',batteryCurrent,RdcLoad,rectRacFactor,IrxBoundary,requiredStrands,requiredCopperArea,minWindow,windowAvailable,systemWindowFeasible,
@@ -5171,27 +5177,16 @@ async function cancel3d(){
   simDoneShow('已中止','3D 已停止，AEDT 已关闭',true,7000);
 }
 $('solve3dBtn').addEventListener('click',startSolve3d);
-/* 裸线圈快捷开关：仅铜线圈（关闭绝缘/磁芯/ TIM / 铝板） */
+/* 裸线圈自动判定：左侧未安装任何配件时，3D 自动只建铜线圈（无需勾选） */
 (function(){
-  const bc=$('bareCoil'); if(!bc) return;
   const ids=['shellOn','insOn','ferOn','timOn','aluOn'];
-  let prev=null;
-  bc.addEventListener('change',()=>{
-    if(bc.checked){
-      prev=ids.map(id=>{const e=$(id); return e?e.checked:null;});
-      ids.forEach(id=>{
-        const e=$(id);
-        if(e && e.checked){ e.checked=false; e.dispatchEvent(new Event('change',{bubbles:true})); }
-      });
-    }else{
-      ids.forEach((id,i)=>{
-        const e=$(id);
-        if(e && prev && prev[i]!=null){ e.checked=prev[i]; e.dispatchEvent(new Event('change',{bubbles:true})); }
-      });
-      prev=null;
-    }
-    update();
-  });
+  function syncBareHint(){
+    const bare=ids.every(id=>{const e=$(id); return !e||!e.checked;});
+    const hint=$('bareHint'); if(hint) hint.style.display=bare?'block':'none';
+  }
+  ids.forEach(id=>{const e=$(id); if(e) e.addEventListener('change',syncBareHint);});
+  syncBareHint();
+  window.__syncBareHint=syncBareHint;
 })();
 
 $('export').addEventListener('click',()=>{
@@ -5360,7 +5355,69 @@ refreshProjects();
 
 /* ---- 导出 PDF 设计报告 ---- */
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+/* 单线圈 / 裸线圈：只输出线圈本身参数（不含功率、气隙、系统效率、热等） */
+function singleCoilReportHTML(d,fem3d,audit){
+  const now=new Date().toLocaleString('zh-CN');
+  const name=($('projName').value||'').trim()||'未命名工程';
+  const sideName=d.side==='tx'?'TX 发射线圈':(d.side==='rx'?'RX 接收线圈':'单线圈');
+  const shapeName=d.shape==='dd'?(d.ddType==='ddq'?'DDQ':(d.ddType==='bp'?'BP':'DD')):(d.shape==='sq'?'方形':(d.shape==='rect'?'矩形':'圆形'));
+  const geom=d.shape==='dd'?`${d.ddL}×${d.ddW} mm`
+    :(d.shape==='sq'?`□${d.geomLout} / □${d.geomLin.toFixed(1)} mm`
+    :(d.shape==='rect'?`${d.geomLout}×${d.geomWout} / ${d.geomLin.toFixed(1)}×${d.geomWin.toFixed(1)} mm`
+    :`Ø${d.OD} / Ø${d.ID.toFixed(1)} mm`));
+  const wire=`${d.nStr} 股 × Ø${(+d.litzD).toFixed(3)} mm（成品束径 ${(+d.bundleOD).toFixed(2)} mm）`;
+  const racc=(d.Rcu||0);
+  const Q=(d.freq&&d.L&&racc>0)?(2*Math.PI*d.freq*(d.L*1e-6)/(racc*1e-3)):null;
+  const fem3dRow=(fem3d&&fem3d.L!=null)?`<tr><td>3D Maxwell 自感 L</td><td>${(+fem3d.L).toFixed(2)} µH</td></tr>`:'';
+  const auditRow=(audit&&audit.mesh_pct!=null)?`<tr><td>2D 严格网格</td><td>${audit.mesh_pct}% · L ${audit.L!=null?(+audit.L).toFixed(2):'—'} µH</td></tr>`:'';
+  const bareNote=d.bareCoil?'<p class="note">当前未安装外壳/绝缘/磁板/TIM/铝板，模型与结果均为裸线圈。</p>':'';
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${esc(name)} · 单线圈参数</title>
+<style>
+ body{font:12px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#1d2a33;margin:26px;background:#fff}
+ h1{font-size:19px;margin:0 0 2px} h1 small{font-size:12px;font-weight:400;color:#667}
+ .meta{color:#667;font-size:11px;margin-bottom:14px}
+ h2{font-size:13px;margin:18px 0 6px;padding-left:8px;border-left:3px solid #0f6b4f}
+ table{width:100%;border-collapse:collapse;margin:4px 0 10px}
+ td,th{border:1px solid #d7e0da;padding:5px 8px;text-align:left;font-size:11.5px}
+ th{background:#f2f7f4;font-weight:600}
+ td:first-child{width:42%;color:#4a5a66}
+ .note{color:#7a5a10;background:#fff8e8;border-left:3px solid #e0a92f;padding:6px 9px;font-size:11px}
+ .foot{margin-top:18px;color:#889;font-size:10.5px;border-top:1px solid #e2e8e5;padding-top:8px}
+ @media print{body{margin:14mm}}
+</style></head><body>
+<h1>${esc(name)} · ${sideName}参数报告</h1>
+<div class="meta">WPT Pad Designer · 生成时间 ${now} · ${d.bareCoil?'裸线圈':'单侧线圈'}</div>
+${bareNote}
+<h2>1. 线圈几何</h2>
+<table>
+<tr><td>线圈形状 / ${sideName}</td><td>${shapeName}</td></tr>
+<tr><td>外径 / 内径（外长宽 / 内窗）</td><td>${geom}</td></tr>
+<tr><td>匝数</td><td>${d.N}${d.explicitTurns?'（手动指定）':'（自动计算）'}</td></tr>
+<tr><td>利兹线</td><td>${wire}</td></tr>
+<tr><td>线圈高度</td><td>${(+d.coilH).toFixed(2)} mm</td></tr>
+<tr><td>引出线（每根）</td><td>${d.leadLen} mm · ${d.leadExit==='top'?'顶侧出线':'中心后出线'}</td></tr>
+</table>
+<h2>2. 电气参数</h2>
+<table>
+<tr><td>工作频率</td><td>${(d.freq/1000).toFixed(0)} kHz</td></tr>
+<tr><td>自感 L</td><td>${(+d.L).toFixed(2)} µH</td></tr>
+<tr><td>直流电阻 Rdc</td><td>${(+d.Rdc).toFixed(3)} mΩ</td></tr>
+<tr><td>交流电阻 Rac（含集肤/邻近）</td><td>${racc?racc.toFixed(3):'—'} mΩ（kRac ${d.kRac?(+d.kRac).toFixed(2):'—'}）</td></tr>
+<tr><td>品质因数 Q</td><td>${Q!=null?Q.toFixed(0):'—'}</td></tr>
+</table>
+<h2>3. 仿真校核</h2>
+<table>
+${fem3dRow||'<tr><td>3D Maxwell 自感 L</td><td>未运行</td></tr>'}
+${auditRow}
+</table>
+<div class="foot">本报告仅包含单线圈参数；功率、气隙、系统效率与热参数不在单线圈校核范围内。工程定型前请以样机实测为准。</div>
+</body></html>`;
+}
+
 function reportHTML(d,fem,fem3d,audit){
+  if (d.bareCoil || d.side==='tx' || d.side==='rx') {
+    return singleCoilReportHTML(d, fem3d, audit);
+  }
   const kv=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`;
   const now=new Date().toLocaleString('zh-CN');
   const name=($('projName').value||'').trim()||'未命名工程';
@@ -6404,10 +6461,11 @@ $('cmpModal').addEventListener('click',e=>{ if(e.target.id==='cmpModal') $('cmpM
 
 /* ---- 大标题折叠 ---- */
 (function initCollapse(){
-  const KEY='wpt.collapsed.v4';
+  const KEY='wpt.collapsed.v5';
   let saved={}; try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
   if(!localStorage.getItem(KEY)){
-    document.querySelectorAll('.sec').forEach((_,i)=>saved['sec'+i]=true);
+    /* 默认只展开第一个一级菜单，其余收起（手风琴） */
+    document.querySelectorAll('.sec').forEach((_,i)=>saved['sec'+i]=(i!==0));
     document.querySelectorAll('.rsec').forEach((_,i)=>saved['rsec'+i]=true);
   }
   function allOpen(){ return !document.querySelector('.sec.collapsed,.rsec.collapsed'); }
@@ -6438,14 +6496,34 @@ $('cmpModal').addEventListener('click',e=>{ if(e.target.id==='cmpModal') $('cmpM
       head.setAttribute('tabindex','0');
       head.setAttribute('aria-expanded',saved[key]?'false':'true');
       if(saved[key]) sec.classList.add('collapsed');
+      function markActive(){
+        document.querySelectorAll('.sec.active,.rsec.active').forEach(s=>s.classList.remove('active'));
+        document.querySelectorAll('.sech.active,.rsech.active').forEach(h=>h.classList.remove('active'));
+        sec.classList.add('active'); head.classList.add('active');
+      }
+      function collapseSiblings(){
+        const same=sec.classList.contains('rsec')?'.rsec':'.sec';
+        document.querySelectorAll(same).forEach(o=>{
+          if(o!==sec && !o.classList.contains('collapsed')){
+            o.classList.add('collapsed');
+            const oh=o.querySelector('.sech,.rsech'); if(oh) oh.setAttribute('aria-expanded','false');
+          }
+        });
+        document.querySelectorAll('.sec').forEach((s,i)=>{saved['sec'+i]=s.classList.contains('collapsed');});
+        document.querySelectorAll('.rsec').forEach((s,i)=>{saved['rsec'+i]=s.classList.contains('collapsed');});
+        try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}
+      }
       function toggle(){
         const c=sec.classList.toggle('collapsed');
         head.setAttribute('aria-expanded',c?'false':'true');
         saved[key]=c;
+        if(!c){ collapseSiblings(); }   /* 打开一个一级时自动收起其他 */
+        markActive();
         try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}
         syncBtns();
       }
       head.addEventListener('click',toggle);
+      head.addEventListener('focusin',markActive);
       head.addEventListener('keydown',e=>{
         if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}
       });
