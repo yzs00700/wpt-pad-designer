@@ -258,7 +258,7 @@
       var dimOf = function (len, d1, t) { return (d.ferShape === 'square' ? (len + '×' + d1) : ('Ø' + d1)) + (t != null ? '×' + t : ''); };
       var trows = [
         ['状态', '名称', '材质', '尺寸'],
-        [SH(d.shellOn !== false), '外壳', '—', d.shellOn !== false ? dimOf(d.DhousL || d.Dhous, d.Dhous) : '—'],
+        [SH(d.shellOn !== false), '外壳', d.shellOn !== false ? shortMat(d.shellName) : '—', d.shellOn !== false ? (dimOf(d.DhousL || d.Dhous, d.Dhous) + '×' + (+d.shell).toFixed(1)) : '—'],
         ['已装', '线圈', 'Cu', (d.shape === 'dd' ? (d.ddL + '×' + d.ddW) : (isRectShape ? (d.geomLout + '×' + d.geomWout) : ('Ø' + d.OD + '/Ø' + d.ID.toFixed(1)))) + '×' + (+d.coilH).toFixed(2)],
         [SH(d.insOn !== false), '绝缘', d.insOn !== false ? 'PI' : '—', d.insOn !== false ? ('Ø' + d.Dfer + '×' + (+d.ins).toFixed(2)) : '—'],
         [SH(d.ferOn !== false), '磁板', d.ferOn !== false ? shortMat(d.ferName) : '—', d.ferOn !== false ? dimOf(d.DferL || d.Dfer, d.Dfer, d.tf) : '—'],
@@ -266,9 +266,9 @@
         [SH(d.aluOn !== false), (d.aluType === 'heatsink' ? '散热器' : '铝板'), d.aluOn !== false ? shortMat(d.aluName) : '—', d.aluOn !== false ? dimOf(d.DaluL || d.Dalu, d.Dalu, (+d.ta).toFixed(1)) : '—']
       ];
       var big = H >= 240;
-      var rh = big ? 13.5 : 10;
+      var rh = big ? 16 : 12;
       var fs = big ? 11 : 9;              /* 封顶 11px，小于轴截面标题 11.5px */
-      var cw = big ? [45, 57, 78, 177] : [34, 43, 58, 132];
+      var cw = big ? [42, 58, 76, 130] : [34, 43, 58, 120];
       var tw = cw[0] + cw[1] + cw[2] + cw[3];
       var tx0 = 12, ty0 = H - 10 - trows.length * rh;
       /* 纯线框：无背景色块，固定中性线色（明暗主题都一致） */
@@ -287,7 +287,7 @@
       trows.forEach(function (r, ri) {
         var yy = ty0 + ri * rh, xx = tx0;
         for (var ci = 0; ci < 4; ci++) {
-          out += svgText(xx, yy, r[ci], 'start', fs, ri === 0 ? P.tx : P.tx2, ri === 0 ? 700 : 500);
+          out += svgText(xx + cw[ci] / 2, yy, r[ci], 'middle', fs, ri === 0 ? P.tx : P.tx2, ri === 0 ? 700 : 500);
           xx += cw[ci];
         }
       });

@@ -332,18 +332,26 @@
     } else if (VIEW.ann && !topish) {
       /* 标注固定在画布最左侧、垂直居中，不随模型旋转/缩放移动 */
       var items = [];
-      VIEW.labels.forEach(function (l) { items.push({ text: l.text, k: l.k, kind: l.kind }); });
+      VIEW.labels.forEach(function (l) { items.push({ text: l.text, k: l.k, kind: l.kind, p: l.p }); });
       var lh = 18, total = items.length * lh;
       var y0 = Math.max(14, (VIEW.h - total) / 2 + lh / 2);
       var lx = 12;
       items.forEach(function (o, i) {
-        var y = y0 + i * lh;
+        var y = y0 + i * lh, pw;
         if (o.kind === 'title') {
-          drawPill(ctx, lx, y, o.text, 'left', o.text.indexOf('RX') >= 0 ? p.warn : p.blue, true);
+          pw = drawPill(ctx, lx, y, o.text, 'left', o.text.indexOf('RX') >= 0 ? p.warn : p.blue, true);
         } else {
           var col = LAYER_COL[o.k] || p.text;
-          drawPill(ctx, lx, y, o.text, 'left', p.text, false);
+          pw = drawPill(ctx, lx, y, o.text, 'left', p.text, false);
           ctx.fillStyle = col; ctx.fillRect(lx + 2, y - 4.5, 3, 9);
+        }
+        /* 简易细引线：从固定标注指向模型对应部位 */
+        var s = o.p ? project(o.p, cam.vp) : null;
+        if (s) {
+          ctx.strokeStyle = p.leader; ctx.lineWidth = 0.8;
+          ctx.beginPath(); ctx.moveTo(lx + pw + 2, y); ctx.lineTo(s[0], s[1]); ctx.stroke();
+          ctx.fillStyle = p.dot;
+          ctx.beginPath(); ctx.arc(s[0], s[1], 1.4, 0, TAU); ctx.fill();
         }
       });
     }
