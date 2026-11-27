@@ -460,7 +460,10 @@ body[data-theme="tech"] .bad{background:rgba(248,113,113,.14);color:#F87171}
 /* ---------- 仿真动态效果 ---------- */
 .simfx{position:absolute;inset:0;z-index:6;display:none;pointer-events:none}
 .simfx.on{display:block}
-body.simLocked .side{pointer-events:none}
+/* 仿真锁定：只淡化参数控件，保留一级菜单可展开/收起与滚动查看 */
+body.simLocked .side input,body.simLocked .side select,body.simLocked .side textarea{opacity:.55}
+body.simLocked .side .sech{cursor:pointer}
+body.simLocked .side .sech:after{opacity:.85}
 .simchip{position:absolute;left:50%;top:13px;transform:translateX(-50%);display:flex;align-items:center;gap:7px;
   background:var(--panel2);border:1px solid var(--brand2);color:var(--brand);border-radius:99px;
   padding:5px 12px;font-size:10.5px;box-shadow:0 4px 18px rgba(0,0,0,.14);white-space:nowrap;backdrop-filter:blur(4px)}
@@ -4993,12 +4996,10 @@ function setSimLock(on){
       if(el.id==='simAbort') return;
       if(!el.disabled){ el.disabled=true; simLockedEls.push(el); }
     });
-    const side=document.querySelector('.side'); if(side) side.inert=true;
     document.body.classList.add('simLocked');
   }else{
     simLockedEls.forEach(el=>{ try{ el.disabled=false; }catch(e){} });
     simLockedEls=[];
-    const side=document.querySelector('.side'); if(side) side.inert=false;
     document.body.classList.remove('simLocked');
     setSolve2DDisabled(false);
     update3dBtn();
