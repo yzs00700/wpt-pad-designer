@@ -261,7 +261,7 @@
     var tp = [isTX ? -(d.DhousL || d.Dhous) * 0.485 : d.dx + (d.DhousL || d.Dhous) * 0.485,
       isTX ? -(d.gap / 2 + d.stack + outY) : (d.gap / 2 + d.stack + outY), isTX ? 0 : d.dy];
     if (xf) tp = xf(tp);
-    labels.push({ p: tp, text: isTX ? '发射板 TX' : '接收板 RX（同层序）', kind: 'title' });
+    labels.push({ p: tp, text: isTX ? '发射板 TX' : '接收板 RX', kind: 'title' });
   }
 
   function buildScene(d) {
