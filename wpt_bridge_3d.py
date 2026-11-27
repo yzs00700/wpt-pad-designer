@@ -221,6 +221,7 @@ def build_and_solve_3d(q):
     ALU_ON = str(q.get("aluOn", "1")).lower() not in ("0", "false", "no")
     TIM_ON = str(q.get("timOn", "1")).lower() not in ("0", "false", "no")
     INS_ON = str(q.get("insOn", "1")).lower() not in ("0", "false", "no")
+    REGION_ACC = str(q.get("regionMode") or "fast").lower() in ("accurate", "precision", "precise")
     FER_R = float(q.get("ferR") or 0.0)
     LEAD = float(q.get("lead_mm") or 0.0)
     INS = float(q.get("ins") or 0.25)
@@ -467,7 +468,7 @@ def build_and_solve_3d(q):
             pass
 
         # 求解域：横向到引线末端 + 15% 余量；z 按实际叠层高度（不再固定 460 mm）
-        _pad = max(60.0, 0.60 * RB)  # z ?????????????? 180?
+        _pad = (max(180.0, 0.90 * RB) if REGION_ACC else max(60.0, 0.60 * RB))  # z ?????????????? 180?
         _reg = RB  # ????????????????????
         _below = (INS if INS_ON else 0.0) + (TF if FER_ON else 0.0) + (TIM if TIM_ON else 0.0) + (TA if ALU_ON else 0.0)
         _z0 = -_below - _pad
@@ -648,6 +649,7 @@ def build_and_solve_rect_3d(q):
     ALU_ON = str(q.get("aluOn", "1")).lower() not in ("0", "false", "no")
     TIM_ON = str(q.get("timOn", "1")).lower() not in ("0", "false", "no")
     INS_ON = str(q.get("insOn", "1")).lower() not in ("0", "false", "no")
+    REGION_ACC = str(q.get("regionMode") or "fast").lower() in ("accurate", "precision", "precise")
     FER_MU = float(q.get("ferMu", 3300))
     ALU_SIG = float(q.get("aluSig", 3.55e7))
     COIL_H = float(q.get("coilH", 4))
@@ -892,7 +894,7 @@ def build_and_solve_rect_3d(q):
             pass
 
         # 求解域：横向 = 引线末端 + 15%；z 按实际叠层（不再固定 460 mm）
-        _pad = max(60.0, 0.60 * rb)  # z ?????????????? 180?
+        _pad = (max(180.0, 0.90 * rb) if REGION_ACC else max(60.0, 0.60 * rb))  # z ?????????????? 180?
         _reg = rb  # ????????????????????
         _below = (INS if INS_ON else 0.0) + (TF if FER_ON else 0.0) + (TIM if TIM_ON else 0.0) + (TA if ALU_ON else 0.0)
         z_bot = -_below - _pad
@@ -1102,6 +1104,7 @@ def build_and_solve_dd_3d(q):
     ALU_ON = str(q.get("aluOn", "1")).lower() not in ("0", "false", "no")
     TIM_ON = str(q.get("timOn", "1")).lower() not in ("0", "false", "no")
     INS_ON = str(q.get("insOn", "1")).lower() not in ("0", "false", "no")
+    REGION_ACC = str(q.get("regionMode") or "fast").lower() in ("accurate", "precision", "precise")
     FER_MU = float(q.get("ferMu", 3300))
     ALU_SIG = float(q.get("aluSig", 3.55e7))
     COIL_H = float(q.get("coilH", 4))
@@ -1340,7 +1343,7 @@ def build_and_solve_dd_3d(q):
             pass
 
         # 求解域：横向 = 引线末端 + 15%；z 按实际叠层（不再固定 460 mm）
-        _pad = max(60.0, 0.60 * rb)  # z ?????????????? 180?
+        _pad = (max(180.0, 0.90 * rb) if REGION_ACC else max(60.0, 0.60 * rb))  # z ?????????????? 180?
         _reg = rb  # ????????????????????
         _below = (INS if INS_ON else 0.0) + (TF if FER_ON else 0.0) + (TIM if TIM_ON else 0.0) + (TA if ALU_ON else 0.0)
         z_bot = -_below - _pad

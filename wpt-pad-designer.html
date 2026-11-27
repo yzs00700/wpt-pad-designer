@@ -1326,6 +1326,10 @@ body.simLocked .side .sech:after{opacity:.85}
         <div class="simTaskHead"><span class="play"></span><b>3D 连接 Ansys 求解</b><em>全模型涡流场</em></div>
         <div class="simTaskBody">
           <button class="btn" id="solve3dBtn" style="width:100%;margin-bottom:7px" disabled>▶ 3D Ansys 求解（当前结构）</button>
+          <div class="seg" id="regionModeSel" style="margin:0 0 7px">
+            <button data-v="fast" class="on">求解域：快速</button>
+            <button data-v="accurate">精确（更慢·更收敛）</button>
+          </div>
           <div class="stat" id="bareHint" style="display:none">当前未安装外壳/绝缘/磁板/TIM/铝板 → 自动按裸线圈建模</div>
           <div class="stat" id="stat3d">3D 真模型：圆形已验证；DD 双 D 已验证；DDQ/BP 待开发</div>
           <table class="tbl" id="fem3d"></table>
@@ -5049,7 +5053,7 @@ async function startSolve3d(){
         geomLout:d.geomLout,geomWout:d.geomWout,geomLin:d.geomLin,geomWin:d.geomWin,
         N:d.N,gap:d.gap,freq:d.freq,tf:d.tf,ta:d.ta,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,timD:d.timD,timL:d.timL,aluType:d.aluType,ferOn:d.ferOn,aluOn:d.aluOn,timOn:d.timOn,insOn:d.insOn,shellOn:d.shellOn,ferShape:d.ferShape,ferMode:d.ferMode,ferR:d.ferR,
         ins:Math.max(0.01,d.ins),tim:Math.max(0.01,d.tim),ferMu:d.mu0,aluSig:d.aluSig,coilH:d.coilH,tile:d.tile,gapTile:d.gapTile,
-        copperEqD:d.copperEqD,bundleOD:d.bundleOD,lead_mm:d.leadLen,leadExit:d.leadExit})});
+        copperEqD:d.copperEqD,bundleOD:d.bundleOD,lead_mm:d.leadLen,leadExit:d.leadExit,regionMode:regionMode()})});
     const j=await r.json();
     if(!r.ok||j.error) throw new Error(j.error||('HTTP '+r.status));
     job3d=j.id;
@@ -5178,6 +5182,23 @@ async function cancel3d(){
   simDoneShow('已中止','3D 已停止，AEDT 已关闭',true,7000);
 }
 $('solve3dBtn').addEventListener('click',startSolve3d);
+/* 求解域精度档：快速（默认）/ 精确 */
+(function(){
+  const sel=$('regionModeSel'); if(!sel) return;
+  sel.addEventListener('click',e=>{
+    const b=e.target.closest('button'); if(!b) return;
+    Array.prototype.forEach.call(sel.children,x=>x.classList.toggle('on',x===b));
+    try{localStorage.setItem('wpt.regionMode',b.dataset.v)}catch(err){}
+  });
+  try{
+    const saved=localStorage.getItem('wpt.regionMode');
+    if(saved){ Array.prototype.forEach.call(sel.children,x=>x.classList.toggle('on',x.dataset.v===saved)); }
+  }catch(err){}
+})();
+function regionMode(){
+  const sel=$('regionModeSel'); const on=sel&&sel.querySelector('button.on');
+  return on?on.dataset.v:'fast';
+}
 /* 裸线圈自动判定：左侧未安装任何配件时，3D 自动只建铜线圈（无需勾选） */
 (function(){
   const ids=['shellOn','insOn','ferOn','timOn','aluOn'];
