@@ -389,10 +389,16 @@
       var simOn = false;
       try { var sfx = el('simFx'); simOn = !!(sfx && sfx.classList.contains('on')); } catch (e) {}
       var yb = VIEW.h - (simOn ? 74 : 26);
+      ctx.font = '600 11.5px ui-monospace,Consolas,"Microsoft YaHei",monospace';
+      var tws = titles.map(function (t) { return ctx.measureText(t.text).width + 12; });
+      var gap = 8, total = gap * Math.max(0, titles.length - 1);
+      tws.forEach(function (w) { total += w; });
+      var x0 = VIEW.w / 2 - total / 2;
       titles.forEach(function (t, ti) {
-        var yy = yb - ti * 19;
-        drawPill(ctx, VIEW.w / 2, yy, t.text, 'middle',
+        var cx = x0 + tws[ti] / 2;
+        drawPill(ctx, cx, yb, t.text, 'middle',
           t.text.indexOf('RX') >= 0 ? p.warn : p.blue, true);
+        x0 += tws[ti] + gap;
       });
     }
     var pair = (d.side || 'both') === 'both' || d.side === 'compare';

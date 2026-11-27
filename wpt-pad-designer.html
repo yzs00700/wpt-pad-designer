@@ -547,6 +547,13 @@ body.simLocked .side .sech:after{opacity:.85}
   font:600 9.5px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.4px;color:var(--brand);
   background:color-mix(in srgb,var(--panel2) 86%,transparent);border:1px solid var(--brand2);
   border-radius:99px;padding:2px 8px}
+/* 浅色主题：闪电保持细线，只加深颜色+柔和暗影提升对比，不加粗 */
+body[data-theme="light"] .chargeflow .cf-wave{filter:drop-shadow(0 0 1.4px rgba(10,30,20,.55))}
+body[data-theme="light"] .chargeflow .cf-wave.b{stroke:#0a7a4f}
+body[data-theme="light"] .chargeflow .cf-wave.c{stroke:#1459b8}
+body[data-theme="light"] .chargeflow .cf-wave.d{stroke:#0b6f57}
+body[data-theme="light"] .cf-heads path{stroke:rgba(0,40,25,.42);stroke-width:.7}
+body[data-theme="light"] .chargeflow b{color:#0a6b47}
 @keyframes cfflow{to{stroke-dashoffset:-25}}
 /* 旧的三条 SVG 波浪已被 3D 闪电电流替代，保留节点但不再显示 */
 .chargeflow{display:none!important}
@@ -2933,10 +2940,16 @@ body.simLocked .side .sech:after{opacity:.85}
       var simOn = false;
       try { var sfx = el('simFx'); simOn = !!(sfx && sfx.classList.contains('on')); } catch (e) {}
       var yb = VIEW.h - (simOn ? 74 : 26);
+      ctx.font = '600 11.5px ui-monospace,Consolas,"Microsoft YaHei",monospace';
+      var tws = titles.map(function (t) { return ctx.measureText(t.text).width + 12; });
+      var gap = 8, total = gap * Math.max(0, titles.length - 1);
+      tws.forEach(function (w) { total += w; });
+      var x0 = VIEW.w / 2 - total / 2;
       titles.forEach(function (t, ti) {
-        var yy = yb - ti * 19;
-        drawPill(ctx, VIEW.w / 2, yy, t.text, 'middle',
+        var cx = x0 + tws[ti] / 2;
+        drawPill(ctx, cx, yb, t.text, 'middle',
           t.text.indexOf('RX') >= 0 ? p.warn : p.blue, true);
+        x0 += tws[ti] + gap;
       });
     }
     var pair = (d.side || 'both') === 'both' || d.side === 'compare';
