@@ -2,8 +2,8 @@
   function svgText(x, y, s, anchor, size, fill, weight) {
     var light = document.body.dataset.theme === 'light';
     return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" fill="' + (fill || (light ? '#52677c' : '#b8c9da')) + '" font-size="' + (size || 11) +
-      '" font-family="ui-monospace,Consolas,monospace" text-anchor="' + (anchor || 'start') + '"' +
-      (weight ? ' font-weight="' + weight + '"' : '') + ' style="paint-order:stroke" stroke="' + (light ? '#ffffff' : '#0f1419') + '" stroke-width="3" stroke-linejoin="round">' + s + '</text>';
+      '" font-family="-apple-system,\'Segoe UI\',\'PingFang SC\',\'Microsoft YaHei\',sans-serif" font-variant-numeric="tabular-nums" text-anchor="' + (anchor || 'start') + '"' +
+      ' font-weight="' + (weight || 500) + '" style="paint-order:stroke" stroke="' + (light ? '#ffffff' : '#0f1419') + '" stroke-width="3" stroke-linejoin="round">' + s + '</text>';
   }
   function svgHead(x, y, ux, uy, color, s) {
     /* 实心三角箭头：所有 2D 箭头共用同一形状 */
@@ -204,22 +204,41 @@
                   : svgDimTicks(X(xl), Y(ya), X(xl), Y(yb), cDim);
       out += svgText(X(xl) - 7, Y((ya + yb) / 2) + 4, '单板 ' + fmt(stack, 1), 'end', 11, P.tx);
       var yd = pair ? (-gap / 2 - stack - 10) : (-stack / 2 - 10);
-      out += line(-pad, yd, pad, yd, cDim, 0.6, '4 3');
-      out += line(-pad, yd - 2, -pad, yd + 2, cDim, 0.8);
-      out += line(pad, yd - 2, pad, yd + 2, cDim, 0.8);
-      out += line(-Wfer / 2, yd - 1.5, -Wfer / 2, yd + 1.5, cDim, 0.55);
-      out += line(Wfer / 2, yd - 1.5, Wfer / 2, yd + 1.5, cDim, 0.55);
-      var dimTxt = (d.shape === 'dd' || isRectShape)
-        ? ((isRectShape ? (d.geomLout + '×' + d.geomWout + ' 线圈') : (d.ddL + '×' + d.ddW + ' 线圈')) + ' · ' +
-           Whous.toFixed(0) + ' 外壳 · ' + Wfer.toFixed(0) + ' 磁板 · ' + Walu.toFixed(0) + ' 铝板')
-        : ('Ø' + d.Dhous + ' 外壳 · Ø' + d.Dfer + ' 磁板 · Ø' + d.Dalu + ' 铝板/散热器');
-      out += svgText(X(0), Y(yd) + 16, dimTxt + (pair ? (' · 总高 ' + fmt(2 * stack + gap, 1)) : ''), 'middle', 10, P.tx2);
+      var dimTxt;
+      if (pair) {
+        /* 组合/对比：标注整板叠层的外壳、磁板与铝板包络 */
+        out += line(-pad, yd, pad, yd, cDim, 0.6, '4 3');
+        out += line(-pad, yd - 2, -pad, yd + 2, cDim, 0.8);
+        out += line(pad, yd - 2, pad, yd + 2, cDim, 0.8);
+        out += line(-Wfer / 2, yd - 1.5, -Wfer / 2, yd + 1.5, cDim, 0.55);
+        out += line(Wfer / 2, yd - 1.5, Wfer / 2, yd + 1.5, cDim, 0.55);
+        dimTxt = (d.shape === 'dd' || isRectShape)
+          ? ((isRectShape ? (d.geomLout + '×' + d.geomWout + ' 线圈') : (d.ddL + '×' + d.ddW + ' 线圈')) + ' · ' +
+             Whous.toFixed(0) + ' 外壳 · ' + Wfer.toFixed(0) + ' 磁板 · ' + Walu.toFixed(0) + ' 铝板')
+          : ('Ø' + d.Dhous + ' 外壳 · Ø' + d.Dfer + ' 磁板 · Ø' + d.Dalu + ' 铝板/散热器');
+        dimTxt += ' · 总高 ' + fmt(2 * stack + gap, 1);
+      } else {
+        /* 单侧：只标该侧线圈本体，不混入外壳/磁板/铝板参数 */
+        var halfCoilDim = (d.shape === 'dd' ? (+d.ddL || Wcoil) : Wcoil) / 2;
+        out += line(-halfCoilDim, yd, halfCoilDim, yd, cDim, 0.6, '4 3');
+        out += line(-halfCoilDim, yd - 2, -halfCoilDim, yd + 2, cDim, 0.8);
+        out += line(halfCoilDim, yd - 2, halfCoilDim, yd + 2, cDim, 0.8);
+        if (!isRectShape && d.shape !== 'dd') {
+          out += line(-WcoilIn / 2, yd - 1.5, -WcoilIn / 2, yd + 1.5, cDim, 0.55);
+          out += line(WcoilIn / 2, yd - 1.5, WcoilIn / 2, yd + 1.5, cDim, 0.55);
+        }
+        if (d.shape === 'dd') dimTxt = d.ddL + '×' + d.ddW + ' 线圈';
+        else if (isRectShape) dimTxt = d.geomLout + '×' + d.geomWout + ' 线圈 · 内窗 ' + d.geomLin.toFixed(1) + '×' + d.geomWin.toFixed(1);
+        else dimTxt = 'Ø' + d.OD + ' / Ø' + d.ID.toFixed(1) + ' 线圈';
+        dimTxt += ' · ' + d.N + ' 匝 · 束径 ' + (+d.bundleOD || 0).toFixed(2) + ' mm · 高 ' + (+d.coilH || 0).toFixed(2) + ' mm';
+      }
+      out += svgText(X(0), Y(yd) + 16, dimTxt, 'middle', 10.5, P.tx2);
       if (pair && (Math.abs(d.dx) > 0.05 || Math.abs(d.dy) > 0.05)) {
         out += svgArrow(X(0), Y(0), X(d.dx), Y(0), cOff);
         out += svgText(X(d.dx / 2), Y(0) - 7, 'δx ' + fmt(d.dx, 0) + ' mm', 'middle', 10, cOff);
       }
-      out += svgText(X(0), 15, pair ? ('上：RX 接收板（镜像）' + (d.shape === 'dd' ? ' · 短边剖切示意' : '')) : (d.side === 'rx' ? 'RX 单侧线圈' : 'TX 单侧线圈'), 'middle', 10, P.tx2);
-      out += svgText(X(0), 28, '截面：' + (d.shape === 'dd' ? '短边方向' : 'X–Z 平面') + ' · 1 mm = ' + sc.toFixed(2) + ' px', 'middle', 10, P.tx2);
+      out += svgText(X(0), 15, pair ? ('上：RX 接收板（镜像）' + (d.shape === 'dd' ? ' · 短边剖切示意' : '')) : (d.side === 'rx' ? 'RX 单侧 · 线圈剖面' : 'TX 单侧 · 线圈剖面'), 'middle', 10.5, P.tx2);
+      out += svgText(X(0), 28, '截面：' + (d.shape === 'dd' ? '短边方向' : 'X–Z 平面') + ' · 1 mm ≈ ' + sc.toFixed(2) + ' px', 'middle', 10.5, P.tx2);
       if (pair && Math.abs(d.dy) > 0.05) out += svgText(8, 14, 'Y 向偏心 ' + fmt(d.dy, 0) + ' mm（垂直纸面）', 'start', 9.5, P.warn);
       if (pair && d.tilt > 0.01) {
         out += line(d.dx - pad, gap / 2, d.dx + pad, gap / 2, '#a08a55', 0.6, '4 3');

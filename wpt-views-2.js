@@ -242,7 +242,7 @@
       } else if (k === 'ins') {
         addPrism(mesh, outlineForD(d, d.Dfer), y0, y1, xf);
       } else if (k === 'tim') {
-        addPrism(mesh, outlineForD(d, d.Dfer), y0, y1, xf);
+        addPrism(mesh, outlineForD(d, d.timD || d.Dfer), y0, y1, xf);
       } else if (k === 'alu') {
         addPrism(mesh, outlineForD(d, d.Dalu), y0, y1, xf);
       }
@@ -291,6 +291,8 @@
     VIEW.meshes = list;
     VIEW.labels = labels;
     VIEW.center = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+    /* 单侧模型不在 y=0 对称，相机必须对准真实几何中心，否则 Fit 会偏心裁切 */
+    VIEW.target = VIEW.center.slice();
     var sx = max[0] - min[0], sy = max[1] - min[1], sz = max[2] - min[2];
     VIEW.ext = [sx, sy, sz];
     if (VIEW.ortho) {

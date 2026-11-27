@@ -38,7 +38,16 @@ def _wait_image(path, tries=12):
 def _fit_model_view(m):
     """让 AEDT 图形窗口把整个模型缩放到视图中心；失败不影响求解。"""
     try:
+        m.modeler["Region"].visibility = False
+    except Exception:
+        pass
+    try:
         m.modeler.fit_all()
+    except Exception:
+        pass
+    # FitAll 在部分版本会把隐藏的求解域也算进视野；ZoomToFit 只按可见对象收紧。
+    try:
+        m.modeler.oeditor.ZoomToFit()
     except Exception:
         pass
 
@@ -88,6 +97,7 @@ def _export_3d_audit(m, case_id, active_objects, ferrite_objects, sweep, freq):
                     intrinsics={"Freq": "%gHz" % freq, "Phase": phase}, plot_name=name,
                     field_type="AC Magnetic Fields")
             path = os.path.join(exports, name + ".png")
+            _fit_model_view(m)
             p = m.post.export_model_picture(path, orientation=orient, width=1800, height=1300,
                 field_selections=name, selections=active_objects, show_axis=True,
                 show_grid=True, show_ruler=True, show_region=False)
@@ -203,6 +213,8 @@ def build_and_solve_3d(q):
     DALU = float(q.get("Dalu") or DFER * 0.97)
     DFERL = float(q.get("DferL") or DFER)
     DALUL = float(q.get("DaluL") or DALU)
+    TIMD = max(2.0, float(q.get("timD") or DALU))
+    TIMDL = max(2.0, float(q.get("timL") or TIMD))
     FER_SHAPE = str(q.get("ferShape", "round")).lower()
     FER_MODE = str(q.get("ferMode", "tiled")).lower()
     FER_ON = str(q.get("ferOn", "1")).lower() not in ("0", "false", "no")
@@ -281,12 +293,12 @@ def build_and_solve_3d(q):
                 if square_mag:
                     _rounded_plate(mdl, "pi_tx", DFERL, DFER, -INS, INS, "vacuum", FER_R)
                     _rounded_plate(mdl, "fer_tx", DFERL, DFER, -INS - TF, TF, fer_name, FER_R)
-                    _rounded_plate(mdl, "tim_tx", DALUL, DALU, -INS - TF - TIM, TIM, "vacuum", FER_R)
+                    _rounded_plate(mdl, "tim_tx", TIMDL, TIMD, -INS - TF - TIM, TIM, "vacuum", FER_R)
                     alu_tx = _rounded_plate(mdl, "alu_tx", DALUL, DALU, -INS - TF - TIM - TA, TA, alu_name, FER_R)
                 else:
                     cyl("pi_tx", DFER / 2, -INS, INS, "vacuum")
                     cyl("fer_tx", DFER / 2, -INS - TF, TF, fer_name)
-                    cyl("tim_tx", DALU / 2, -INS - TF - TIM, TIM, "vacuum")
+                    cyl("tim_tx", TIMD / 2, -INS - TF - TIM, TIM, "vacuum")
                     alu_tx = cyl("alu_tx", DALU / 2, -INS - TF - TIM - TA, TA, alu_name)
             # RX mirrored above gap（留 0.05 mm 间隙，避免与线圈顶面重合被判相交）
             if SIDE in ("rx", "both"):
@@ -294,12 +306,12 @@ def build_and_solve_3d(q):
                 if square_mag:
                     _rounded_plate(mdl, "pi_rx", DFERL, DFER, zpi, INS, "vacuum", FER_R)
                     _rounded_plate(mdl, "fer_rx", DFERL, DFER, zpi + INS, TF, fer_name, FER_R)
-                    _rounded_plate(mdl, "tim_rx", DALUL, DALU, zpi + INS + TF, TIM, "vacuum", FER_R)
+                    _rounded_plate(mdl, "tim_rx", TIMDL, TIMD, zpi + INS + TF, TIM, "vacuum", FER_R)
                     alu_rx = _rounded_plate(mdl, "alu_rx", DALUL, DALU, zpi + INS + TF + TIM, TA, alu_name, FER_R)
                 else:
                     cyl("pi_rx", DFER / 2, zpi, INS, "vacuum")
                     cyl("fer_rx", DFER / 2, zpi + INS, TF, fer_name)
-                    cyl("tim_rx", DALU / 2, zpi + INS + TF, TIM, "vacuum")
+                    cyl("tim_rx", TIMD / 2, zpi + INS + TF, TIM, "vacuum")
                     alu_rx = cyl("alu_rx", DALU / 2, zpi + INS + TF + TIM, TA, alu_name)
 
         def make_coil(tagc, z, up=True):
@@ -484,7 +496,7 @@ def build_and_solve_3d(q):
             "audit": audit,
             "desktop": desktop,
             "params": {"OD": OD, "ID": ID, "N": N, "gap": GAP, "tf": TF, "ta": TA,
-                       "Dfer": DFER, "DferL": DFERL, "Dalu": DALU, "DaluL": DALUL,
+                       "Dfer": DFER, "DferL": DFERL, "Dalu": DALU, "DaluL": DALUL, "timD": TIMD, "timL": TIMDL,
                        "ferShape": FER_SHAPE, "ferMode": FER_MODE, "ferOn": FER_ON, "ferR": FER_R,
                        "ins": INS, "tim": TIM,
                        "ferMu": FER_MU, "aluSig": ALU_SIG, "shape": shape, "side": SIDE,
@@ -551,8 +563,11 @@ def build_and_solve_rect_3d(q):
     DFERL = float(q.get("DferL") or LOUT + 30)
     DALU = float(q.get("Dalu") or DFER * 0.97)
     DALUL = float(q.get("DaluL") or DFERL * 0.97)
+    TIMD = max(2.0, float(q.get("timD") or DALU))
+    TIMDL = max(2.0, float(q.get("timL") or TIMD))
     if FER_SHAPE == "round":
         DFERL, DALUL = DFER, DALU
+        TIMDL = TIMD
     INS = float(q.get("ins") or 0.25)
     TIM = float(q.get("tim") or 0.5)
     FER_MU = float(q.get("ferMu", 3300))
@@ -631,25 +646,25 @@ def build_and_solve_rect_3d(q):
             if round_mag:
                 cyl("pi_tx", DFER / 2, -INS, 0, "vacuum")
                 cyl("fer_tx", DFER / 2, -INS - TF, -INS, fer_name)
-                cyl("tim_tx", DALU / 2, -INS - TF - TIM, -INS - TF, "vacuum")
+                cyl("tim_tx", TIMD / 2, -INS - TF - TIM, -INS - TF, "vacuum")
                 alu_tx = cyl("alu_tx", DALU / 2, -INS - TF - TIM - TA, -INS - TF - TIM, alu_name)
             else:
                 _rounded_plate(mdl, "pi_tx", DFERL, DFER, -INS, INS, "vacuum", FER_R)
                 _rounded_plate(mdl, "fer_tx", DFERL, DFER, -INS - TF, TF, fer_name, FER_R)
-                _rounded_plate(mdl, "tim_tx", DALUL, DALU, -INS - TF - TIM, TIM, "vacuum", FER_R)
+                _rounded_plate(mdl, "tim_tx", TIMDL, TIMD, -INS - TF - TIM, TIM, "vacuum", FER_R)
                 alu_tx = _rounded_plate(mdl, "alu_tx", DALUL, DALU, -INS - TF - TIM - TA, TA, alu_name, FER_R)
         if SIDE in ("rx", "both"):
             zpi = (z_rx + COIL_H3 + 0.05) if PAIR else (COIL_H3 + 0.05)
             if round_mag:
                 cyl("pi_rx", DFER / 2, zpi, zpi + INS, "vacuum")
                 cyl("fer_rx", DFER / 2, zpi + INS, zpi + INS + TF, fer_name)
-                cyl("tim_rx", DALU / 2, zpi + INS + TF, zpi + INS + TF + TIM, "vacuum")
+                cyl("tim_rx", TIMD / 2, zpi + INS + TF, zpi + INS + TF + TIM, "vacuum")
                 alu_rx = cyl("alu_rx", DALU / 2, zpi + INS + TF + TIM,
                              zpi + INS + TF + TIM + TA, alu_name)
             else:
                 _rounded_plate(mdl, "pi_rx", DFERL, DFER, zpi, INS, "vacuum", FER_R)
                 _rounded_plate(mdl, "fer_rx", DFERL, DFER, zpi + INS, TF, fer_name, FER_R)
-                _rounded_plate(mdl, "tim_rx", DALUL, DALU, zpi + INS + TF, TIM, "vacuum", FER_R)
+                _rounded_plate(mdl, "tim_rx", TIMDL, TIMD, zpi + INS + TF, TIM, "vacuum", FER_R)
                 alu_rx = _rounded_plate(mdl, "alu_rx", DALUL, DALU, zpi + INS + TF + TIM, TA, alu_name, FER_R)
 
         def make_coil(tagc, z, up=True):
@@ -833,7 +848,7 @@ def build_and_solve_rect_3d(q):
             "params": {"shape": shape, "geomLout": LOUT, "geomWout": WOUT,
                        "geomLin": LIN, "geomWin": WIN, "N": N, "gap": GAP,
                        "tf": TF, "ta": TA, "Dfer": DFER, "DferL": DFERL,
-                       "Dalu": DALU, "DaluL": DALUL, "ferShape": FER_SHAPE, "ferMode": FER_MODE, "ferR": FER_R,
+                       "Dalu": DALU, "DaluL": DALUL, "timD": TIMD, "timL": TIMDL, "ferShape": FER_SHAPE, "ferMode": FER_MODE, "ferR": FER_R,
                        "ins": INS, "tim": TIM,
                        "ferMu": FER_MU, "aluSig": ALU_SIG, "coilH": COIL_H,
                        "RB": rb, "wireD": round(WIRE_D, 2), "side": SIDE},
@@ -930,8 +945,11 @@ def build_and_solve_dd_3d(q):
     DFERL = float(q.get("DferL") or DFER + (L - W))
     DALU = float(q.get("Dalu") or DFER * 0.97)
     DALUL = float(q.get("DaluL") or DALU + (L - W))
+    TIMD = max(2.0, float(q.get("timD") or DALU))
+    TIMDL = max(2.0, float(q.get("timL") or TIMD))
     if FER_SHAPE == "round":
         DFERL, DALUL = DFER, DALU
+        TIMDL = TIMD
     INS = float(q.get("ins") or 0.25)
     TIM = float(q.get("tim") or 0.5)
     FER_MU = float(q.get("ferMu", 3300))
@@ -1004,12 +1022,12 @@ def build_and_solve_dd_3d(q):
             if round_mag:
                 cyl("pi_tx", DFER / 2, -INS, 0, "vacuum")
                 cyl("fer_tx", DFER / 2, -INS - TF, -INS, fer_name)
-                cyl("tim_tx", DALU / 2, -INS - TF - TIM, -INS - TF, "vacuum")
+                cyl("tim_tx", TIMD / 2, -INS - TF - TIM, -INS - TF, "vacuum")
                 alu_tx = cyl("alu_tx", DALU / 2, -INS - TF - TIM - TA, -INS - TF - TIM, alu_name)
             else:
                 _rounded_plate(mdl, "pi_tx", DFERL, DFER, -INS, INS, "vacuum", FER_R)
                 _rounded_plate(mdl, "fer_tx", DFERL, DFER, -INS - TF, TF, fer_name, FER_R)
-                _rounded_plate(mdl, "tim_tx", DALUL, DALU, -INS - TF - TIM, TIM, "vacuum", FER_R)
+                _rounded_plate(mdl, "tim_tx", TIMDL, TIMD, -INS - TF - TIM, TIM, "vacuum", FER_R)
                 alu_tx = _rounded_plate(mdl, "alu_tx", DALUL, DALU, -INS - TF - TIM - TA, TA, alu_name, FER_R)
         # RX 镜像
         if SIDE in ("rx", "both"):
@@ -1017,13 +1035,13 @@ def build_and_solve_dd_3d(q):
             if round_mag:
                 cyl("pi_rx", DFER / 2, zpi, zpi + INS, "vacuum")
                 cyl("fer_rx", DFER / 2, zpi + INS, zpi + INS + TF, fer_name)
-                cyl("tim_rx", DALU / 2, zpi + INS + TF, zpi + INS + TF + TIM, "vacuum")
+                cyl("tim_rx", TIMD / 2, zpi + INS + TF, zpi + INS + TF + TIM, "vacuum")
                 alu_rx = cyl("alu_rx", DALU / 2, zpi + INS + TF + TIM,
                              zpi + INS + TF + TIM + TA, alu_name)
             else:
                 _rounded_plate(mdl, "pi_rx", DFERL, DFER, zpi, INS, "vacuum", FER_R)
                 _rounded_plate(mdl, "fer_rx", DFERL, DFER, zpi + INS, TF, fer_name, FER_R)
-                _rounded_plate(mdl, "tim_rx", DALUL, DALU, zpi + INS + TF, TIM, "vacuum", FER_R)
+                _rounded_plate(mdl, "tim_rx", TIMDL, TIMD, zpi + INS + TF, TIM, "vacuum", FER_R)
                 alu_rx = _rounded_plate(mdl, "alu_rx", DALUL, DALU, zpi + INS + TF + TIM, TA, alu_name, FER_R)
 
         def make_loop(tagc, cx0, side, z):
@@ -1203,7 +1221,7 @@ def build_and_solve_dd_3d(q):
             "params": {"shape": "dd", "ddType": dd_type, "ddL": L, "ddW": W,
                        "N": N, "halfL": half_l, "halfR": half_r, "gap": GAP,
                        "tf": TF, "ta": TA, "Dfer": DFER, "DferL": DFERL,
-                       "Dalu": DALU, "DaluL": DALUL, "ferShape": FER_SHAPE, "ferMode": FER_MODE, "ferR": FER_R,
+                       "Dalu": DALU, "DaluL": DALUL, "timD": TIMD, "timL": TIMDL, "ferShape": FER_SHAPE, "ferMode": FER_MODE, "ferR": FER_R,
                        "ins": INS, "tim": TIM,
                        "ferMu": FER_MU, "aluSig": ALU_SIG, "coilH": COIL_H,
                        "RB": rb, "pack": round(pack, 2), "loopW": round(wc, 2),

@@ -20,7 +20,7 @@
   function sceneKey(d) {
     return [d.side || 'both', d.shape, d.ddType || 'dd', d.ddL || 0, d.ddW || 0, d.Dhous, d.OD, d.ID, d.N, d.gap, d.dx, d.dy, d.tilt,
       d.shell, d.coilH, d.ins, d.tf, d.tim, d.ta, d.finH, d.finW, d.finP, d.nFin,
-      d.tile, d.gapTile, d.Dfer, d.DferL || 0, d.Dalu, d.DaluL || 0, d.ferShape || '', d.ferMode || '', d.ferR || 0,
+      d.tile, d.gapTile, d.Dfer, d.DferL || 0, d.Dalu, d.DaluL || 0, d.timD || 0, d.timL || 0, d.ferShape || '', d.ferMode || '', d.ferR || 0,
       d.geomLout || 0, d.geomWout || 0, d.geomLin || 0, d.geomWin || 0,
       d.bundleOD || 0, d.turnIns || 0].join('|');
   }
@@ -55,7 +55,7 @@
     }
     else VIEW.orthoR = 0;
     updateFit();
-    /* 立体视图默认放大一点，减少 3D 舞台上下空白；正视/侧视/顶视保持全尺寸不裁切 */
+    /* 以真实几何中心做 Fit；立体/正视/侧视/顶视都保持全尺寸不裁切 */
     VIEW.zoom = 1;
     applyZoom();
     var vs = el('viewset');
@@ -118,7 +118,7 @@
         applyZoom(); drawGL();
       }, { passive: false });
       cv.addEventListener('dblclick', function () {
-        VIEW.target = [0, 0, 0]; setView('iso');
+        VIEW.target = (VIEW.center || [0, 0, 0]).slice(); setView('iso');
       });
     }
 

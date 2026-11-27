@@ -20,10 +20,12 @@ os.makedirs(OUT, exist_ok=True)
 
 GEOM = {
     "OD": 250.0, "ID": 120.0, "Dfer": 300.0, "DferL": 300.0,
-    "Dalu": 291.0, "DaluL": 291.0, "ferShape": "round", "ferR": 0.0,
+    "Dalu": 291.0, "DaluL": 291.0, "timD": 291.0, "timL": 291.0,
+    "ferShape": "round", "ferR": 0.0,
     "coil_h": 4.264, "pi_t": 0.25, "fer_t": 3.0, "tim_t": 0.50, "alu_t": 3.0,
     "fin_h": 15.0, "fin_w": 4.0, "fin_pitch": 12.0, "n_fin": 19,
 }
+TIM_K = 1.5
 LOSSES = {
     "coil_tx_W": 1.8871,
     "aluminum_both_W": 4.0625,
@@ -96,7 +98,7 @@ def solve_case(label, core_total_w):
 
         alu_mat = add_material(ipk, "WPT_Al1060", 234.0, 2705.0, 900.0)
         fer_mat = add_material(ipk, "WPT_PC95_thermal", 4.0, 4800.0, 750.0)
-        tim_mat = add_material(ipk, "WPT_TIM_1p5", 1.5, 2500.0, 1000.0)
+        tim_mat = add_material(ipk, "WPT_TIM_%g" % TIM_K, TIM_K, 2500.0, 1000.0)
         pi_mat = add_material(ipk, "WPT_PI", 0.20, 1420.0, 1090.0)
         litz_mat = add_material(ipk, "WPT_Litz_effective", 40.0, 3200.0, 600.0)
 
@@ -111,7 +113,7 @@ def solve_case(label, core_total_w):
         # 散热筋不显式建模；用面积增益2.83×折算到外表面HTC，保留叠层3D导热。
 
         z = GEOM["alu_t"]
-        tim = _plate(mdl, "TIM", GEOM["DaluL"], GEOM["Dalu"],
+        tim = _plate(mdl, "TIM", GEOM["timL"], GEOM["timD"],
                      z, GEOM["tim_t"], tim_mat, shape, ferr)
         z += GEOM["tim_t"]
         ferrite = _plate(mdl, "Ferrite", GEOM["DferL"], GEOM["Dfer"],
@@ -208,11 +210,13 @@ def solve_case(label, core_total_w):
 
 def solve_payload(q):
     """Run a single thermal screening case from a page/bridge payload."""
-    global GEOM, LOSSES, AMBIENT_C, BASE_HTC, AREA_FACTOR, HTC
+    global GEOM, LOSSES, AMBIENT_C, BASE_HTC, AREA_FACTOR, HTC, TIM_K
     raw_shape = str(q.get("ferShape") or "round").lower()
     # Icepak 方形叠层在本机会在求解器启动阶段卡住；用等面积圆等效，
     # 面积与方板一致，热结果只作筛查（3D 电磁仍保留真实方板/R 角）。
     eq = math.sqrt(4.0 / math.pi) if raw_shape == "square" else 1.0
+    tim_d = max(2.0, float(q.get("timD") or q.get("Dalu") or 291) * eq)
+    tim_l = max(2.0, float(q.get("timL") or q.get("timD") or q.get("Dalu") or 291) * eq)
     GEOM.update({
         "OD": float(q.get("OD") or 250),
         "ID": float(q.get("ID") or 120),
@@ -220,14 +224,17 @@ def solve_payload(q):
         "DferL": float(q.get("DferL") or q.get("Dfer") or 300) * eq,
         "Dalu": float(q.get("Dalu") or 291) * eq,
         "DaluL": float(q.get("DaluL") or q.get("Dalu") or 291) * eq,
+        "timD": tim_d,
+        "timL": tim_l,
         "ferShape": "round",
         "ferR": 0.0,
         "coil_h": float(q.get("coilH") or q.get("coil_h") or 4.0),
         "pi_t": float(q.get("ins") or 0.25),
         "fer_t": float(q.get("tf") or 3.0),
         "tim_t": float(q.get("tim") or 0.5),
-        "alu_t": float(q.get("ta") or 3.0),
+        "alu_t": max(0.5, float(q.get("ta") or 3.0)),
     })
+    TIM_K = max(0.05, float(q.get("timK") or 1.5))
     loss_coil = float(q.get("loss_coil") or 0.0)
     loss_alu = float(q.get("loss_alu") or 0.0)
     loss_fer = float(q.get("loss_fer") or 0.0)
@@ -236,9 +243,13 @@ def solve_payload(q):
               "core_both_range_W": [loss_fer * 2.0, loss_fer * 2.0]}
     AMBIENT_C = float(q.get("ambient") or 25.0)
     BASE_HTC = float(q.get("baseHtc") or 10.0)
-    AREA_FACTOR = float(q.get("areaFactor") or 2.83)
+    alu_type = str(q.get("aluType") or "heatsink").lower()
+    AREA_FACTOR = 1.0 if alu_type == "plate" else float(q.get("areaFactor") or 2.83)
     HTC = BASE_HTC * AREA_FACTOR
     r = solve_case(str(q.get("label") or "core_live"), loss_fer * 2.0)
+    r["alu_type"] = "plate" if alu_type == "plate" else "heatsink"
+    r["tim_size_mm"] = round(tim_d, 2)
+    r["tim_k_W_mK"] = TIM_K
     if raw_shape == "square":
         r["thermal_note"] = "方形磁板按等面积圆等效；R 角未建，仅作热筛查"
     return r

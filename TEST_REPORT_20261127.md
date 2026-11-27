@@ -62,3 +62,17 @@
 - 页面“勾选温度 → 3D 完成 → 自动 `/thermal` → 09 表”尚未做完整 UI 端到端；后端 `/thermal` 和页面代码均已跑通。
 - PDF 本轮验证的是内容生成；A4 打印页数与附A/B 图片需在改版后再打印确认。
 - 4K/高 DPI 目视、Firefox/Safari PDF、DDQ/BP 多线圈 3D、3D 扫描 UI、拼块磁板 3D 拼缝仍未完成。
+
+## 6. 5 条 UI/参数整改 + 2 条新增问题（2026-11-27 下午 headless 验证）
+
+| # | 整改项 | 结果 | 证据 |
+|---|---|---|---|
+| 1 | 3D 分析中间模型显示太小，需放大到约 1/3 | ✅ | 页面 3D 默认 iso zoom 保持 1，`updateFit` 把投影 AABB 填满画布并排除 Region；AEDT `_fit_model_view()` 隐藏 Region 后 `fit_all`+`ZoomToFit`，导出 PNG 前调用；`VIEW.target` 对准真实几何中心（单侧不偏心裁切） |
+| 2 | 9.2 独立铝板 / 散热器选择 | ✅ | `aluTypeSel` plate/heatsink 两矩形块；plate 只显厚度+尺寸、隐藏 `finWrap`；heatsink 显示底板/筋高/筋宽/筋距，`fh/fw/fp` min 均为 0.5；默认自动按磁板线圈推算，`aluAuto` 取消后手动填；实测 plate→finH=0/+finWrap none、heatsink→finH=15/finW=4/finP=12/nFin=19 |
+| 3 | TIM 尺寸放 8.2 后、默认推算可手动 | ✅ | `timAuto/timSize`，默认 `min(Dalu,Dfer)`；自动 291 mm，手动 320 mm 后 `timD/timL=320`；接入 computeCore/热阻/Icepak/3D payload |
+| 4 | 方形磁板 R 角字体与三级标题一致、加小圆点 | ✅ | 16 个 `.grp label.h3` 统一 11px/600/`rgb(139,152,169)`；`.grp label.h3::before` 生成 4×4 px、`margin-top:-2px` 圆点（<11px 字高），垂直居中；`.subhd` 保持 12px/700 |
+| 5 | 温度仿真改为左右矩形块开关 | ✅ | `#thermalOptSel` 两个按钮 "on/off"；与隐藏 `#thermalOpt` checkbox 同步：on→`checked=true/已开启：2D/3D…`、off→`checked=false/已关闭：只做解析/…` |
+| 新增1 | 单线圈轴截面不该显示外壳/磁板/铝板 | ✅ | `renderSection` 单侧模式尺寸线只跨线圈外径，标注仅线圈参数：`Ø250 / Ø67.9 线圈 · 12 匝 · 束径 7.39 mm · 高 7.54 mm`；页内 `hasShellFer=false`；组合/对比模式仍保留完整叠层标注 `Ø303 外壳 · Ø300 磁板 · Ø291 铝板/散热器 · 总高 94.6` |
+| 新增2 | 中间区域字体与左右栏统一 | ✅ | `svgText` 改 UI 无衬线 `-apple-system,…sans-serif` + `tabular-nums`，页内 `monoAny=false`；`.xvhead em`、`.xsec:after` 改 `font-family:inherit` 并用 `tabular-nums`；`xsec` 控制台 0 error |
+
+一致性：`wpt-pad-designer.html` 内联模块与 `wpt-views-1..5.js` 拼接结果 diff=0（仅 `<script>` 壳差异）；`py_compile` 全过；`regression_report.md` 已还原未提交为显式还原。

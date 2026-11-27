@@ -119,7 +119,7 @@ h1:before{display:none}
   margin:15px 0 8px;padding:6px 9px 6px 8px;letter-spacing:.2px;line-height:1.2;
   background:linear-gradient(90deg,var(--panel2),transparent);border-radius:7px;
   border-bottom:1px solid var(--line)}
-.subhd i{width:2px;height:13px;border-radius:1px;background:var(--brand);flex:none;box-shadow:0 0 6px var(--glow)}
+.subhd i{width:5px;height:5px;border-radius:50%;background:var(--brand);flex:none;box-shadow:0 0 6px var(--glow)}
 .subno{font:700 10.5px/1 ui-monospace,Consolas,monospace;color:var(--brand2);
   background:transparent;border:0;border-radius:0;padding:0 2px;flex:none;letter-spacing:.2px;opacity:.9}
 .searchSwitch{display:flex;align-items:center;gap:5px;margin-left:auto;padding:2px 8px;flex:none;
@@ -134,7 +134,9 @@ h1:before{display:none}
 .subhd:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent);opacity:.8}
 .sec.collapsed>:not(.sech),.rsec.collapsed>:not(.rsech){display:none!important}
 .grp{margin-bottom:6px}
-.grp>label,.lbl{display:block;font-size:11px;color:var(--tx2);margin-bottom:5px;letter-spacing:0}
+.grp label:not(.chk),.lbl{display:block;font-size:11px;color:var(--tx2);margin-bottom:5px;letter-spacing:0}
+.grp label.h3{position:relative;padding-left:11px;font-weight:600;color:var(--tx2)}
+.grp label.h3:before{content:"";position:absolute;left:0;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:var(--brand);opacity:.9;flex:none}
 .row{display:flex;align-items:center;gap:7px}
 input[type=range]{-webkit-appearance:none;width:100%;height:3px;background:var(--line);border-radius:3px;outline:none}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;
@@ -186,8 +188,8 @@ input[readonly]{opacity:.72;cursor:default;background:var(--panel3);border-style
 .xsecbar b:before{content:"";width:3px;height:12px;border-radius:2px;background:var(--danger)}
 .xsec{flex:1;min-height:0;padding:6px 10px 8px;margin:0 10px 10px;background:var(--panel);
   border:1px solid rgba(239,91,82,.45);border-radius:7px;position:relative}
-.xsec:after{content:"1 : 1";position:absolute;right:10px;top:5px;font-size:10px;color:rgba(239,91,82,.75);
-  letter-spacing:.5px;pointer-events:none}
+.xsec:after{content:"真实比例";position:absolute;right:10px;top:5px;font-size:10px;color:rgba(239,91,82,.75);
+  font-family:inherit;letter-spacing:.5px;pointer-events:none}
 #xsec{width:100%;height:100%}
 .card{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:7px 9px;margin-bottom:6px;
   transition:background .2s,border-color .2s}
@@ -195,6 +197,8 @@ input[readonly]{opacity:.72;cursor:default;background:var(--panel3);border-style
 .card .v{font:600 20px/1.2 ui-monospace,Consolas,monospace;margin-top:1px}
 .card .u{font-size:10.5px;color:var(--tx2);margin-left:3px;font-weight:400}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.auditGrid3d{grid-template-columns:1fr}
+.auditGrid3d .auditImg{aspect-ratio:16/10}
 .mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
 .rsec{margin-bottom:7px}
 .simTask{border:1px solid var(--line);border-radius:8px;margin:8px 0;overflow:hidden;background:var(--panel2)}
@@ -340,7 +344,7 @@ details.notes[open] summary:before{transform:rotate(90deg)}
 .xvhead b:before{content:"";width:3px;height:11px;border-radius:2px;background:var(--danger);flex:none}
 .xview.plan .xvhead b:before{background:var(--warn)}
 .xvhead span{font-size:10px;color:#788b9e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.xvhead em{margin-left:auto;font-style:normal;font-family:ui-monospace,Consolas,monospace;
+.xvhead em{margin-left:auto;font-style:normal;font-family:inherit;font-variant-numeric:tabular-nums;
   font-size:10px;color:#7f93a6;white-space:nowrap}
 .xview svg{flex:1 1 auto;width:100%;height:100%;min-height:0;display:block}
 @media (max-width:1180px){
@@ -988,25 +992,25 @@ body.simLocked .side{pointer-events:none}
       <div id="ferDimsWrap">
         <div class="subhd" style="margin-top:12px"><i></i><span>磁板形态</span></div>
         <div class="grp">
-          <label>安装方式</label>
+          <label class="h3">安装方式</label>
           <div class="seg" id="ferModeSel">
             <button data-v="tiled" class="on">拼装</button>
             <button data-v="mono">整装</button>
           </div>
-          <label style="margin-top:12px">磁板形态</label>
+          <label class="h3" style="margin-top:12px">磁板形态</label>
           <div class="seg" id="ferShapeSel">
             <button data-v="round" class="on">圆形</button>
             <button data-v="square">方形</button>
           </div>
-          <label style="margin-top:12px">磁板厚度 <span id="tfv" class="val" style="float:right">3 mm</span></label>
+          <label class="h3" style="margin-top:12px">磁板厚度 <span id="tfv" class="val" style="float:right">3 mm</span></label>
           <input type="range" id="tf" min="0.5" max="12" step="0.1" value="3">
           <label class="chk" style="margin-top:12px"><input type="checkbox" id="ferAuto" checked> 外形随线圈自动生成</label>
           <div id="ferSizeWrap" style="display:none">
-            <label style="margin-top:8px">磁板外径 / 边长 <span id="ferSizeV" class="val" style="float:right">300 mm</span></label>
+            <label class="h3" style="margin-top:8px">磁板外径 / 边长 <span id="ferSizeV" class="val" style="float:right">300 mm</span></label>
             <input type="number" id="ferSize" min="40" max="2000" step="1" value="300">
           </div>
           <div id="ferRWrap">
-            <label style="margin-top:8px">方形磁板 R 角 <span id="ferRv" class="val" style="float:right">0.0 mm</span></label>
+            <label class="h3" style="margin-top:8px">方形磁板 R 角 <span id="ferRv" class="val" style="float:right">0.0 mm</span></label>
             <input type="range" id="ferR" min="0" max="50" step="0.5" value="0">
             <div class="note" style="margin-top:4px">R 角 0–宽度/2，自动同步到铝板/散热器、绝缘层、导热层、外壳与 2D/3D 外形；圆形磁板此项无效。</div>
           </div>
@@ -1015,9 +1019,9 @@ body.simLocked .side{pointer-events:none}
         <div id="ferTileWrap">
           <div class="subhd" style="margin-top:12px"><i></i><span>拼装参数</span></div>
           <div class="grp">
-            <label>拼装边长 <span id="tsv" class="val" style="float:right">100 mm</span></label>
+            <label class="h3">拼装边长 <span id="tsv" class="val" style="float:right">100 mm</span></label>
             <input type="range" id="ts" min="50" max="300" step="10" value="100">
-            <label style="margin-top:12px">拼缝宽度 <span id="gv" class="val" style="float:right">0.10 mm</span></label>
+            <label class="h3" style="margin-top:12px">拼缝宽度 <span id="gv" class="val" style="float:right">0.10 mm</span></label>
             <input type="range" id="gt" min="0.03" max="0.60" step="0.01" value="0.10">
             <div class="note" id="ferTileNote">7.3 仅拼装时显示；拼块边长与拼缝只影响拼装等效 μr、损耗和 2D/3D 拼缝显示。整装时整块磁板按材料 μr 计算。</div>
           </div>
@@ -1040,6 +1044,10 @@ body.simLocked .side{pointer-events:none}
         <label style="margin-top:10px">导热层厚度 <span id="timTv" class="val" style="float:right">0.50 mm</span></label>
         <input type="range" id="timT" min="0.1" max="1.0" step="0.05" value="0.5">
         <div class="note" style="margin-top:6px">必须填满磁板与铝板之间的气隙；默认 0.5 mm 导热硅胶垫，厚度/导热系数进入热阻与 3D 层序。</div>
+        <label class="chk" style="margin-top:10px"><input type="checkbox" id="timAuto" checked> 尺寸随磁板/铝板自动生成</label>
+        <label class="h3" style="margin-top:8px">TIM 外径 / 边长 <span id="timSizeV" class="val" style="float:right">自动 291 mm</span></label>
+        <input type="number" id="timSize" min="10" max="2000" step="1" value="291" disabled>
+        <div class="note" style="margin-top:6px">默认取磁板与铝板较小者；取消勾选后可手动填写。尺寸参与叠层热阻、Icepak 与 3D 层序。</div>
       </div>
     </section>
 
@@ -1085,17 +1093,27 @@ body.simLocked .side{pointer-events:none}
 
       <div class="subhd"><i></i><span>散热参数</span></div>
       <div class="grp">
-        <label>铝板 / 散热底板厚度 <span id="tav" class="val" style="float:right">3 mm</span></label>
-        <input type="range" id="ta" min="1.5" max="10" step="0.5" value="3">
-        <label style="margin-top:12px">散热筋高度（背面） <span id="fhv" class="val" style="float:right">15 mm</span></label>
-        <input type="range" id="fh" min="0" max="40" step="1" value="15">
-        <label style="margin-top:12px">散热筋宽度 <span id="fwv" class="val" style="float:right">4 mm</span></label>
-        <input type="range" id="fw" min="1" max="10" step="0.5" value="4">
-        <label style="margin-top:12px">散热筋间距 <span id="fpv" class="val" style="float:right">12 mm</span></label>
-        <input type="range" id="fp" min="4" max="40" step="1" value="12">
-        <div class="note" style="margin-top:8px">散热筋直接连接在铝板背面，铝板即散热器底板，层序中不再单设 1.5 mm 底板。</div>
+        <label class="h3">散热形式</label>
+        <div class="seg" id="aluTypeSel">
+          <button data-v="plate">独立铝板</button>
+          <button data-v="heatsink" class="on">散热器</button>
+        </div>
+        <label class="chk" style="margin-top:10px"><input type="checkbox" id="aluAuto" checked> 尺寸随磁板/线圈自动生成</label>
+        <label class="h3" style="margin-top:8px">铝板外径 / 边长 <span id="aluSizeV" class="val" style="float:right">自动 291 mm</span></label>
+        <input type="number" id="aluSize" min="20" max="2000" step="1" value="291" disabled>
+        <label class="h3" style="margin-top:12px">铝板 / 散热底板厚度 <span id="tav" class="val" style="float:right">3 mm</span></label>
+        <input type="range" id="ta" min="0.5" max="10" step="0.5" value="3">
+        <div id="finWrap">
+          <label class="h3" style="margin-top:12px">散热筋高度（背面） <span id="fhv" class="val" style="float:right">15 mm</span></label>
+          <input type="range" id="fh" min="0.5" max="40" step="0.5" value="15">
+          <label class="h3" style="margin-top:12px">散热筋宽度 <span id="fwv" class="val" style="float:right">4 mm</span></label>
+          <input type="range" id="fw" min="0.5" max="10" step="0.5" value="4">
+          <label class="h3" style="margin-top:12px">散热筋间距 <span id="fpv" class="val" style="float:right">12 mm</span></label>
+          <input type="range" id="fp" min="0.5" max="40" step="0.5" value="12">
+        </div>
+        <div class="note" id="aluTypeNote" style="margin-top:8px">独立铝板：只有底板厚度和平面尺寸，背面不建散热筋；散热器：底板+散热筋，参数最小 0.5 mm。默认尺寸按磁板/线圈推算，可取消勾选后手动填写。</div>
         <div class="subhd" style="margin-top:9px"><i></i><span>环境温度</span></div>
-        <label style="margin-top:10px">环境温度 <span id="ambv" class="val" style="float:right">25 °C</span></label>
+        <label class="h3" style="margin-top:10px">环境温度 <span id="ambv" class="val" style="float:right">25 °C</span></label>
         <input type="range" id="amb" min="-10" max="60" step="1" value="25">
       </div>
     </section>
@@ -1254,8 +1272,13 @@ body.simLocked .side{pointer-events:none}
     <div class="rsec" id="ansysSec">
       <div class="rsech">09 · ANSYS 仿真校核 <span class="tag" id="aedtTag" style="float:right">检测中…</span></div>
       <div class="grp" style="margin:8px 0 2px">
-        <label class="chk"><input type="checkbox" id="thermalOpt"> 需要温度仿真（Icepak 单侧筛查）</label>
-        <div class="note" style="margin-top:4px">勾选后，2D/3D 求解完成自动提交 Icepak 温度筛查；结果为单侧半模型筛查，不作为热签核。</div>
+        <label class="h3">温度仿真</label>
+        <div class="seg" id="thermalOptSel">
+          <button data-v="on">开启温度仿真</button>
+          <button data-v="off" class="on">关闭温度仿真</button>
+        </div>
+        <input type="checkbox" id="thermalOpt" style="display:none">
+        <div class="note" id="thermalOptNote" style="margin-top:6px">已关闭：只做解析 / 2D / 3D 电磁，不自动提交 Icepak。开启后 2D/3D 求解完成会自动串联温度筛查；结果为单侧半模型筛查，不作为热签核。</div>
       </div>
 
       <div class="simTask" data-task="ana">
@@ -1293,7 +1316,7 @@ body.simLocked .side{pointer-events:none}
           <div class="stat" id="stat3d">3D 真模型：圆形已验证；DD 双 D 已验证；DDQ/BP 待开发</div>
           <table class="tbl" id="fem3d"></table>
           <div id="fem3dGallery" style="display:none;margin-top:8px">
-            <div class="grid2" id="fem3dImages"></div>
+            <div class="grid2 auditGrid3d" id="fem3dImages"></div>
             <div id="fem3dLinks" class="row" style="flex-wrap:wrap;margin-top:7px"></div>
           </div>
           <div class="stat" id="thermalStat">温度仿真未运行</div>
@@ -1912,7 +1935,7 @@ body.simLocked .side{pointer-events:none}
       } else if (k === 'ins') {
         addPrism(mesh, outlineForD(d, d.Dfer), y0, y1, xf);
       } else if (k === 'tim') {
-        addPrism(mesh, outlineForD(d, d.Dfer), y0, y1, xf);
+        addPrism(mesh, outlineForD(d, d.timD || d.Dfer), y0, y1, xf);
       } else if (k === 'alu') {
         addPrism(mesh, outlineForD(d, d.Dalu), y0, y1, xf);
       }
@@ -1961,6 +1984,8 @@ body.simLocked .side{pointer-events:none}
     VIEW.meshes = list;
     VIEW.labels = labels;
     VIEW.center = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+    /* 单侧模型不在 y=0 对称，相机必须对准真实几何中心，否则 Fit 会偏心裁切 */
+    VIEW.target = VIEW.center.slice();
     var sx = max[0] - min[0], sy = max[1] - min[1], sz = max[2] - min[2];
     VIEW.ext = [sx, sy, sz];
     if (VIEW.ortho) {
@@ -1981,8 +2006,8 @@ body.simLocked .side{pointer-events:none}
   function svgText(x, y, s, anchor, size, fill, weight) {
     var light = document.body.dataset.theme === 'light';
     return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" fill="' + (fill || (light ? '#52677c' : '#b8c9da')) + '" font-size="' + (size || 11) +
-      '" font-family="ui-monospace,Consolas,monospace" text-anchor="' + (anchor || 'start') + '"' +
-      (weight ? ' font-weight="' + weight + '"' : '') + ' style="paint-order:stroke" stroke="' + (light ? '#ffffff' : '#0f1419') + '" stroke-width="3" stroke-linejoin="round">' + s + '</text>';
+      '" font-family="-apple-system,\'Segoe UI\',\'PingFang SC\',\'Microsoft YaHei\',sans-serif" font-variant-numeric="tabular-nums" text-anchor="' + (anchor || 'start') + '"' +
+      ' font-weight="' + (weight || 500) + '" style="paint-order:stroke" stroke="' + (light ? '#ffffff' : '#0f1419') + '" stroke-width="3" stroke-linejoin="round">' + s + '</text>';
   }
   function svgHead(x, y, ux, uy, color, s) {
     /* 实心三角箭头：所有 2D 箭头共用同一形状 */
@@ -2183,22 +2208,41 @@ body.simLocked .side{pointer-events:none}
                   : svgDimTicks(X(xl), Y(ya), X(xl), Y(yb), cDim);
       out += svgText(X(xl) - 7, Y((ya + yb) / 2) + 4, '单板 ' + fmt(stack, 1), 'end', 11, P.tx);
       var yd = pair ? (-gap / 2 - stack - 10) : (-stack / 2 - 10);
-      out += line(-pad, yd, pad, yd, cDim, 0.6, '4 3');
-      out += line(-pad, yd - 2, -pad, yd + 2, cDim, 0.8);
-      out += line(pad, yd - 2, pad, yd + 2, cDim, 0.8);
-      out += line(-Wfer / 2, yd - 1.5, -Wfer / 2, yd + 1.5, cDim, 0.55);
-      out += line(Wfer / 2, yd - 1.5, Wfer / 2, yd + 1.5, cDim, 0.55);
-      var dimTxt = (d.shape === 'dd' || isRectShape)
-        ? ((isRectShape ? (d.geomLout + '×' + d.geomWout + ' 线圈') : (d.ddL + '×' + d.ddW + ' 线圈')) + ' · ' +
-           Whous.toFixed(0) + ' 外壳 · ' + Wfer.toFixed(0) + ' 磁板 · ' + Walu.toFixed(0) + ' 铝板')
-        : ('Ø' + d.Dhous + ' 外壳 · Ø' + d.Dfer + ' 磁板 · Ø' + d.Dalu + ' 铝板/散热器');
-      out += svgText(X(0), Y(yd) + 16, dimTxt + (pair ? (' · 总高 ' + fmt(2 * stack + gap, 1)) : ''), 'middle', 10, P.tx2);
+      var dimTxt;
+      if (pair) {
+        /* 组合/对比：标注整板叠层的外壳、磁板与铝板包络 */
+        out += line(-pad, yd, pad, yd, cDim, 0.6, '4 3');
+        out += line(-pad, yd - 2, -pad, yd + 2, cDim, 0.8);
+        out += line(pad, yd - 2, pad, yd + 2, cDim, 0.8);
+        out += line(-Wfer / 2, yd - 1.5, -Wfer / 2, yd + 1.5, cDim, 0.55);
+        out += line(Wfer / 2, yd - 1.5, Wfer / 2, yd + 1.5, cDim, 0.55);
+        dimTxt = (d.shape === 'dd' || isRectShape)
+          ? ((isRectShape ? (d.geomLout + '×' + d.geomWout + ' 线圈') : (d.ddL + '×' + d.ddW + ' 线圈')) + ' · ' +
+             Whous.toFixed(0) + ' 外壳 · ' + Wfer.toFixed(0) + ' 磁板 · ' + Walu.toFixed(0) + ' 铝板')
+          : ('Ø' + d.Dhous + ' 外壳 · Ø' + d.Dfer + ' 磁板 · Ø' + d.Dalu + ' 铝板/散热器');
+        dimTxt += ' · 总高 ' + fmt(2 * stack + gap, 1);
+      } else {
+        /* 单侧：只标该侧线圈本体，不混入外壳/磁板/铝板参数 */
+        var halfCoilDim = (d.shape === 'dd' ? (+d.ddL || Wcoil) : Wcoil) / 2;
+        out += line(-halfCoilDim, yd, halfCoilDim, yd, cDim, 0.6, '4 3');
+        out += line(-halfCoilDim, yd - 2, -halfCoilDim, yd + 2, cDim, 0.8);
+        out += line(halfCoilDim, yd - 2, halfCoilDim, yd + 2, cDim, 0.8);
+        if (!isRectShape && d.shape !== 'dd') {
+          out += line(-WcoilIn / 2, yd - 1.5, -WcoilIn / 2, yd + 1.5, cDim, 0.55);
+          out += line(WcoilIn / 2, yd - 1.5, WcoilIn / 2, yd + 1.5, cDim, 0.55);
+        }
+        if (d.shape === 'dd') dimTxt = d.ddL + '×' + d.ddW + ' 线圈';
+        else if (isRectShape) dimTxt = d.geomLout + '×' + d.geomWout + ' 线圈 · 内窗 ' + d.geomLin.toFixed(1) + '×' + d.geomWin.toFixed(1);
+        else dimTxt = 'Ø' + d.OD + ' / Ø' + d.ID.toFixed(1) + ' 线圈';
+        dimTxt += ' · ' + d.N + ' 匝 · 束径 ' + (+d.bundleOD || 0).toFixed(2) + ' mm · 高 ' + (+d.coilH || 0).toFixed(2) + ' mm';
+      }
+      out += svgText(X(0), Y(yd) + 16, dimTxt, 'middle', 10.5, P.tx2);
       if (pair && (Math.abs(d.dx) > 0.05 || Math.abs(d.dy) > 0.05)) {
         out += svgArrow(X(0), Y(0), X(d.dx), Y(0), cOff);
         out += svgText(X(d.dx / 2), Y(0) - 7, 'δx ' + fmt(d.dx, 0) + ' mm', 'middle', 10, cOff);
       }
-      out += svgText(X(0), 15, pair ? ('上：RX 接收板（镜像）' + (d.shape === 'dd' ? ' · 短边剖切示意' : '')) : (d.side === 'rx' ? 'RX 单侧线圈' : 'TX 单侧线圈'), 'middle', 10, P.tx2);
-      out += svgText(X(0), 28, '截面：' + (d.shape === 'dd' ? '短边方向' : 'X–Z 平面') + ' · 1 mm = ' + sc.toFixed(2) + ' px', 'middle', 10, P.tx2);
+      out += svgText(X(0), 15, pair ? ('上：RX 接收板（镜像）' + (d.shape === 'dd' ? ' · 短边剖切示意' : '')) : (d.side === 'rx' ? 'RX 单侧 · 线圈剖面' : 'TX 单侧 · 线圈剖面'), 'middle', 10.5, P.tx2);
+      out += svgText(X(0), 28, '截面：' + (d.shape === 'dd' ? '短边方向' : 'X–Z 平面') + ' · 1 mm ≈ ' + sc.toFixed(2) + ' px', 'middle', 10.5, P.tx2);
       if (pair && Math.abs(d.dy) > 0.05) out += svgText(8, 14, 'Y 向偏心 ' + fmt(d.dy, 0) + ' mm（垂直纸面）', 'start', 9.5, P.warn);
       if (pair && d.tilt > 0.01) {
         out += line(d.dx - pad, gap / 2, d.dx + pad, gap / 2, '#a08a55', 0.6, '4 3');
@@ -2910,7 +2954,7 @@ body.simLocked .side{pointer-events:none}
   function sceneKey(d) {
     return [d.side || 'both', d.shape, d.ddType || 'dd', d.ddL || 0, d.ddW || 0, d.Dhous, d.OD, d.ID, d.N, d.gap, d.dx, d.dy, d.tilt,
       d.shell, d.coilH, d.ins, d.tf, d.tim, d.ta, d.finH, d.finW, d.finP, d.nFin,
-      d.tile, d.gapTile, d.Dfer, d.DferL || 0, d.Dalu, d.DaluL || 0, d.ferShape || '', d.ferMode || '', d.ferR || 0,
+      d.tile, d.gapTile, d.Dfer, d.DferL || 0, d.Dalu, d.DaluL || 0, d.timD || 0, d.timL || 0, d.ferShape || '', d.ferMode || '', d.ferR || 0,
       d.geomLout || 0, d.geomWout || 0, d.geomLin || 0, d.geomWin || 0,
       d.bundleOD || 0, d.turnIns || 0].join('|');
   }
@@ -2945,7 +2989,7 @@ body.simLocked .side{pointer-events:none}
     }
     else VIEW.orthoR = 0;
     updateFit();
-    /* 立体视图默认放大一点，减少 3D 舞台上下空白；正视/侧视/顶视保持全尺寸不裁切 */
+    /* 以真实几何中心做 Fit；立体/正视/侧视/顶视都保持全尺寸不裁切 */
     VIEW.zoom = 1;
     applyZoom();
     var vs = el('viewset');
@@ -3008,7 +3052,7 @@ body.simLocked .side{pointer-events:none}
         applyZoom(); drawGL();
       }, { passive: false });
       cv.addEventListener('dblclick', function () {
-        VIEW.target = [0, 0, 0]; setView('iso');
+        VIEW.target = (VIEW.center || [0, 0, 0]).slice(); setView('iso');
       });
     }
 
@@ -3349,7 +3393,7 @@ function computeCore(inp){
   const FM=ferOn?(FER_MAT[inp.ferMat]||FER_MAT.pc95):FER_MAT.air;
   const AM=aluOn?(ALU_MAT[inp.aluMat]||ALU_MAT['6061']):ALU_MAT.air;
   const TF=ferOn?clamp(+inp.tf||3,0.5,12):0.01;
-  const TA=aluOn?clamp(+inp.ta||3,1.5,10):0.01;
+  const TA=aluOn?clamp(+inp.ta||3,0.5,10):0.01;
   const TILE=ferOn?clamp(+inp.tile||100,50,300):0;
   const GAPTILE=ferOn?clamp(+inp.gapTile||0.1,0.03,0.6):0;
   const g=inp.gap, ddType=inp.ddType||'dd';
@@ -3398,8 +3442,17 @@ function computeCore(inp){
   const Dfer=Math.round(ferSize);
   const DferL=Dfer;                         /* 圆形直径 / 方形边长 */
   const ferR=ferShape==='square'?clamp(+inp.ferR||0,0,Dfer/2):0;
-  const Dalu=Math.round(Dfer*0.97);
+  const aluType=inp.aluType==='plate'?'plate':'heatsink';
+  const aluAuto=inp.aluAuto!==false;
+  const autoAluSize=Dfer*0.97;
+  const aluSize=aluAuto?autoAluSize:clamp(+inp.aluSize||autoAluSize,20,2000);
+  const Dalu=Math.round(aluSize);
   const DaluL=Dalu;
+  const timAuto=inp.timAuto!==false;
+  const autoTimSize=Math.min(Dalu,Dfer);
+  const timSize=timAuto?autoTimSize:clamp(+inp.timSize||autoTimSize,10,2000);
+  const timD=Math.round(timSize);
+  const timL=timD;
   const DhousMargin=2*Math.max(6,Math.round(0.02*Math.min(geomLout,geomWout)));
   const Dhous=Math.round(Dalu+DhousMargin);
   const DhousL=Dhous;
@@ -3517,9 +3570,9 @@ function computeCore(inp){
   const Vfer=ferOn?ferAreaM2*TF*1e-3:0;
   const Pcore=ferOn?(300*Math.pow(inp.freq/1e5,1.6)*Math.pow(Math.max(Bmax,1)/200,2.4)*FM.loss*Vfer*1e3):0;
   const Pplate=Pcu+Peddy+Pcore;
-  const finH=aluOn?Math.max(0,+inp.finH||0):0;
-  const finW=clamp(+inp.finW||4,1,10);                     /* 筋宽 mm */
-  const finP=clamp(+inp.finPitch||12,4,40);                /* 筋间距 mm */
+  const finH=aluOn&&aluType==='heatsink'?clamp(inp.finH==null?15:+inp.finH,0,40):0;
+  const finW=clamp(+inp.finW||4,0.5,10);                   /* 筋宽 mm */
+  const finP=clamp(+inp.finPitch||12,0.5,40);              /* 筋间距 mm */
   const amb=inp.amb==null?25:+inp.amb;
   const coilH=clamp(bundleOD*Math.max(1,nLayer)+0.15,1.0,12);
   const shellOn=inp.shellOn!==false;
@@ -3537,10 +3590,11 @@ function computeCore(inp){
   const Ains=isRectShape?geomLout*geomWout*1e-6:(shape==='dd'?ddL*ddW*1e-6:Math.PI/4*Math.pow(OD*1e-3,2));
   const AferArea=ferShape==='square'?DferL*Dfer*1e-6:Math.PI/4*Math.pow(Dfer*1e-3,2);
   const AaluArea=ferShape==='square'?DaluL*Dalu*1e-6:Math.PI/4*Math.pow(Dalu*1e-3,2);
+  const AtimArea=ferShape==='square'?timL*timD*1e-6:Math.PI/4*Math.pow(timD*1e-3,2);
   const insK=insMat.k, timK=timMat.k, ferK=4.0;             /* W/mK：PI/Silicone/PC95 */
   const Rins=ins*1e-3/(insK*Math.max(Ains,1e-6));
   const Rfer=TF*1e-3/(ferK*Math.max(AferArea,1e-6));
-  const Rtim=tim*1e-3/(timK*Math.max(AaluArea,1e-6));
+  const Rtim=tim*1e-3/(timK*Math.max(timOn?AtimArea:AaluArea,1e-6));
   const Rstack=Rins+Rfer+Rtim;
   const stackDT=(Pcu+Pcore)*Rstack;                         /* 线圈/磁板损耗穿过叠层的温降 K */
   /* 自然对流通道：间距过小时边界层重叠、气流受阻；主动风冷按风量折算风速 */
@@ -3608,7 +3662,8 @@ function computeCore(inp){
 
   /* 11) 结构 */
   const ferMass=ferOn?(ferShape==='square'?DferL*Dfer:Math.PI/4*Math.pow(Dfer,2))*1e-6*TF*1e-3*FM.rho:0;
-  const aluMass=aluOn?(ferShape==='square'?DaluL*Dalu:Math.PI/4*Math.pow(Dalu,2))*1e-6*TA*1e-3*AM.rho:0;
+  const aluMass=aluOn?((ferShape==='square'?DaluL*Dalu:Math.PI/4*Math.pow(Dalu,2))*1e-6*TA*1e-3
+    + nFin*finH*finW*DhousL*1e-9)*AM.rho:0;
   /* 外壳质量按单板罩体估算：投影面积×厚度×密度，侧壁按 1.15 系数 */
   const shellMass=1.15*((ferShape==='square')?DhousL*Dhous:Math.PI/4*Math.pow(Dhous,2))*shell*1e-9*SM.rho;
   const lenTurn=2*Math.PI*rAvg*1000;
@@ -3639,6 +3694,7 @@ function computeCore(inp){
 
   return {P,shape,side:inp.side,ddType,ddL,ddW,gap:g,freq:inp.freq,app:inp.app,OD,ID,Dfer,DferL,Dalu,DaluL,Dhous,DhousL,N,tile,nTile,nTileX,nTileZ,gapTile,
     ferMode,ferShape,ferAuto,ferSize,ferR,
+    aluType,aluAuto,aluSize,timAuto,timSize,timD,timL,
     tf:TF,ta:TA,ferMat:inp.ferMat,aluMat:inp.aluMat,ferOn,aluOn,
     dx,dy,delta,fmis:fmisVal,misDecay,gEff,tilt,
     topo,topoC,det,workPoint,RL,topoName:TOPO_NAME[topo],Req,
@@ -3745,7 +3801,7 @@ function Method(v,d){return v.toLocaleString('en-US',{maximumFractionDigits:d});
 
 /* ---------- UI ---------- */
 const $=id=>document.getElementById(id);
-const state={shape:'circ',ddType:'dd',ddL:0,ddW:0,ddLock:true,ddManual:false,topo:'ss',side:'tx',last:null,fem:null,fem3d:null,audit:null,view:'ana',cool:'passive',ferMode:'tiled',ferShape:'round',ferShapeManual:false};
+const state={shape:'circ',ddType:'dd',ddL:0,ddW:0,ddLock:true,ddManual:false,topo:'ss',side:'tx',last:null,fem:null,fem3d:null,audit:null,view:'ana',cool:'passive',ferMode:'tiled',ferShape:'round',ferShapeManual:false,aluType:'heatsink'};
 const DD_INFO={
   dd:{n:'DD',s:'两个跑道形 D 线圈并排、同向串联，磁场叠加；耦合强、横向抗偏移，转 90° 掉功率。'},
   ddq:{n:'DDQ',s:'DD 线圈 + 旋转 90° 的 Q 线圈两层叠放；两个正交方向都覆盖，任意角度可取电，用铜多、体积大。'},
@@ -3776,6 +3832,8 @@ function readInputs(){
     ferMat:$('ferMat').value,aluMat:$('aluMat').value,
     ferOn:$('ferOn').checked,aluOn:$('aluOn').checked,shellOn:$('shellOn').checked,
     thermalOpt:$('thermalOpt').checked,
+    aluType:state.aluType||'heatsink',aluAuto:$('aluAuto').checked,aluSize:+$('aluSize').value,
+    timAuto:$('timAuto').checked,timSize:+$('timSize').value,
     ferMode:state.ferMode||'tiled',ferShape:state.ferShape||'round',
     ferShapeManual:!!state.ferShapeManual,ferAuto:$('ferAuto').checked,ferSize:+$('ferSize').value,ferR:+$('ferR').value};
 }
@@ -3824,6 +3882,9 @@ function update(preserveResults){
   const inp=readInputs(), d=compute(inp);
   if(d.ferAuto&&$('ferSize')) $('ferSize').value=Math.round(d.ferSize);
   syncFerUI();
+  syncAluUI(d);
+  syncTimUI(d);
+  syncThermalUI();
   syncInnerUI(d);
 
   const useFem=!!(state.fem&&state.view==='fem');
@@ -3932,7 +3993,7 @@ function update(preserveResults){
     row('估算效率筛查',d.systemFeasible?d.etaCoil.toFixed(1)+' %':'不可用于当前系统边界')+
     row('系统效率筛查',d.systemFeasible?d.etaSys.toFixed(1)+' % · 变换器固定假设':'不可用于当前系统边界')+
     row('环境温度',d.amb+' °C')+
-    row('散热方式',d.cool==='active'?'主动风冷（风扇）':'被动（散热筋）')+
+    row('散热方式',d.aluType==='plate'?'独立铝板 · 自然对流':(d.cool==='active'?'主动风冷（风扇）':'被动（散热筋）'))+
     (d.cool==='active'
       ? row('风扇型号',FAN[d.fan]||'自定义')+
         row('风量',d.fanQ.toFixed(0)+' m³/h')+
@@ -3940,13 +4001,13 @@ function update(preserveResults){
         row('强制对流 h',d.hEff.toFixed(1)+' W/m²K')
       : '')+
     row('裸板温升（解析筛查）',d.systemFeasible?d.dT.toFixed(0)+' ℃':'不适用 · 系统边界不可实现')+
-    row('加筋温升（解析筛查）',d.systemFeasible?d.dTfin.toFixed(0)+' ℃':'不适用')+
+    row(d.finH>0?'加筋温升（解析筛查）':'独立铝板温升（解析筛查）',d.systemFeasible?d.dTfin.toFixed(0)+' ℃':'不适用')+
     row('铝板温度（非Icepak）',d.systemFeasible?d.aluT.toFixed(0)+' °C':'不适用')+
-    row('散热筋温度（非Icepak）',d.systemFeasible?d.finT.toFixed(0)+' °C':'不适用')+
+    row(d.finH>0?'散热筋温度（非Icepak）':'铝板背面温度（非Icepak）',d.systemFeasible?d.finT.toFixed(0)+' °C':'不适用')+
     row('线圈温度（非Icepak）',d.systemFeasible?d.coilT.toFixed(0)+' °C':'不适用')+
-    row('散热筋 数量×高',d.nFin+' × '+d.finH+' mm')+
-    row('筋宽 / 筋间距',d.finW+' / '+d.finP+' mm')+
-    row('筋效率 / 有效 h',(d.etaFin*100).toFixed(0)+' % / '+d.hEff.toFixed(1)+' W/m²K')+
+    row('散热筋 数量×高',d.finH>0?(d.nFin+' × '+d.finH+' mm'):'—（独立铝板）')+
+    row('筋宽 / 筋间距',d.finH>0?(d.finW+' / '+d.finP+' mm'):'—')+
+    row('筋效率 / 有效 h',(d.finH>0?(d.etaFin*100).toFixed(0)+' %':'—')+' / '+d.hEff.toFixed(1)+' W/m²K')+
     row('散热面积增益',d.finFactor.toFixed(2)+' ×')+
     row('需散热面积',(d.Aneed*1e4).toFixed(0)+' cm²');
 
@@ -3958,16 +4019,18 @@ function update(preserveResults){
     row('磁板形态',(d.ferMode==='mono'?'整装':'拼装')+' · '+(d.ferShape==='round'?'圆形':'方形'))+
     row('磁板 R 角',d.ferShape==='square'?d.ferR.toFixed(1)+' mm':'—')+
     row('磁板 直径/边长×厚',d.ferShape==='round'?('Ø'+d.Dfer+' × '+d.tf+' mm'):(d.DferL+' × '+d.Dfer+' × '+d.tf+' mm'))+
+    row('散热形式',d.aluType==='plate'?'独立铝板':'散热器')+
     row('铝板 直径/边长×厚',d.ferShape==='round'?('Ø'+d.Dalu+' × '+d.ta+' mm'):(d.DaluL+' × '+d.Dalu+' × '+d.ta+' mm'))+
+    row('TIM 直径/边长×厚',d.ferShape==='round'?('Ø'+d.timD+' × '+d.tim.toFixed(2)+' mm'):(d.timL+' × '+d.timD+' × '+d.tim.toFixed(2)+' mm'))+
     row('铝板材质',d.aluName)+
-    row('散热筋 高×宽×距',d.finH+' × '+d.finW+' × '+d.finP+' mm')+
+    row('散热筋 高×宽×距',d.finH>0?(d.finH+' × '+d.finW+' × '+d.finP+' mm'):'—（独立铝板）')+
     row('外壳 直径/边长×厚',d.ferShape==='round'?('Ø'+d.Dhous+' × '+d.shell.toFixed(1)+' mm'):(d.DhousL+' × '+d.Dhous+' × '+d.shell.toFixed(1)+' mm'))+
     row('外壳材质',d.shellName)+
     row('外壳质量（单板）',d.shellMass.toFixed(2)+' kg')+
     row('线圈-磁板绝缘',d.ins.toFixed(2)+' mm · '+d.insName)+
     row('磁板-铝板导热层',d.tim.toFixed(2)+' mm · '+d.timName)+
     row('叠层热阻 / 温降',d.Rstack.toFixed(3)+' K/W / '+d.stackDT.toFixed(1)+' K')+
-    row('总厚度（含筋）',d.stack.toFixed(1)+' mm')+
+    row(d.finH>0?'总厚度（含散热筋）':'总厚度（独立铝板）',d.stack.toFixed(1)+' mm')+
     row('磁板质量',d.ferMass.toFixed(2)+' kg')+
     row('铝板质量',d.aluMass.toFixed(2)+' kg');
 
@@ -4051,17 +4114,17 @@ function update(preserveResults){
   $('notesBody').innerHTML=
     `<b>线圈结构</b>${shapeName}${d.shape==='dd'?` ${d.ddL}×${d.ddW} mm · ${ddInfo.s}`:(d.shape==='sq'?` □${d.geomLout} / □${d.geomLin.toFixed(1)} mm · 方形按实际外/内边长解析计算，未使用圆形等效。${d.autoInner?' 内窗按 '+d.N+'×(束径+匝隙) 自动生成，中间空心。':''}`:(d.shape==='rect'?` ${d.geomLout}×${d.geomWout} / ${d.geomLin.toFixed(1)}×${d.geomWin.toFixed(1)} mm · 矩形按实际长宽解析计算，未使用圆形等效。${d.autoInner?' 内窗按 '+d.N+'×(束径+匝隙) 自动生成，中间空心。':''}`:(` · 圆形轴对称解析模型。${d.autoInnerC?' 内径按 '+d.N+'×(束径+匝隙) 自动生成 '+d.ID.toFixed(1)+' mm，中间空心。':''}`)))}`+
     `<b>磁板材料</b>${d.ferName} · μr ${d.mu0} · Bs ${d.bs} T；${d.ferTip}。${d.ferMode==='mono'?'整装单块':`${d.nTileX}×${d.nTileZ} 拼装`}、${d.ferShape==='round'?'圆形':`方形 R${d.ferR.toFixed(1)} mm`}，等效 μr ${d.mu.toFixed(0)}。`+
-    `<b>铝板材质</b>${d.aluName} · 电导率 ${(d.aluSig/1e7).toFixed(2)}×10⁷ S/m（影响涡流屏蔽与散热）。`+
+    `<b>铝板 / 散热器</b>${d.aluType==='plate'?'独立铝板':'散热器'} · ${d.aluName} · 电导率 ${(d.aluSig/1e7).toFixed(2)}×10⁷ S/m；平面尺寸 ${d.ferShape==='round'?'Ø'+d.Dalu:d.DaluL+'×'+d.Dalu} mm、底板厚 ${d.ta} mm（影响涡流屏蔽与散热）。`+
     `<b>利兹线候选</b>当前 ${d.nStr}×${d.litzD.toFixed(2)} mm，铜截面 ${d.Acu.toFixed(2)} mm²；按 ${d.Idesign.toFixed(1)} A RMS 设计电流时电流密度 ${d.Jactual.toFixed(2)} A/mm²。该值只是Maxwell扫描起始候选，不是最终推荐；最终比较StrandedLossAC、Rac、绕组窗口和热结果。估算成品外径 ${d.bundleOD.toFixed(2)} mm（2D/3D/示意图统一按此线径绘制）、单匝节距 ${d.turnPitch.toFixed(2)} mm，${d.litzFit?'当前窗口可布置':'当前窗口不足，需多层/并绕或扩大绕组窗口'}。`+
     `<b>引出线</b>每根 ${d.leadLen} mm · ${d.leadExit==='side'?'顶侧出线':'中心后出线'}；长度进入 3D 引线修正，出线方式用于结构/报告。`+
     `<b>走线</b>内圈回线走线圈<b style="display:inline">上表面</b>（远离磁板一侧），加 0.2 mm 聚酰亚胺绝缘。不要夹在磁板和线圈之间——若开 4 mm 径向通槽，等效 μr 会掉到约 40，槽下铝板形成漏磁热点。`+
-    `<b>绝缘层</b>线圈→磁板 ${d.ins.toFixed(2)} mm ${d.insName}（k ${d.insK} W/mK）；磁板→铝板 ${d.tim.toFixed(2)} mm ${d.timName}（k ${d.timK} W/mK），必须填满气隙（空气是最大热阻）；叠层热阻 ${d.Rstack.toFixed(3)} K/W，对应温降 ${d.stackDT.toFixed(1)} K；外壳顶面 ${d.shell.toFixed(1)} mm ${d.shellName}（非金属）。`+
+    `<b>绝缘层</b>线圈→磁板 ${d.ins.toFixed(2)} mm ${d.insName}（k ${d.insK} W/mK）；磁板→铝板 ${d.tim.toFixed(2)} mm ${d.timName}（k ${d.timK} W/mK），TIM 尺寸 ${d.ferShape==='round'?'Ø'+d.timD:d.timL+'×'+d.timD} mm；必须填满气隙（空气是最大热阻）；叠层热阻 ${d.Rstack.toFixed(3)} K/W，对应温降 ${d.stackDT.toFixed(1)} K；外壳顶面 ${d.shell.toFixed(1)} mm ${d.shellName}（非金属）。`+
     `<b>${d.ferMode==='mono'?'整装磁板':'拼接磁板'}</b>${d.ferMode==='mono'
       ?`单块 ${d.ferShape==='round'?'Ø'+d.Dfer:d.DferL+'×'+d.Dfer}×${d.tf} mm ${d.ferName}；按材料 μr ${d.mu.toFixed(0)} 计算，2D/3D 不画拼缝。`
       :`${d.nTileX}×${d.nTileZ} 块 ${d.tile}×${d.tile}×${d.tf} mm ${d.ferName}；拼缝 ≤${d.gapTile.toFixed(2)} mm、错缝布置、薄胶粘接后磨平。当前等效 μr ${d.mu.toFixed(0)}。`}`+
-    `<b>磁板尺寸</b>${d.ferShape==='round'?'Ø'+d.Dfer:d.DferL+'×'+d.Dfer} mm = 线圈 ${(d.shape==='rect'||d.shape==='sq')?d.geomLout+'×'+d.geomWout:'OD '+d.OD} + 每边约 ${mg} mm 裕量；磁板必须完全盖住铝板边缘。`+
-    `<b>铝板尺寸</b>${d.ferShape==='round'?'Ø'+d.Dalu:d.DaluL+'×'+d.Dalu} mm ≤ 磁板，<b style="display:inline">不得外露悬边</b>；厚度 ${d.ta} mm 只需覆盖集肤深度（85 kHz 约 0.28 mm）。`+
-    `<b>散热筋</b>${d.finH>0?`铝板背面 ${d.nFin} 条直筋、高 ${d.finH} mm、宽 ${d.finW} mm、间距 ${d.finP} mm；有效散热面积 ${d.Aeff.toFixed(3)} m²（增益 ${d.finFactor.toFixed(2)}×），筋效率 ${(d.etaFin*100).toFixed(0)}%，通道有效换热系数 ${d.hEff.toFixed(1)} W/m²K，温升由 ${d.dT.toFixed(0)} K 降到 ${d.dTfin.toFixed(0)} K。环境 ${d.amb} °C 时铝板表面约 ${d.aluT.toFixed(0)} °C、筋表面约 ${d.finT.toFixed(0)} °C、线圈约 ${d.coilT.toFixed(0)} °C。三者共同决定散热：筋高增加面积、筋宽改善导热（薄筋效率低）、间距过小会抑制自然对流（<6 mm 明显恶化）；筋高超过约 25 mm 后边际收益变小，优先加密筋或加风冷。`:'未设置散热筋（高度 0），仅靠铝板裸面自然对流散热。'}`+
+    `<b>磁板尺寸</b>${d.ferShape==='round'?'Ø'+d.Dfer:d.DferL+'×'+d.Dfer} mm = 线圈 ${(d.shape==='rect'||d.shape==='sq')?d.geomLout+'×'+d.geomWout:'OD '+d.OD} + 每边约 ${mg} mm 裕量；默认铝板略小于磁板，手动加大铝板时需确认机械悬边与涡流边界。`+
+    `<b>铝板尺寸</b>${d.ferShape==='round'?'Ø'+d.Dalu:d.DaluL+'×'+d.Dalu} mm（${d.aluAuto?'自动':'手动'}），厚度 ${d.ta} mm 只需覆盖集肤深度（85 kHz 约 0.28 mm）；独立铝板背面不建筋。`+
+    `<b>散热器</b>${d.finH>0?`铝板背面 ${d.nFin} 条直筋、高 ${d.finH} mm、宽 ${d.finW} mm、间距 ${d.finP} mm；有效散热面积 ${d.Aeff.toFixed(3)} m²（增益 ${d.finFactor.toFixed(2)}×），筋效率 ${(d.etaFin*100).toFixed(0)}%，通道有效换热系数 ${d.hEff.toFixed(1)} W/m²K，温升由 ${d.dT.toFixed(0)} K 降到 ${d.dTfin.toFixed(0)} K。环境 ${d.amb} °C 时铝板表面约 ${d.aluT.toFixed(0)} °C、筋表面约 ${d.finT.toFixed(0)} °C、线圈约 ${d.coilT.toFixed(0)} °C。三者共同决定散热：筋高增加面积、筋宽改善导热（薄筋效率低）、间距过小会抑制自然对流（<6 mm 明显恶化）；筋高超过约 25 mm 后边际收益变小，优先加密筋或加风冷。`:'当前为独立铝板，不建散热筋；仅靠铝板裸面自然对流散热，温升按裸板 ${d.dT.toFixed(0)} K 估算。'}`+
     (d.cool==='active'?`<b>主动风冷</b>${FAN[d.fan]||'自定义'} · 标称风量 ${d.fanQ.toFixed(0)} m³/h，按背板迎风面积 ${(d.Afan*1e4).toFixed(0)} cm² 折算迎风风速 ${d.vAir.toFixed(2)} m/s，强制对流 h ${d.hEff.toFixed(1)} W/m²K（经验式 h = 10.45 − v + 10√v）。需保证进出风口不被遮挡；滤网与风道压损会让实际风量降 20–30%，选型时留余量，同时计入风扇噪声与寿命。`:'')+
     `<b>充电效率</b>按 P/(P+2×单端损耗) 估算（单端含铜损、铝板涡流与磁板铁损 Steinmetz 估算）：线圈-线圈 ${d.etaCoil.toFixed(1)}%，再乘逆变/整流约 95% 得系统效率 ${d.etaSys.toFixed(1)}%。样机受线束与开关损耗影响通常再低 0.5–1.5 个百分点。`+
     `<b>Z 轴间隙</b>${d.gap} mm 为两线圈面之间的距离（含两侧外壳厚度），不是铁氧体之间的距离。间隙每翻倍 k 约掉 1/3，能小则小。`+
@@ -4171,6 +4234,41 @@ function bindMatToggle(onId,selId,thickId,defVal,minVal){
 bindMatToggle('insOn','insMat','insT','pi',0.1);
 bindMatToggle('ferOn','ferMat','tf','pc95',0.5);
 bindMatToggle('timOn','timMat','timT','pad',0.1);
+function syncAluUI(d){
+  const on=!!($('aluOn')&&$('aluOn').checked);
+  const type=state.aluType==='plate'?'plate':'heatsink';
+  const auto=!!($('aluAuto')&&$('aluAuto').checked);
+  const sel=$('aluTypeSel'); if(sel)[...sel.children].forEach(b=>{b.classList.toggle('on',b.dataset.v===type);b.disabled=!on;});
+  if($('finWrap')) $('finWrap').style.display=(on&&type==='heatsink')?'block':'none';
+  if($('aluAuto')) $('aluAuto').disabled=!on;
+  if($('aluSize')){
+    $('aluSize').disabled=!on||auto;
+    if(auto&&d&&d.Dalu) $('aluSize').value=Math.round(d.Dalu);
+    if($('aluSizeV')) $('aluSizeV').textContent=(auto?'自动 ':'手动 ')+Math.round(+$('aluSize').value||0)+' mm';
+  }
+  if($('tav')) $('tav').textContent=(+$('ta').value).toFixed(1)+' mm';
+  if($('aluTypeNote')) $('aluTypeNote').textContent=type==='plate'
+    ?'独立铝板：只保留底板厚度与平面尺寸，背面不建散热筋；尺寸默认按磁板/线圈推算，取消勾选后可手动填写。'
+    :'散热器：底板+散热筋，筋高/宽/间距最小 0.5 mm；尺寸默认按磁板/线圈推算，取消勾选后可手动填写。';
+}
+function syncTimUI(d){
+  const on=!!($('timOn')&&$('timOn').checked);
+  const auto=!!($('timAuto')&&$('timAuto').checked);
+  if($('timAuto')) $('timAuto').disabled=!on;
+  if($('timSize')){
+    $('timSize').disabled=!on||auto;
+    if(auto&&d&&d.timD) $('timSize').value=Math.round(d.timD);
+    if($('timSizeV')) $('timSizeV').textContent=(auto?'自动 ':'手动 ')+Math.round(+$('timSize').value||0)+' mm';
+  }
+}
+function syncThermalUI(){
+  const on=!!($('thermalOpt')&&$('thermalOpt').checked);
+  const sel=$('thermalOptSel');
+  if(sel)[...sel.children].forEach(b=>b.classList.toggle('on',b.dataset.v===(on?'on':'off')));
+  if($('thermalOptNote')) $('thermalOptNote').textContent=on
+    ?'已开启：2D/3D 求解完成会自动提交 Icepak 温度筛查；结果为单侧半模型筛查，不作为热签核。'
+    :'已关闭：只做解析 / 2D / 3D 电磁，不自动提交 Icepak。开启后 2D/3D 求解完成会自动串联温度筛查；结果为单侧半模型筛查，不作为热签核。';
+}
 function syncFerUI(){
   const on=$('ferOn').checked;
   const mode=state.ferMode==='mono'?'mono':'tiled';
@@ -4223,25 +4321,38 @@ document.querySelectorAll('#ferShapeSel button').forEach(b=>b.addEventListener('
 $('ferAuto').addEventListener('change',()=>{ syncFerUI(); update(); });
 $('ferSize').addEventListener('input',update);
 $('ferR').addEventListener('input',()=>{ syncFerUI(); update(); });
+$('timAuto').addEventListener('change',()=>{ syncTimUI(state.last); update(); });
+$('timSize').addEventListener('input',update);
+document.querySelectorAll('#aluTypeSel button').forEach(b=>b.addEventListener('click',()=>{
+  state.aluType=b.dataset.v==='plate'?'plate':'heatsink';
+  syncAluUI(state.last); update();
+}));
+$('aluAuto').addEventListener('change',()=>{ syncAluUI(state.last); update(); });
+$('aluSize').addEventListener('input',update);
+document.querySelectorAll('#thermalOptSel button').forEach(b=>b.addEventListener('click',()=>{
+  $('thermalOpt').checked=b.dataset.v==='on';
+  syncThermalUI();
+}));
 (function bindAluToggle(){
   const on=$('aluOn'), sel=$('aluMat'), ta=$('ta'), fh=$('fh');
   function applyState(){
-    const ctrls=[sel,ta,fh,$('fw'),$('fp'),$('coolSel'),$('fanSel'),$('fq')];
+    const ctrls=[sel,ta,fh,$('fw'),$('fp'),$('coolSel'),$('fanSel'),$('fq'),$('aluAuto'),$('aluSize')];
     if(on.checked){
       if(sel.value==='air') sel.value=sel.dataset.prev||'1060';
       if(ta.dataset.prev) ta.value=ta.dataset.prev;
-      if(+fh.value===0 && fh.dataset.prev) fh.value=fh.dataset.prev;
+      if(+fh.value<=+fh.min && fh.dataset.prev) fh.value=fh.dataset.prev;
       ctrls.forEach(el=>{if(el)el.disabled=false});
       if($('fanWrap')) $('fanWrap').style.display=state.cool==='active'?'block':'none';
     }else{
       if(sel.value!=='air') sel.dataset.prev=sel.value;
-      if(+ta.value!==1.5) ta.dataset.prev=ta.value;
-      if(+fh.value>0) fh.dataset.prev=fh.value;
-      sel.value='air'; sel.disabled=true; ta.value=1.5; ta.disabled=true;
-      fh.value=0; fh.disabled=true;
-      [$('fw'),$('fp'),$('coolSel'),$('fanSel'),$('fq')].forEach(el=>{if(el)el.disabled=true});
+      if(+ta.value>+ta.min) ta.dataset.prev=ta.value;
+      if(+fh.value>+fh.min) fh.dataset.prev=fh.value;
+      sel.value='air'; sel.disabled=true; ta.value=ta.min; ta.disabled=true;
+      fh.value=fh.min; fh.disabled=true;
+      [$('fw'),$('fp'),$('coolSel'),$('fanSel'),$('fq'),$('aluAuto'),$('aluSize')].forEach(el=>{if(el)el.disabled=true});
       if($('fanWrap')) $('fanWrap').style.display='none';
     }
+    syncAluUI(state.last);
   }
   on.addEventListener('change',()=>{ applyState(); update(); });
   MAT_TOGGLES.push(applyState);
@@ -4485,7 +4596,8 @@ async function startThermal(d, src){
   if(!aedtReady){ const st=$('thermalStat'); if(st){st.className='stat err';st.textContent='桥接/AEDT 未连接，无法运行温度筛查';} return; }
   const L=thermalLosses(d,src);
   const payload={OD:d.OD,ID:d.ID,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,
-    tf:d.tf,ta:d.ta,tim:d.tim,ins:d.ins,coilH:d.coilH,ferShape:d.ferShape,ferR:d.ferR,
+    timD:d.timD,timL:d.timL,tf:d.tf,ta:d.ta,tim:d.tim,timK:d.timK,ins:d.ins,coilH:d.coilH,ferShape:d.ferShape,ferR:d.ferR,
+    aluType:d.aluType,finH:d.finH,finW:d.finW,finPitch:d.finP,areaFactor:d.finFactor,baseHtc:10,
     loss_coil:L.coil,loss_alu:L.alu,loss_fer:L.fer,ambient:d.amb,label:'live_'+src.toLowerCase()};
   setSimLock(true);
   simStart('Icepak 温度筛查','单侧半模型 · 机柜底面等效 HTC',0,{abort:true});
@@ -4637,7 +4749,7 @@ function updateViewCards(){
 }
 function solvePayload(d,itx,irx,ptx,prx,extra){
   return Object.assign({OD:d.OD,ID:d.ID,N:d.N,gap:d.gap,freq:d.freq,tf:d.tf,ta:d.ta,P:d.P,
-    Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,ferMu:d.mu0,ferName:d.ferName,shape:d.shape,ferShape:d.ferShape,ferMode:d.ferMode,ferR:d.ferR,
+    Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,timD:d.timD,timL:d.timL,aluType:d.aluType,ferMu:d.mu0,ferName:d.ferName,shape:d.shape,ferShape:d.ferShape,ferMode:d.ferMode,ferR:d.ferR,
     tile:d.tile,gapTile:d.gapTile,coilH:d.coilH,aluSig:d.aluSig,ins:Math.max(0.01,d.ins),tim:Math.max(0.01,d.tim),dx:d.dx,dy:d.dy,delta:d.delta,
     litzN:d.nStr,litzD:d.litzD,litzTwist:d.litzTwist,litzFill:d.litzFill,turnIns:d.turnIns,explicitTurns:d.explicitTurns,lead_mm:d.leadLen,leadExit:d.leadExit,
     I_tx:itx,I_rx:irx,phase_tx:ptx,phase_rx:prx,aluName:d.aluName,L0:d.L,M0:d.M,k0:d.k,
@@ -4916,7 +5028,7 @@ async function startSolve3d(){
       body:JSON.stringify({shape:d.shape,ddType:d.ddType,ddL:d.ddL,ddW:d.ddW,OD:d.OD,ID:d.ID,
         side:d.side||'both',
         geomLout:d.geomLout,geomWout:d.geomWout,geomLin:d.geomLin,geomWin:d.geomWin,
-        N:d.N,gap:d.gap,freq:d.freq,tf:d.tf,ta:d.ta,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,ferShape:d.ferShape,ferMode:d.ferMode,ferR:d.ferR,
+        N:d.N,gap:d.gap,freq:d.freq,tf:d.tf,ta:d.ta,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,timD:d.timD,timL:d.timL,aluType:d.aluType,ferShape:d.ferShape,ferMode:d.ferMode,ferR:d.ferR,
         ins:Math.max(0.01,d.ins),tim:Math.max(0.01,d.tim),ferMu:d.mu0,aluSig:d.aluSig,coilH:d.coilH,tile:d.tile,gapTile:d.gapTile,
         copperEqD:d.copperEqD,bundleOD:d.bundleOD,lead_mm:d.leadLen,leadExit:d.leadExit})});
     const j=await r.json();
@@ -5109,6 +5221,8 @@ function applyInput(inp){
   $('insT').value=inp.insT==null?0.25:inp.insT; $('insTv').textContent=(+(inp.insT==null?0.25:inp.insT)).toFixed(2)+' mm';
   if(inp.timMat) $('timMat').value=inp.timMat;
   $('timT').value=inp.timT==null?0.5:inp.timT; $('timTv').textContent=(+(inp.timT==null?0.5:inp.timT)).toFixed(2)+' mm';
+  $('timAuto').checked=inp.timAuto!==false;
+  $('timSize').value=inp.timSize==null?291:inp.timSize;
   $('vdc').value=inp.vdc==null?400:inp.vdc; $('vbat').value=inp.vbat==null?96:inp.vbat; $('modIndex').value=inp.modIndex==null?0.9:inp.modIndex;
   $('circLock').checked=!!inp.circLock; $('circOD').value=inp.circOD||250; $('circID').value=inp.circID||120;
   $('autoInnerC').checked=!!inp.autoInnerC;
@@ -5122,9 +5236,12 @@ function applyInput(inp){
   state.ferMode=inp.ferMode==='mono'?'mono':'tiled';
   state.ferShape=inp.ferShape==='square'?'square':(inp.ferShape==='round'?'round':((inp.shape||'circ')==='circ'?'round':'square'));
   state.ferShapeManual=!!inp.ferShapeManual;
+  state.aluType=inp.aluType==='plate'?'plate':'heatsink';
   $('ferAuto').checked=inp.ferAuto!==false;
   if(inp.ferSize!=null) $('ferSize').value=inp.ferSize;
   if(inp.ferR!=null) $('ferR').value=inp.ferR;
+  $('aluAuto').checked=inp.aluAuto!==false;
+  $('aluSize').value=inp.aluSize==null?291:inp.aluSize;
   $('insOn').checked=$('insMat').value!=='air';
   $('ferOn').checked=$('ferMat').value!=='air';
   $('timOn').checked=$('timMat').value!=='air';
@@ -5133,6 +5250,9 @@ function applyInput(inp){
   $('thermalOpt').checked=!!inp.thermalOpt;
   MAT_TOGGLES.forEach(f=>f());
   syncFerUI();
+  syncAluUI();
+  syncTimUI();
+  syncThermalUI();
   state.cool=inp.cool==='active'?'active':'passive';
   [...$('coolSel').children].forEach(b=>b.classList.toggle('on',b.dataset.v===state.cool));
   $('fanWrap').style.display=state.cool==='active'?'block':'none';
@@ -5499,17 +5619,20 @@ ${d.ferMode==='mono'
   ?p4('磁板尺寸',(d.ferShape==='round'?'Ø'+d.Dfer:d.DferL+' × '+d.Dfer+' mm'),'拼缝','—（整装）')
   :p4('磁板拼块',d.nTileX+' × '+d.nTileZ+' 块 · '+d.tile+' mm','拼缝宽度',d.gapTile+' mm')}
 ${p4(d.ferMode==='mono'?'材料 μr':'拼后等效 μr',d.mu.toFixed(0),'磁板尺寸',(d.ferShape==='round'?'Ø'+d.Dfer:d.DferL+' × '+d.Dfer+' mm'))}
-${p4('铝板材质',esc(d.aluName),'铝板厚度 / 尺寸',d.ta+' mm / '+(d.ferShape==='round'?'Ø'+d.Dalu:d.DaluL+' × '+d.Dalu)+' mm')}
+${p4('散热形式',d.aluType==='plate'?'独立铝板':'散热器','铝板材质',esc(d.aluName))}
+${p4('铝板厚度 / 尺寸',d.ta+' mm / '+(d.ferShape==='round'?'Ø'+d.Dalu:d.DaluL+' × '+d.Dalu)+' mm')}
 ${p4('线圈-磁板绝缘',d.ins.toFixed(2)+' mm · '+esc(d.insName),'绝缘导热系数',d.insK+' W/mK')}
-${p4('磁板-铝板导热层',d.tim.toFixed(2)+' mm · '+esc(d.timName),'导热系数',d.timK+' W/mK')}
+${p4('磁板-铝板导热层',d.tim.toFixed(2)+' mm · '+esc(d.timName),'TIM 尺寸 / 导热系数',(d.ferShape==='round'?'Ø'+d.timD:d.timL+' × '+d.timD)+' mm / '+d.timK+' W/mK')}
 ${p4('叠层热阻',d.Rstack.toFixed(3)+' K/W','线圈-铝板温降',d.stackDT.toFixed(1)+' K')}
-${p4('散热筋（直筋）',d.nFin+' 条 × '+d.finH+' mm','筋宽 / 筋间距',d.finW+' / '+d.finP+' mm')}
-${p4('筋效率 / 有效 h',(d.etaFin*100).toFixed(0)+' % / '+d.hEff.toFixed(1)+' W/m²K','有效散热面积',d.Aeff.toFixed(3)+' m²（'+d.finFactor.toFixed(2)+'×）')}
+${d.finH>0
+  ? p4('散热筋（直筋）',d.nFin+' 条 × '+d.finH+' mm','筋宽 / 筋间距',d.finW+' / '+d.finP+' mm')
+  : p4('散热筋','—（独立铝板，不建筋）','铝板尺寸',(d.ferShape==='round'?'Ø'+d.Dalu:d.DaluL+' × '+d.Dalu)+' mm')}
+${p4('筋效率 / 有效 h',(d.finH>0?(d.etaFin*100).toFixed(0)+' %':'—')+' / '+d.hEff.toFixed(1)+' W/m²K','有效散热面积',d.Aeff.toFixed(3)+' m²（'+d.finFactor.toFixed(2)+'×）')}
 ${d.cool==='active'
   ? p4('散热方式','主动风冷 · '+(FAN[d.fan]||'自定义'),'风量 / 迎风风速',d.fanQ.toFixed(0)+' m³/h / '+d.vAir.toFixed(2)+' m/s')
   : p4('散热方式','被动（自然对流 + 散热筋）','有效换热系数',d.hEff.toFixed(1)+' W/m²K')}
-${p4('环境温度',d.amb+' °C','裸板温升 / 加筋温升',d.dT.toFixed(0)+' / '+d.dTfin.toFixed(0)+' ℃')}
-${p4('铝板表面温度',d.aluT.toFixed(0)+' °C','散热筋表面温度',d.finT.toFixed(0)+' °C')}
+${p4('环境温度',d.amb+' °C',d.finH>0?'裸板温升 / 加筋温升':'独立铝板温升',d.dT.toFixed(0)+' / '+d.dTfin.toFixed(0)+' ℃')}
+${p4('铝板表面温度',d.aluT.toFixed(0)+' °C',d.finH>0?'散热筋表面温度':'铝板背面温度',d.finT.toFixed(0)+' °C')}
 ${p4('线圈估算温度',d.coilT.toFixed(0)+' °C','外壳尺寸',d.ferShape==='round'?('Ø'+d.Dhous+' mm'):(d.DhousL+' × '+d.Dhous+' mm'))}
 ${p4('20 cm 磁密（估算）',d.B200.toFixed(0)+' µT','30 cm 磁密（估算）',d.B300.toFixed(0)+' µT（ICNIRP 公众限 27 µT）')}
 </table>
@@ -5521,7 +5644,7 @@ ${p4('铜损（单端）',d.Pcu.toFixed(1)+' W','铝板涡流（单端）',d.Ped
 ${p4('磁板铁损（单端，估算）',d.Pcore.toFixed(1)+' W','单端损耗合计',d.Pplate.toFixed(1)+' W')}
 ${p4('两端总损耗',d.Ploss.toFixed(0)+' W','充电效率（线圈-线圈）',d.etaCoil.toFixed(1)+' %')}
 ${p4('系统效率（含变换器）',d.etaSys.toFixed(1)+' %','需散热面积（40 K）',(d.Aneed*1e4).toFixed(0)+' cm²')}
-${p4('总厚度（含筋）',d.stack.toFixed(1)+' mm','','')}
+${p4(d.finH>0?'总厚度（含散热筋）':'总厚度（独立铝板）',d.stack.toFixed(1)+' mm','','')}
 </table>
 <p class="note">效率口径：η = P / (P + 2×单端损耗)，单端损耗含铜损、铝板涡流与磁板铁损（Steinmetz 估算）；系统效率再乘逆变/整流经验系数 0.95。实际样机受线束、开关损耗影响，通常再低 0.5–1.5 个百分点。</p>
 
@@ -5546,6 +5669,7 @@ ${topoSvg?`<div class="fig">${topoSvg}<div class="cap">图 4　当前补偿拓�
   ${p4('单板总厚',d.stack.toFixed(1)+' mm','总高（含气隙）',(2*d.stack+d.gap).toFixed(1)+' mm')}
   ${p4('磁板质量',d.ferMass.toFixed(2)+' kg','铝板质量',d.aluMass.toFixed(2)+' kg')}
   ${p4('磁板尺寸',d.ferShape==='round'?('Ø'+d.Dfer+' mm'):(d.DferL+' × '+d.Dfer+' mm'),'铝板尺寸',d.ferShape==='round'?('Ø'+d.Dalu+' mm'):(d.DaluL+' × '+d.Dalu+' mm'))}
+  ${p4('TIM 尺寸',d.ferShape==='round'?('Ø'+d.timD+' mm'):(d.timL+' × '+d.timD+' mm'),'散热形式',d.aluType==='plate'?'独立铝板':'散热器')}
   ${p4('外壳尺寸',d.ferShape==='round'?('Ø'+d.Dhous+' mm'):(d.DhousL+' × '+d.Dhous+' mm'),'外壳质量（单板）',d.shellMass.toFixed(2)+' kg')}
   ${p4('外壳材质',d.shellName,'外壳厚度',d.shell.toFixed(1)+' mm')}
 </table>
