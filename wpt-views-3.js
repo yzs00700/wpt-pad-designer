@@ -82,7 +82,7 @@
         '" stroke="' + c + '" stroke-width="' + (w || 0.8) + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/>';
     }
     function rect(x0, x1, y0, y1, fill, stroke, sw, op, hatch) {
-      var x = X(x0), y = Y(y1), w = Math.max(0.6, (x1 - x0) * sc), h = Math.max(0.6, (y1 - y0) * sc);
+      var x = X(x0), y = Y(y1), w = Math.max(0.6, (x1 - x0) * sc), h = Math.max(1.2, (y1 - y0) * sc);
       return '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) +
         '" fill="' + (hatch ? 'url(#' + hatch + ')' : fill) + '"' +
         (stroke ? ' stroke="' + stroke + '" stroke-width="' + (sw || 0.7) + '"' : '') +
