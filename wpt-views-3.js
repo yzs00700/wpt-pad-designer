@@ -244,7 +244,7 @@
         out += svgText(X(d.dx / 2), Y(0) - 7, 'δx ' + fmt(d.dx, 0) + ' mm', 'middle', 9, cOff);
       }
       out += svgText(X(0), 15, pair ? ('上：RX 接收板（镜像）' + (d.shape === 'dd' ? ' · 短边剖切示意' : '')) : (d.side === 'rx' ? 'RX 单侧 · 线圈剖面' : 'TX 单侧 · 线圈剖面'), 'middle', 9, P.tx2);
-      out += svgText(X(0), 28, '截面：' + (d.shape === 'dd' ? '短边方向' : 'X–Z 平面') + ' · 1 mm ≈ ' + sc.toFixed(2) + ' px', 'middle', 9, P.tx2);
+      out += svgText(X(0), 28, '截面：' + (d.shape === 'dd' ? '短边方向' : 'X–Z 平面'), 'middle', 9, P.tx2);
       if (pair && Math.abs(d.dy) > 0.05) out += svgText(8, 14, 'Y 向偏心 ' + fmt(d.dy, 0) + ' mm（垂直纸面）', 'start', 9.5, P.warn);
       if (pair && d.tilt > 0.01) {
         out += line(d.dx - pad, gap / 2, d.dx + pad, gap / 2, '#a08a55', 0.6, '4 3');
@@ -473,7 +473,7 @@
       out += svgText((X(0) + X(dx)) / 2 + 4, (Y(0) + Y(dy)) / 2 - 7, 'δ ' + fmt(Math.hypot(dx, dy), 0) + ' mm', 'start', 9, P.warn);
     }
     out += svgText(X(0), 17, pside === 'tx' ? 'TX 发射板（单侧）' : pside === 'rx' ? 'RX 接收板（单侧）' : pside === 'compare' ? 'TX / RX 对比（TX 实线 / RX 虚线）' : 'TX 发射板（实线） / RX 接收板（虚线）', 'middle', 9, P.tx2);
-    out += svgText(X(0), H - 10, (isDD ? (Lc + '×' + Wc + ' mm · 外壳 ' + padL + '×' + padW) : isRect ? (d.geomLout+'×'+d.geomWout+' / '+d.geomLin.toFixed(1)+'×'+d.geomWin.toFixed(1)+' mm · 矩形平面螺旋 '+Nn+' 匝 · 中间空心') : d.shape==='sq' ? ('方形 外/内 '+d.geomLout+' / '+d.geomLin.toFixed(1)+' mm · 中间空心') : ('Ø' + d.Dhous + ' · 线圈 Ø' + d.OD + ' / Ø' + d.ID.toFixed(1) + (d.autoInnerC?' 自动内径':'') + ' · 平面螺旋 ' + Nn + ' 匝')) + ' · 1 mm ≈ ' + sc.toFixed(2) + ' px', 'middle', 9, P.tx2);
+    out += svgText(X(0), H - 10, (isDD ? (Lc + '×' + Wc + ' mm · 外壳 ' + padL + '×' + padW) : isRect ? (d.geomLout+'×'+d.geomWout+' / '+d.geomLin.toFixed(1)+'×'+d.geomWin.toFixed(1)+' mm · 矩形平面螺旋 '+Nn+' 匝 · 中间空心') : d.shape==='sq' ? ('方形 外/内 '+d.geomLout+' / '+d.geomLin.toFixed(1)+' mm · 中间空心') : ('线圈 Ø' + d.OD + ' / Ø' + d.ID.toFixed(1) + (d.autoInnerC?' 自动内径':'') + ' · 平面螺旋 ' + Nn + ' 匝')), 'middle', 9, P.tx2);
     out += '<g transform="translate(18,' + (H - 44) + ')"><line x1="0" y1="0" x2="20" y2="0" stroke="#e05d5d" stroke-width="1.2"/><line x1="0" y1="0" x2="0" y2="-20" stroke="#19e08a" stroke-width="1.2"/><text x="24" y="4" fill="#e05d5d" font-size="9">X</text><text x="-3" y="-24" fill="#19e08a" font-size="9">Y</text></g>';
     svg.innerHTML = out;
     var sl = el('xplanScale'); if (sl) sl.textContent = '1 mm ≈ ' + sc.toFixed(2) + ' px';

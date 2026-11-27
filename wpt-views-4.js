@@ -171,8 +171,8 @@
     var fov = 38 * DEG;
     var ex = (VIEW.ext[0] || 0) / 2, ey = (VIEW.ext[1] || 0) / 2, ez = (VIEW.ext[2] || 0) / 2;
     if (ex + ey + ez <= 0) {
-      VIEW.fitDist = VIEW.fitRadius / Math.max(0.12, Math.sin(fov / 2)) * 0.94;
-      VIEW.fitOrtho = VIEW.fitRadius * 1.06 / Math.min(1, aspect);
+      VIEW.fitDist = VIEW.fitRadius / Math.max(0.12, Math.sin(fov / 2)) * 1.05;
+      VIEW.fitOrtho = VIEW.fitRadius * 1.12 / Math.min(1, aspect);
       return;
     }
     var cp = Math.cos(VIEW.pitch), sp = Math.sin(VIEW.pitch);
@@ -184,8 +184,8 @@
     var halfW = Math.abs(rx) * ex + Math.abs(ry) * ey + Math.abs(rz) * ez;
     var halfH = Math.abs(ux) * ex + Math.abs(uy) * ey + Math.abs(uz) * ez;
     var tanY = Math.tan(fov / 2), tanX = tanY * Math.max(0.25, aspect);
-    VIEW.fitDist = Math.max(halfH / Math.max(0.12, tanY), halfW / Math.max(0.12, tanX)) * 1.035;
-    VIEW.fitOrtho = Math.max(halfH, halfW / Math.max(0.25, aspect)) * 1.035;
+    VIEW.fitDist = Math.max(halfH / Math.max(0.12, tanY), halfW / Math.max(0.12, tanX)) * 1.28;
+    VIEW.fitOrtho = Math.max(halfH, halfW / Math.max(0.25, aspect)) * 1.28;
   }
   function applyZoom() {
     VIEW.dist = VIEW.fitDist / VIEW.zoom;

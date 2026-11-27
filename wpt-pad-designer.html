@@ -2266,7 +2266,7 @@ body.simLocked .side .sech:after{opacity:.85}
         out += svgText(X(d.dx / 2), Y(0) - 7, 'δx ' + fmt(d.dx, 0) + ' mm', 'middle', 9, cOff);
       }
       out += svgText(X(0), 15, pair ? ('上：RX 接收板（镜像）' + (d.shape === 'dd' ? ' · 短边剖切示意' : '')) : (d.side === 'rx' ? 'RX 单侧 · 线圈剖面' : 'TX 单侧 · 线圈剖面'), 'middle', 9, P.tx2);
-      out += svgText(X(0), 28, '截面：' + (d.shape === 'dd' ? '短边方向' : 'X–Z 平面') + ' · 1 mm ≈ ' + sc.toFixed(2) + ' px', 'middle', 9, P.tx2);
+      out += svgText(X(0), 28, '截面：' + (d.shape === 'dd' ? '短边方向' : 'X–Z 平面'), 'middle', 9, P.tx2);
       if (pair && Math.abs(d.dy) > 0.05) out += svgText(8, 14, 'Y 向偏心 ' + fmt(d.dy, 0) + ' mm（垂直纸面）', 'start', 9.5, P.warn);
       if (pair && d.tilt > 0.01) {
         out += line(d.dx - pad, gap / 2, d.dx + pad, gap / 2, '#a08a55', 0.6, '4 3');
@@ -2495,7 +2495,7 @@ body.simLocked .side .sech:after{opacity:.85}
       out += svgText((X(0) + X(dx)) / 2 + 4, (Y(0) + Y(dy)) / 2 - 7, 'δ ' + fmt(Math.hypot(dx, dy), 0) + ' mm', 'start', 9, P.warn);
     }
     out += svgText(X(0), 17, pside === 'tx' ? 'TX 发射板（单侧）' : pside === 'rx' ? 'RX 接收板（单侧）' : pside === 'compare' ? 'TX / RX 对比（TX 实线 / RX 虚线）' : 'TX 发射板（实线） / RX 接收板（虚线）', 'middle', 9, P.tx2);
-    out += svgText(X(0), H - 10, (isDD ? (Lc + '×' + Wc + ' mm · 外壳 ' + padL + '×' + padW) : isRect ? (d.geomLout+'×'+d.geomWout+' / '+d.geomLin.toFixed(1)+'×'+d.geomWin.toFixed(1)+' mm · 矩形平面螺旋 '+Nn+' 匝 · 中间空心') : d.shape==='sq' ? ('方形 外/内 '+d.geomLout+' / '+d.geomLin.toFixed(1)+' mm · 中间空心') : ('Ø' + d.Dhous + ' · 线圈 Ø' + d.OD + ' / Ø' + d.ID.toFixed(1) + (d.autoInnerC?' 自动内径':'') + ' · 平面螺旋 ' + Nn + ' 匝')) + ' · 1 mm ≈ ' + sc.toFixed(2) + ' px', 'middle', 9, P.tx2);
+    out += svgText(X(0), H - 10, (isDD ? (Lc + '×' + Wc + ' mm · 外壳 ' + padL + '×' + padW) : isRect ? (d.geomLout+'×'+d.geomWout+' / '+d.geomLin.toFixed(1)+'×'+d.geomWin.toFixed(1)+' mm · 矩形平面螺旋 '+Nn+' 匝 · 中间空心') : d.shape==='sq' ? ('方形 外/内 '+d.geomLout+' / '+d.geomLin.toFixed(1)+' mm · 中间空心') : ('线圈 Ø' + d.OD + ' / Ø' + d.ID.toFixed(1) + (d.autoInnerC?' 自动内径':'') + ' · 平面螺旋 ' + Nn + ' 匝')), 'middle', 9, P.tx2);
     out += '<g transform="translate(18,' + (H - 44) + ')"><line x1="0" y1="0" x2="20" y2="0" stroke="#e05d5d" stroke-width="1.2"/><line x1="0" y1="0" x2="0" y2="-20" stroke="#19e08a" stroke-width="1.2"/><text x="24" y="4" fill="#e05d5d" font-size="9">X</text><text x="-3" y="-24" fill="#19e08a" font-size="9">Y</text></g>';
     svg.innerHTML = out;
     var sl = el('xplanScale'); if (sl) sl.textContent = '1 mm ≈ ' + sc.toFixed(2) + ' px';
@@ -2675,8 +2675,8 @@ body.simLocked .side .sech:after{opacity:.85}
     var fov = 38 * DEG;
     var ex = (VIEW.ext[0] || 0) / 2, ey = (VIEW.ext[1] || 0) / 2, ez = (VIEW.ext[2] || 0) / 2;
     if (ex + ey + ez <= 0) {
-      VIEW.fitDist = VIEW.fitRadius / Math.max(0.12, Math.sin(fov / 2)) * 0.94;
-      VIEW.fitOrtho = VIEW.fitRadius * 1.06 / Math.min(1, aspect);
+      VIEW.fitDist = VIEW.fitRadius / Math.max(0.12, Math.sin(fov / 2)) * 1.05;
+      VIEW.fitOrtho = VIEW.fitRadius * 1.12 / Math.min(1, aspect);
       return;
     }
     var cp = Math.cos(VIEW.pitch), sp = Math.sin(VIEW.pitch);
@@ -2688,8 +2688,8 @@ body.simLocked .side .sech:after{opacity:.85}
     var halfW = Math.abs(rx) * ex + Math.abs(ry) * ey + Math.abs(rz) * ez;
     var halfH = Math.abs(ux) * ex + Math.abs(uy) * ey + Math.abs(uz) * ez;
     var tanY = Math.tan(fov / 2), tanX = tanY * Math.max(0.25, aspect);
-    VIEW.fitDist = Math.max(halfH / Math.max(0.12, tanY), halfW / Math.max(0.12, tanX)) * 1.035;
-    VIEW.fitOrtho = Math.max(halfH, halfW / Math.max(0.25, aspect)) * 1.035;
+    VIEW.fitDist = Math.max(halfH / Math.max(0.12, tanY), halfW / Math.max(0.12, tanX)) * 1.28;
+    VIEW.fitOrtho = Math.max(halfH, halfW / Math.max(0.25, aspect)) * 1.28;
   }
   function applyZoom() {
     VIEW.dist = VIEW.fitDist / VIEW.zoom;
@@ -5388,42 +5388,42 @@ const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[
 /* 单线圈 / 裸线圈：只输出线圈本身参数（不含功率、气隙、系统效率、热等） */
 function singleCoilReportHTML(d,fem3d,audit){
   const now=new Date().toLocaleString('zh-CN');
-  const name=($('projName').value||'').trim()||'?????';
-  const sideName=d.side==='tx'?'TX ????':(d.side==='rx'?'RX ????':'???');
-  const shapeName=d.shape==='dd'?(d.ddType==='ddq'?'DDQ':(d.ddType==='bp'?'BP':'DD')):(d.shape==='sq'?'??':(d.shape==='rect'?'??':'??'));
-  const geom=d.shape==='dd'?`${d.ddL}?${d.ddW} mm`
-    :(d.shape==='sq'?`?${d.geomLout} / ?${d.geomLin.toFixed(1)} mm`
-    :(d.shape==='rect'?`${d.geomLout}?${d.geomWout} / ${d.geomLin.toFixed(1)}?${d.geomWin.toFixed(1)} mm`
-    :`?${d.OD} / ?${d.ID.toFixed(1)} mm`));
-  const wire=`${d.nStr} ? ? ?${(+d.litzD).toFixed(3)} mm????? ${(+d.bundleOD).toFixed(2)} mm?`;
+  const name=($('projName').value||'').trim()||'未命名工程';
+  const sideName=d.side==='tx'?'TX 发射线圈':(d.side==='rx'?'RX 接收线圈':'单线圈');
+  const shapeName=d.shape==='dd'?(d.ddType==='ddq'?'DDQ':(d.ddType==='bp'?'BP':'DD')):(d.shape==='sq'?'方形':(d.shape==='rect'?'矩形':'圆形'));
+  const geom=d.shape==='dd'?`${d.ddL}×${d.ddW} mm`
+    :(d.shape==='sq'?`□${d.geomLout} / □${d.geomLin.toFixed(1)} mm`
+    :(d.shape==='rect'?`${d.geomLout}×${d.geomWout} / ${d.geomLin.toFixed(1)}×${d.geomWin.toFixed(1)} mm`
+    :`Ø${d.OD} / Ø${d.ID.toFixed(1)} mm`));
+  const wire=`${d.nStr} 股 × Ø${(+d.litzD).toFixed(3)} mm（成品束径 ${(+d.bundleOD).toFixed(2)} mm）`;
   const racc=(d.Rcu||0);
   const Q=(d.freq&&d.L&&racc>0)?(2*Math.PI*d.freq*(d.L*1e-6)/(racc*1e-3)):null;
-  const fem3dRow=(fem3d&&fem3d.L!=null)?`<tr><td>3D Maxwell ?? L</td><td>${(+fem3d.L).toFixed(2)} ?H</td></tr>`:'';
-  const auditRow=(audit&&audit.mesh_pct!=null)?`<tr><td>2D ????</td><td>${audit.mesh_pct}% ? L ${audit.L!=null?(+audit.L).toFixed(2):'?'} ?H</td></tr>`:'';
-  /* ??????????????? */
+  const fem3dRow=(fem3d&&fem3d.L!=null)?`<tr><td>3D Maxwell 自感 L</td><td>${(+fem3d.L).toFixed(2)} µH</td></tr>`:'';
+  const auditRow=(audit&&audit.mesh_pct!=null)?`<tr><td>2D 严格网格</td><td>${audit.mesh_pct}% · L ${audit.L!=null?(+audit.L).toFixed(2):'—'} µH</td></tr>`:'';
+  /* 结构组成：只列左侧实际安装的层 */
   const layers=[];
-  if(d.insOn) layers.push('???');
-  if(d.ferOn) layers.push('??');
+  if(d.insOn) layers.push('绝缘层');
+  if(d.ferOn) layers.push('磁板');
   if(d.timOn) layers.push('TIM');
-  if(d.aluOn) layers.push(d.aluType==='heatsink'?'??+???':'??');
-  if(d.shellOn) layers.push('??');
-  const combo=layers.length?('?? + '+layers.join(' + ')):'???';
+  if(d.aluOn) layers.push(d.aluType==='heatsink'?'铝板+散热器':'铝板');
+  if(d.shellOn) layers.push('外壳');
+  const combo=layers.length?('线圈 + '+layers.join(' + ')):'裸线圈';
   const layerRows=[];
   if(d.ferOn){
-    const fShape=d.ferShape==='square'?`?? ${d.DferL}?${d.Dfer} mm${d.ferR?` ? R${(+d.ferR).toFixed(1)} mm`:''}`:`?? ?${d.Dfer} mm`;
-    layerRows.push(`<tr><td>??</td><td>${esc(d.ferName||'')} ? ${fShape} ? ? ${d.tf} mm ? ${d.ferMode==='mono'?'??':'??'}</td></tr>`);
-    if(d.ferMode!=='mono'&&d.tile) layerRows.push(`<tr><td>????</td><td>?? ${d.tile} mm ? ?? ${d.gapTile} mm ? ? ${d.nTile} ?</td></tr>`);
+    const fShape=d.ferShape==='square'?`方形 ${d.DferL}×${d.Dfer} mm${d.ferR?` · R${(+d.ferR).toFixed(1)} mm`:''}`:`圆形 Ø${d.Dfer} mm`;
+    layerRows.push(`<tr><td>磁板</td><td>${esc(d.ferName||'')} · ${fShape} · 厚 ${d.tf} mm · ${d.ferMode==='mono'?'整装':'拼装'}</td></tr>`);
+    if(d.ferMode!=='mono'&&d.tile) layerRows.push(`<tr><td>磁板拼块</td><td>拼块 ${d.tile} mm · 拼缝 ${d.gapTile} mm · 共 ${d.nTile} 块</td></tr>`);
   }
-  if(d.insOn) layerRows.push(`<tr><td>???</td><td>? ${(+d.ins).toFixed(2)} mm</td></tr>`);
-  if(d.timOn) layerRows.push(`<tr><td>????? TIM</td><td>? ${(+d.tim).toFixed(2)} mm ? ?? ${d.timD}?${d.timL} mm</td></tr>`);
+  if(d.insOn) layerRows.push(`<tr><td>绝缘层</td><td>厚 ${(+d.ins).toFixed(2)} mm</td></tr>`);
+  if(d.timOn) layerRows.push(`<tr><td>热界面材料 TIM</td><td>厚 ${(+d.tim).toFixed(2)} mm · 尺寸 ${d.timD}×${d.timL} mm</td></tr>`);
   if(d.aluOn){
-    const aShape=d.ferShape==='square'?`${d.DaluL}?${d.Dalu} mm`:`?${d.Dalu} mm`;
-    layerRows.push(`<tr><td>?? / ???</td><td>${esc(d.aluName||'')} ? ${d.aluType==='heatsink'?'???':'????'} ? ${aShape} ? ??? ${d.ta} mm</td></tr>`);
-    if(d.aluType==='heatsink'&&d.finH>0) layerRows.push(`<tr><td>???</td><td>${d.nFin} ? ? ? ${d.finH} mm ? ? ${d.finW} mm ? ?? ${d.finP} mm</td></tr>`);
+    const aShape=d.ferShape==='square'?`${d.DaluL}×${d.Dalu} mm`:`Ø${d.Dalu} mm`;
+    layerRows.push(`<tr><td>铝板 / 散热器</td><td>${esc(d.aluName||'')} · ${d.aluType==='heatsink'?'散热器':'独立铝板'} · ${aShape} · 底板厚 ${d.ta} mm</td></tr>`);
+    if(d.aluType==='heatsink'&&d.finH>0) layerRows.push(`<tr><td>散热筋</td><td>${d.nFin} 条 · 高 ${d.finH} mm · 宽 ${d.finW} mm · 间距 ${d.finP} mm</td></tr>`);
   }
-  if(d.shellOn) layerRows.push(`<tr><td>??</td><td>${d.ferShape==='square'?`${d.DhousL}?${d.Dhous} mm`:`?${d.Dhous} mm`}</td></tr>`);
-  const structSection=layerRows.length?`<h2>2. ???????????</h2><table>${layerRows.join('')}</table>`:'';
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${esc(name)} ? ${sideName}??</title>
+  if(d.shellOn) layerRows.push(`<tr><td>外壳</td><td>${d.ferShape==='square'?`${d.DhousL}×${d.Dhous} mm`:`Ø${d.Dhous} mm`}</td></tr>`);
+  const structSection=layerRows.length?`<h2>2. 结构组成（按实际安装）</h2><table>${layerRows.join('')}</table>`:'';
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${esc(name)} · ${sideName}参数</title>
 <style>
  body{font:12px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#1d2a33;margin:26px;background:#fff}
  h1{font-size:19px;margin:0 0 2px} h1 small{font-size:12px;font-weight:400;color:#667}
@@ -5437,33 +5437,33 @@ function singleCoilReportHTML(d,fem3d,audit){
  .foot{margin-top:18px;color:#889;font-size:10.5px;border-top:1px solid #e2e8e5;padding-top:8px}
  @media print{body{margin:14mm}}
 </style></head><body>
-<h1>${esc(name)} ? ${sideName}????</h1>
-<div class="meta">WPT Pad Designer ? ???? ${now} ? ???${combo}</div>
-<h2>1. ????</h2>
+<h1>${esc(name)} · ${sideName}参数报告</h1>
+<div class="meta">WPT Pad Designer · 生成时间 ${now} · 结构：${combo}</div>
+<h2>1. 线圈几何</h2>
 <table>
-<tr><td>???? / ??</td><td>${shapeName} ? ${sideName}</td></tr>
-<tr><td>?? / ?????? / ???</td><td>${geom}</td></tr>
-<tr><td>??</td><td>${d.N}${d.explicitTurns?'??????':'??????'}</td></tr>
-<tr><td>???</td><td>${wire}</td></tr>
-<tr><td>????</td><td>${(+d.coilH).toFixed(2)} mm</td></tr>
-<tr><td>???????</td><td>${d.leadLen} mm ? ${d.leadExit==='top'?'????':'?????'}</td></tr>
+<tr><td>线圈形状 / 类型</td><td>${shapeName} · ${sideName}</td></tr>
+<tr><td>外径 / 内径（外长宽 / 内窗）</td><td>${geom}</td></tr>
+<tr><td>匝数</td><td>${d.N}${d.explicitTurns?'（手动指定）':'（自动计算）'}</td></tr>
+<tr><td>利兹线</td><td>${wire}</td></tr>
+<tr><td>线圈高度</td><td>${(+d.coilH).toFixed(2)} mm</td></tr>
+<tr><td>引出线（每根）</td><td>${d.leadLen} mm · ${d.leadExit==='top'?'顶侧出线':'中心后出线'}</td></tr>
 </table>
 ${structSection}
-<h2>${layerRows.length?3:2}. ????</h2>
+<h2>${layerRows.length?3:2}. 电气参数</h2>
 <table>
-<tr><td>????</td><td>${(d.freq/1000).toFixed(0)} kHz</td></tr>
-<tr><td>?? L</td><td>${(+d.L).toFixed(2)} ?H</td></tr>
-<tr><td>???? Rdc</td><td>${(+d.Rdc).toFixed(3)} m?</td></tr>
-<tr><td>???? Rac????/???</td><td>${racc?racc.toFixed(3):'?'} m??kRac ${d.kRac?(+d.kRac).toFixed(2):'?'}?</td></tr>
-<tr><td>???? Q</td><td>${Q!=null?Q.toFixed(0):'?'}</td></tr>
+<tr><td>工作频率</td><td>${(d.freq/1000).toFixed(0)} kHz</td></tr>
+<tr><td>自感 L</td><td>${(+d.L).toFixed(2)} µH</td></tr>
+<tr><td>直流电阻 Rdc</td><td>${(+d.Rdc).toFixed(3)} mΩ</td></tr>
+<tr><td>交流电阻 Rac（含集肤/邻近）</td><td>${racc?racc.toFixed(3):'—'} mΩ（kRac ${d.kRac?(+d.kRac).toFixed(2):'—'}）</td></tr>
+<tr><td>品质因数 Q</td><td>${Q!=null?Q.toFixed(0):'—'}</td></tr>
 </table>
-<p class="note">?? L ? Wheeler ???????????? &lt; 120 mm?????? 20%??? 3D ??????</p>
-<h2>${layerRows.length?4:3}. ????</h2>
+<p class="note">解析 L 为 Wheeler 平面螺旋估算；小线圈（Ø &lt; 120 mm）可能偏高约 20%，请以 3D 或实测为准。</p>
+<h2>${layerRows.length?4:3}. 仿真校核</h2>
 <table>
-${fem3dRow||'<tr><td>3D Maxwell ?? L</td><td>???</td></tr>'}
+${fem3dRow||'<tr><td>3D Maxwell 自感 L</td><td>未运行</td></tr>'}
 ${auditRow}
 </table>
-<div class="foot">?????????????????????????????????????????????????????????????</div>
+<div class="foot">本报告只包含左侧实际安装的层与单线圈参数；功率、气隙、系统效率与热参数不在单侧线圈校核范围内。工程定型前请以样机实测为准。</div>
 </body></html>`;
 }
 
