@@ -1318,6 +1318,7 @@ body.simLocked .side{pointer-events:none}
         <div class="simTaskHead"><span class="play"></span><b>3D 连接 Ansys 求解</b><em>全模型涡流场</em></div>
         <div class="simTaskBody">
           <button class="btn" id="solve3dBtn" style="width:100%;margin-bottom:7px" disabled>▶ 3D Ansys 求解（当前结构）</button>
+          <label class="chk" style="margin:0 0 7px"><input type="checkbox" id="bareCoil"> 裸线圈（仅铜线圈，不含外壳/磁板/绝缘/TIM/铝板）</label>
           <div class="stat" id="stat3d">3D 真模型：圆形已验证；DD 双 D 已验证；DDQ/BP 待开发</div>
           <table class="tbl" id="fem3d"></table>
           <div id="fem3dGallery" style="display:none;margin-top:8px">
@@ -3706,7 +3707,7 @@ function computeCore(inp){
   return {P,shape,side:inp.side,ddType,ddL,ddW,gap:g,freq:inp.freq,app:inp.app,OD,ID,Dfer,DferL,Dalu,DaluL,Dhous,DhousL,N,tile,nTile,nTileX,nTileZ,gapTile,
     ferMode,ferShape,ferAuto,ferSize,ferR,
     aluType,aluAuto,aluSize,timAuto,timSize,timD,timL,
-    tf:TF,ta:TA,ferMat:inp.ferMat,aluMat:inp.aluMat,ferOn,aluOn,
+    tf:TF,ta:TA,ferMat:inp.ferMat,aluMat:inp.aluMat,ferOn,aluOn,shellOn,insOn,timOn,
     dx,dy,delta,fmis:fmisVal,misDecay,gEff,tilt,
     topo,topoC,det,workPoint,RL,topoName:TOPO_NAME[topo],Req,
     vdc,vbat,modIndex,rectType:inp.rectType||'full',chargeMode:inp.chargeMode||'cc',batteryCurrent,RdcLoad,rectRacFactor,IrxBoundary,requiredStrands,requiredCopperArea,minWindow,windowAvailable,systemWindowFeasible,
@@ -5039,7 +5040,7 @@ async function startSolve3d(){
       body:JSON.stringify({shape:d.shape,ddType:d.ddType,ddL:d.ddL,ddW:d.ddW,OD:d.OD,ID:d.ID,
         side:d.side||'both',
         geomLout:d.geomLout,geomWout:d.geomWout,geomLin:d.geomLin,geomWin:d.geomWin,
-        N:d.N,gap:d.gap,freq:d.freq,tf:d.tf,ta:d.ta,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,timD:d.timD,timL:d.timL,aluType:d.aluType,ferShape:d.ferShape,ferMode:d.ferMode,ferR:d.ferR,
+        N:d.N,gap:d.gap,freq:d.freq,tf:d.tf,ta:d.ta,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,timD:d.timD,timL:d.timL,aluType:d.aluType,ferOn:d.ferOn,aluOn:d.aluOn,timOn:d.timOn,insOn:d.insOn,shellOn:d.shellOn,ferShape:d.ferShape,ferMode:d.ferMode,ferR:d.ferR,
         ins:Math.max(0.01,d.ins),tim:Math.max(0.01,d.tim),ferMu:d.mu0,aluSig:d.aluSig,coilH:d.coilH,tile:d.tile,gapTile:d.gapTile,
         copperEqD:d.copperEqD,bundleOD:d.bundleOD,lead_mm:d.leadLen,leadExit:d.leadExit})});
     const j=await r.json();
@@ -5170,6 +5171,28 @@ async function cancel3d(){
   simDoneShow('已中止','3D 已停止，AEDT 已关闭',true,7000);
 }
 $('solve3dBtn').addEventListener('click',startSolve3d);
+/* 裸线圈快捷开关：仅铜线圈（关闭绝缘/磁芯/ TIM / 铝板） */
+(function(){
+  const bc=$('bareCoil'); if(!bc) return;
+  const ids=['shellOn','insOn','ferOn','timOn','aluOn'];
+  let prev=null;
+  bc.addEventListener('change',()=>{
+    if(bc.checked){
+      prev=ids.map(id=>{const e=$(id); return e?e.checked:null;});
+      ids.forEach(id=>{
+        const e=$(id);
+        if(e && e.checked){ e.checked=false; e.dispatchEvent(new Event('change',{bubbles:true})); }
+      });
+    }else{
+      ids.forEach((id,i)=>{
+        const e=$(id);
+        if(e && prev && prev[i]!=null){ e.checked=prev[i]; e.dispatchEvent(new Event('change',{bubbles:true})); }
+      });
+      prev=null;
+    }
+    update();
+  });
+})();
 
 $('export').addEventListener('click',()=>{
   const d=state.last;

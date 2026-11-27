@@ -218,6 +218,9 @@ def build_and_solve_3d(q):
     FER_SHAPE = str(q.get("ferShape", "round")).lower()
     FER_MODE = str(q.get("ferMode", "tiled")).lower()
     FER_ON = str(q.get("ferOn", "1")).lower() not in ("0", "false", "no")
+    ALU_ON = str(q.get("aluOn", "1")).lower() not in ("0", "false", "no")
+    TIM_ON = str(q.get("timOn", "1")).lower() not in ("0", "false", "no")
+    INS_ON = str(q.get("insOn", "1")).lower() not in ("0", "false", "no")
     FER_R = float(q.get("ferR") or 0.0)
     LEAD = float(q.get("lead_mm") or 0.0)
     INS = float(q.get("ins") or 0.25)
@@ -276,6 +279,23 @@ def build_and_solve_3d(q):
             am = m.materials.add_material(alu_name)
             am.conductivity = ALU_SIG
             am.permeability = 1.00000037
+        # 绝缘层/TIM 用独立材质（不挂 vacuum，避免被渲染成绿色误认为磁板）
+        pi_name = "WPT_PI"
+        if not m.materials.exists_material(pi_name):
+            pm = m.materials.add_material(pi_name)
+            try:
+                pm.permittivity = 3.4
+                pm.conductivity = 0.0
+            except Exception:
+                pass
+        tim_name = "WPT_TIM"
+        if not m.materials.exists_material(tim_name):
+            tm = m.materials.add_material(tim_name)
+            try:
+                tm.permittivity = 4.0
+                tm.conductivity = 0.0
+            except Exception:
+                pass
 
         def cyl(name, r, z0, h, material):
             return mdl.create_cylinder(orientation="Z", origin=[0, 0, z0], radius=r,
@@ -287,32 +307,69 @@ def build_and_solve_3d(q):
 
         square_mag = FER_SHAPE == "square"
         alu_tx = alu_rx = None
-        if FER_ON:
-            # TX: coil 0..COIL_H, PI -INS..0, fer -INS-TF..-INS, TIM .., alu ..
-            if SIDE in ("tx", "both"):
+        # TX 背面叠层：按安装开关逐层构建（PI / 磁板 / TIM / 铝板），z 链只在层存在时推进
+        if SIDE in ("tx", "both"):
+            z = 0.0
+            if INS_ON:
                 if square_mag:
-                    _rounded_plate(mdl, "pi_tx", DFERL, DFER, -INS, INS, "vacuum", FER_R)
-                    _rounded_plate(mdl, "fer_tx", DFERL, DFER, -INS - TF, TF, fer_name, FER_R)
-                    _rounded_plate(mdl, "tim_tx", TIMDL, TIMD, -INS - TF - TIM, TIM, "vacuum", FER_R)
-                    alu_tx = _rounded_plate(mdl, "alu_tx", DALUL, DALU, -INS - TF - TIM - TA, TA, alu_name, FER_R)
+                    _rounded_plate(mdl, "pi_tx", DFERL, DFER, z - INS, INS, pi_name, FER_R)
                 else:
-                    cyl("pi_tx", DFER / 2, -INS, INS, "vacuum")
-                    cyl("fer_tx", DFER / 2, -INS - TF, TF, fer_name)
-                    cyl("tim_tx", TIMD / 2, -INS - TF - TIM, TIM, "vacuum")
-                    alu_tx = cyl("alu_tx", DALU / 2, -INS - TF - TIM - TA, TA, alu_name)
-            # RX mirrored above gap（留 0.05 mm 间隙，避免与线圈顶面重合被判相交）
-            if SIDE in ("rx", "both"):
-                zpi = (Z_RX + COIL_H3 + 0.05) if PAIR else (COIL_H3 + 0.05)
+                    cyl("pi_tx", DFER / 2, z - INS, INS, pi_name)
+                z -= INS
+            if FER_ON:
                 if square_mag:
-                    _rounded_plate(mdl, "pi_rx", DFERL, DFER, zpi, INS, "vacuum", FER_R)
-                    _rounded_plate(mdl, "fer_rx", DFERL, DFER, zpi + INS, TF, fer_name, FER_R)
-                    _rounded_plate(mdl, "tim_rx", TIMDL, TIMD, zpi + INS + TF, TIM, "vacuum", FER_R)
-                    alu_rx = _rounded_plate(mdl, "alu_rx", DALUL, DALU, zpi + INS + TF + TIM, TA, alu_name, FER_R)
+                    _rounded_plate(mdl, "fer_tx", DFERL, DFER, z - TF, TF, fer_name, FER_R)
                 else:
-                    cyl("pi_rx", DFER / 2, zpi, INS, "vacuum")
-                    cyl("fer_rx", DFER / 2, zpi + INS, TF, fer_name)
-                    cyl("tim_rx", TIMD / 2, zpi + INS + TF, TIM, "vacuum")
-                    alu_rx = cyl("alu_rx", DALU / 2, zpi + INS + TF + TIM, TA, alu_name)
+                    cyl("fer_tx", DFER / 2, z - TF, TF, fer_name)
+                z -= TF
+            if TIM_ON:
+                if square_mag:
+                    _rounded_plate(mdl, "tim_tx", TIMDL, TIMD, z - TIM, TIM, tim_name, FER_R)
+                else:
+                    cyl("tim_tx", TIMD / 2, z - TIM, TIM, tim_name)
+                z -= TIM
+            if ALU_ON:
+                if square_mag:
+                    alu_tx = _rounded_plate(mdl, "alu_tx", DALUL, DALU, z - TA, TA, alu_name, FER_R)
+                else:
+                    alu_tx = cyl("alu_tx", DALU / 2, z - TA, TA, alu_name)
+                z -= TA
+        # RX mirrored above gap（留 0.05 mm 间隙，避免与线圈顶面重合被判相交）
+        if SIDE in ("rx", "both"):
+            zpi = (Z_RX + COIL_H3 + 0.05) if PAIR else (COIL_H3 + 0.05)
+            z = zpi
+            if INS_ON:
+                if square_mag:
+                    _rounded_plate(mdl, "pi_rx", DFERL, DFER, z, INS, pi_name, FER_R)
+                else:
+                    cyl("pi_rx", DFER / 2, z, INS, pi_name)
+                z += INS
+            if FER_ON:
+                if square_mag:
+                    _rounded_plate(mdl, "fer_rx", DFERL, DFER, z, TF, fer_name, FER_R)
+                else:
+                    cyl("fer_rx", DFER / 2, z, TF, fer_name)
+                z += TF
+            if TIM_ON:
+                if square_mag:
+                    _rounded_plate(mdl, "tim_rx", TIMDL, TIMD, z, TIM, tim_name, FER_R)
+                else:
+                    cyl("tim_rx", TIMD / 2, z, TIM, tim_name)
+                z += TIM
+            if ALU_ON:
+                if square_mag:
+                    alu_rx = _rounded_plate(mdl, "alu_rx", DALUL, DALU, z, TA, alu_name, FER_R)
+                else:
+                    alu_rx = cyl("alu_rx", DALU / 2, z, TA, alu_name)
+                z += TA
+
+        # 视觉区分：绝缘层淡蓝、TIM 淡黄（材质已独立，再用颜色强化，不影响求解）
+        for _nm, _rgb in (("pi_tx", (120, 175, 235)), ("pi_rx", (120, 175, 235)),
+                          ("tim_tx", (250, 205, 120)), ("tim_rx", (250, 205, 120))):
+            try:
+                m.modeler[_nm].color = _rgb
+            except Exception:
+                pass
 
         def make_coil(tagc, z, up=True):
             """连续平面螺旋（外→内），圆截面铜线；两端径向引线做端子。
@@ -457,7 +514,7 @@ def build_and_solve_3d(q):
         kc = (Mraw / Lc) if (Mraw and Lc) else None
 
         alu_loss = None
-        if FER_ON:
+        if ALU_ON and (alu_tx is not None or alu_rx is not None):
             try:
                 ctx_alu = "alu_tx" if SIDE in ("tx", "both") else "alu_rx"
                 ld = m.post.get_solution_data(expressions=["SolidLoss"], report_category="Loss",
@@ -474,13 +531,16 @@ def build_and_solve_3d(q):
         if o2 is not None:
             active.append(o2.name)
         fer_objs = []
-        if FER_ON:
-            if SIDE in ("tx", "both"):
-                active += ["fer_tx", "alu_tx"]
-                fer_objs.append("fer_tx")
-            if SIDE in ("rx", "both"):
-                active += ["fer_rx", "alu_rx"]
-                fer_objs.append("fer_rx")
+        if SIDE in ("tx", "both"):
+            if FER_ON:
+                active.append("fer_tx"); fer_objs.append("fer_tx")
+            if ALU_ON and alu_tx is not None:
+                active.append("alu_tx")
+        if SIDE in ("rx", "both"):
+            if FER_ON:
+                active.append("fer_rx"); fer_objs.append("fer_rx")
+            if ALU_ON and alu_rx is not None:
+                active.append("alu_rx")
         audit = (_export_3d_audit(m, case_id, active, fer_objs, sweep, FREQ) if export_images else
             {"case_id": case_id, "base_url": "", "artifacts": {},
              "errors": ["3D 图像导出需要 AEDT 图形模式；本次已回退到非图形求解，L/M/k 仍有效"]})
@@ -570,6 +630,10 @@ def build_and_solve_rect_3d(q):
         TIMDL = TIMD
     INS = float(q.get("ins") or 0.25)
     TIM = float(q.get("tim") or 0.5)
+    FER_ON = str(q.get("ferOn", "1")).lower() not in ("0", "false", "no")
+    ALU_ON = str(q.get("aluOn", "1")).lower() not in ("0", "false", "no")
+    TIM_ON = str(q.get("timOn", "1")).lower() not in ("0", "false", "no")
+    INS_ON = str(q.get("insOn", "1")).lower() not in ("0", "false", "no")
     FER_MU = float(q.get("ferMu", 3300))
     ALU_SIG = float(q.get("aluSig", 3.55e7))
     COIL_H = float(q.get("coilH", 4))
@@ -625,6 +689,23 @@ def build_and_solve_rect_3d(q):
             am = m.materials.add_material(alu_name)
             am.conductivity = ALU_SIG
             am.permeability = 1.00000037
+        # 绝缘层/TIM 用独立材质（不挂 vacuum，避免被渲染成绿色误认为磁板）
+        pi_name = "WPT_PI"
+        if not m.materials.exists_material(pi_name):
+            pm = m.materials.add_material(pi_name)
+            try:
+                pm.permittivity = 3.4
+                pm.conductivity = 0.0
+            except Exception:
+                pass
+        tim_name = "WPT_TIM"
+        if not m.materials.exists_material(tim_name):
+            tm = m.materials.add_material(tim_name)
+            try:
+                tm.permittivity = 4.0
+                tm.conductivity = 0.0
+            except Exception:
+                pass
 
         def box(name, x0, x1, y0, y1, z0, z1, material):
             return mdl.create_box(origin=[x0, y0, z0],
@@ -641,31 +722,68 @@ def build_and_solve_rect_3d(q):
                                         material=material)
 
         round_mag = FER_SHAPE == "round"
-        # TX 叠层；RX 沿 z 镜像
+        # TX 叠层；RX 沿 z 镜像（按安装开关逐层构建，z 链只在层存在时推进）
         if SIDE in ("tx", "both"):
-            if round_mag:
-                cyl("pi_tx", DFER / 2, -INS, 0, "vacuum")
-                cyl("fer_tx", DFER / 2, -INS - TF, -INS, fer_name)
-                cyl("tim_tx", TIMD / 2, -INS - TF - TIM, -INS - TF, "vacuum")
-                alu_tx = cyl("alu_tx", DALU / 2, -INS - TF - TIM - TA, -INS - TF - TIM, alu_name)
-            else:
-                _rounded_plate(mdl, "pi_tx", DFERL, DFER, -INS, INS, "vacuum", FER_R)
-                _rounded_plate(mdl, "fer_tx", DFERL, DFER, -INS - TF, TF, fer_name, FER_R)
-                _rounded_plate(mdl, "tim_tx", TIMDL, TIMD, -INS - TF - TIM, TIM, "vacuum", FER_R)
-                alu_tx = _rounded_plate(mdl, "alu_tx", DALUL, DALU, -INS - TF - TIM - TA, TA, alu_name, FER_R)
+            z = 0.0
+            if INS_ON:
+                if round_mag:
+                    cyl("pi_tx", DFER / 2, z - INS, z, pi_name)
+                else:
+                    _rounded_plate(mdl, "pi_tx", DFERL, DFER, z - INS, INS, pi_name, FER_R)
+                z -= INS
+            if FER_ON:
+                if round_mag:
+                    cyl("fer_tx", DFER / 2, z - TF, z, fer_name)
+                else:
+                    _rounded_plate(mdl, "fer_tx", DFERL, DFER, z - TF, TF, fer_name, FER_R)
+                z -= TF
+            if TIM_ON:
+                if round_mag:
+                    cyl("tim_tx", TIMD / 2, z - TIM, z, tim_name)
+                else:
+                    _rounded_plate(mdl, "tim_tx", TIMDL, TIMD, z - TIM, TIM, tim_name, FER_R)
+                z -= TIM
+            if ALU_ON:
+                if round_mag:
+                    alu_tx = cyl("alu_tx", DALU / 2, z - TA, z, alu_name)
+                else:
+                    alu_tx = _rounded_plate(mdl, "alu_tx", DALUL, DALU, z - TA, TA, alu_name, FER_R)
+                z -= TA
         if SIDE in ("rx", "both"):
             zpi = (z_rx + COIL_H3 + 0.05) if PAIR else (COIL_H3 + 0.05)
-            if round_mag:
-                cyl("pi_rx", DFER / 2, zpi, zpi + INS, "vacuum")
-                cyl("fer_rx", DFER / 2, zpi + INS, zpi + INS + TF, fer_name)
-                cyl("tim_rx", TIMD / 2, zpi + INS + TF, zpi + INS + TF + TIM, "vacuum")
-                alu_rx = cyl("alu_rx", DALU / 2, zpi + INS + TF + TIM,
-                             zpi + INS + TF + TIM + TA, alu_name)
-            else:
-                _rounded_plate(mdl, "pi_rx", DFERL, DFER, zpi, INS, "vacuum", FER_R)
-                _rounded_plate(mdl, "fer_rx", DFERL, DFER, zpi + INS, TF, fer_name, FER_R)
-                _rounded_plate(mdl, "tim_rx", TIMDL, TIMD, zpi + INS + TF, TIM, "vacuum", FER_R)
-                alu_rx = _rounded_plate(mdl, "alu_rx", DALUL, DALU, zpi + INS + TF + TIM, TA, alu_name, FER_R)
+            z = zpi
+            if INS_ON:
+                if round_mag:
+                    cyl("pi_rx", DFER / 2, z, z + INS, pi_name)
+                else:
+                    _rounded_plate(mdl, "pi_rx", DFERL, DFER, z, INS, pi_name, FER_R)
+                z += INS
+            if FER_ON:
+                if round_mag:
+                    cyl("fer_rx", DFER / 2, z, z + TF, fer_name)
+                else:
+                    _rounded_plate(mdl, "fer_rx", DFERL, DFER, z, TF, fer_name, FER_R)
+                z += TF
+            if TIM_ON:
+                if round_mag:
+                    cyl("tim_rx", TIMD / 2, z, z + TIM, tim_name)
+                else:
+                    _rounded_plate(mdl, "tim_rx", TIMDL, TIMD, z, TIM, tim_name, FER_R)
+                z += TIM
+            if ALU_ON:
+                if round_mag:
+                    alu_rx = cyl("alu_rx", DALU / 2, z, z + TA, alu_name)
+                else:
+                    alu_rx = _rounded_plate(mdl, "alu_rx", DALUL, DALU, z, TA, alu_name, FER_R)
+                z += TA
+
+        # 视觉区分：绝缘层淡蓝、TIM 淡黄（材质已独立，再用颜色强化，不影响求解）
+        for _nm, _rgb in (("pi_tx", (120, 175, 235)), ("pi_rx", (120, 175, 235)),
+                          ("tim_tx", (250, 205, 120)), ("tim_rx", (250, 205, 120))):
+            try:
+                m.modeler[_nm].color = _rgb
+            except Exception:
+                pass
 
         def make_coil(tagc, z, up=True):
             """连续矩形平面螺旋（外→内），圆截面铜线 + 两端径向引线。
@@ -807,14 +925,15 @@ def build_and_solve_rect_3d(q):
         kc = (Mraw / Lc) if (Mraw and Lc) else None
 
         alu_loss = None
-        try:
-            ctx_alu = "alu_tx" if SIDE in ("tx", "both") else "alu_rx"
-            ld = m.post.get_solution_data(expressions=["SolidLoss"], report_category="Loss",
-                                          context=ctx_alu, setup_sweep_name=sweep)
-            if ld and ld.expressions:
-                alu_loss = _num(ld.get_expression_data(ld.expressions[0]))
-        except Exception:
-            pass
+        if ALU_ON and (alu_tx is not None or alu_rx is not None):
+            try:
+                ctx_alu = "alu_tx" if SIDE in ("tx", "both") else "alu_rx"
+                ld = m.post.get_solution_data(expressions=["SolidLoss"], report_category="Loss",
+                                              context=ctx_alu, setup_sweep_name=sweep)
+                if ld and ld.expressions:
+                    alu_loss = _num(ld.get_expression_data(ld.expressions[0]))
+            except Exception:
+                pass
 
         case_id = "3d_rect_%s" % tag
         active = []
@@ -824,11 +943,15 @@ def build_and_solve_rect_3d(q):
             active.append(o2.name)
         fer_objs = []
         if SIDE in ("tx", "both"):
-            active += ["fer_tx", "alu_tx"]
-            fer_objs.append("fer_tx")
+            if FER_ON:
+                active.append("fer_tx"); fer_objs.append("fer_tx")
+            if ALU_ON and alu_tx is not None:
+                active.append("alu_tx")
         if SIDE in ("rx", "both"):
-            active += ["fer_rx", "alu_rx"]
-            fer_objs.append("fer_rx")
+            if FER_ON:
+                active.append("fer_rx"); fer_objs.append("fer_rx")
+            if ALU_ON and alu_rx is not None:
+                active.append("alu_rx")
         audit = (_export_3d_audit(m, case_id, active, fer_objs, sweep, FREQ) if export_images else
             {"case_id": case_id, "base_url": "", "artifacts": {},
              "errors": ["3D 图像导出需要 AEDT 图形模式；本次已回退到非图形求解，L/M/k 仍有效"]})
@@ -952,6 +1075,10 @@ def build_and_solve_dd_3d(q):
         TIMDL = TIMD
     INS = float(q.get("ins") or 0.25)
     TIM = float(q.get("tim") or 0.5)
+    FER_ON = str(q.get("ferOn", "1")).lower() not in ("0", "false", "no")
+    ALU_ON = str(q.get("aluOn", "1")).lower() not in ("0", "false", "no")
+    TIM_ON = str(q.get("timOn", "1")).lower() not in ("0", "false", "no")
+    INS_ON = str(q.get("insOn", "1")).lower() not in ("0", "false", "no")
     FER_MU = float(q.get("ferMu", 3300))
     ALU_SIG = float(q.get("aluSig", 3.55e7))
     COIL_H = float(q.get("coilH", 4))
@@ -1001,6 +1128,23 @@ def build_and_solve_dd_3d(q):
             am = m.materials.add_material(alu_name)
             am.conductivity = ALU_SIG
             am.permeability = 1.00000037
+        # 绝缘层/TIM 用独立材质（不挂 vacuum，避免被渲染成绿色误认为磁板）
+        pi_name = "WPT_PI"
+        if not m.materials.exists_material(pi_name):
+            pm = m.materials.add_material(pi_name)
+            try:
+                pm.permittivity = 3.4
+                pm.conductivity = 0.0
+            except Exception:
+                pass
+        tim_name = "WPT_TIM"
+        if not m.materials.exists_material(tim_name):
+            tm = m.materials.add_material(tim_name)
+            try:
+                tm.permittivity = 4.0
+                tm.conductivity = 0.0
+            except Exception:
+                pass
 
         def box(name, x0, x1, y0, y1, z0, z1, material):
             return mdl.create_box(origin=[x0, y0, z0],
@@ -1017,32 +1161,69 @@ def build_and_solve_dd_3d(q):
                                         material=material)
 
         round_mag = FER_SHAPE == "round"
-        # TX 叠层（与圆形模型同一 z 基准）
+        # TX 叠层（与圆形模型同一 z 基准，按安装开关逐层构建）
         if SIDE in ("tx", "both"):
-            if round_mag:
-                cyl("pi_tx", DFER / 2, -INS, 0, "vacuum")
-                cyl("fer_tx", DFER / 2, -INS - TF, -INS, fer_name)
-                cyl("tim_tx", TIMD / 2, -INS - TF - TIM, -INS - TF, "vacuum")
-                alu_tx = cyl("alu_tx", DALU / 2, -INS - TF - TIM - TA, -INS - TF - TIM, alu_name)
-            else:
-                _rounded_plate(mdl, "pi_tx", DFERL, DFER, -INS, INS, "vacuum", FER_R)
-                _rounded_plate(mdl, "fer_tx", DFERL, DFER, -INS - TF, TF, fer_name, FER_R)
-                _rounded_plate(mdl, "tim_tx", TIMDL, TIMD, -INS - TF - TIM, TIM, "vacuum", FER_R)
-                alu_tx = _rounded_plate(mdl, "alu_tx", DALUL, DALU, -INS - TF - TIM - TA, TA, alu_name, FER_R)
+            z = 0.0
+            if INS_ON:
+                if round_mag:
+                    cyl("pi_tx", DFER / 2, z - INS, z, pi_name)
+                else:
+                    _rounded_plate(mdl, "pi_tx", DFERL, DFER, z - INS, INS, pi_name, FER_R)
+                z -= INS
+            if FER_ON:
+                if round_mag:
+                    cyl("fer_tx", DFER / 2, z - TF, z, fer_name)
+                else:
+                    _rounded_plate(mdl, "fer_tx", DFERL, DFER, z - TF, TF, fer_name, FER_R)
+                z -= TF
+            if TIM_ON:
+                if round_mag:
+                    cyl("tim_tx", TIMD / 2, z - TIM, z, tim_name)
+                else:
+                    _rounded_plate(mdl, "tim_tx", TIMDL, TIMD, z - TIM, TIM, tim_name, FER_R)
+                z -= TIM
+            if ALU_ON:
+                if round_mag:
+                    alu_tx = cyl("alu_tx", DALU / 2, z - TA, z, alu_name)
+                else:
+                    alu_tx = _rounded_plate(mdl, "alu_tx", DALUL, DALU, z - TA, TA, alu_name, FER_R)
+                z -= TA
         # RX 镜像
         if SIDE in ("rx", "both"):
             zpi = (z_rx + COIL_H) if PAIR else COIL_H
-            if round_mag:
-                cyl("pi_rx", DFER / 2, zpi, zpi + INS, "vacuum")
-                cyl("fer_rx", DFER / 2, zpi + INS, zpi + INS + TF, fer_name)
-                cyl("tim_rx", TIMD / 2, zpi + INS + TF, zpi + INS + TF + TIM, "vacuum")
-                alu_rx = cyl("alu_rx", DALU / 2, zpi + INS + TF + TIM,
-                             zpi + INS + TF + TIM + TA, alu_name)
-            else:
-                _rounded_plate(mdl, "pi_rx", DFERL, DFER, zpi, INS, "vacuum", FER_R)
-                _rounded_plate(mdl, "fer_rx", DFERL, DFER, zpi + INS, TF, fer_name, FER_R)
-                _rounded_plate(mdl, "tim_rx", TIMDL, TIMD, zpi + INS + TF, TIM, "vacuum", FER_R)
-                alu_rx = _rounded_plate(mdl, "alu_rx", DALUL, DALU, zpi + INS + TF + TIM, TA, alu_name, FER_R)
+            z = zpi
+            if INS_ON:
+                if round_mag:
+                    cyl("pi_rx", DFER / 2, z, z + INS, pi_name)
+                else:
+                    _rounded_plate(mdl, "pi_rx", DFERL, DFER, z, INS, pi_name, FER_R)
+                z += INS
+            if FER_ON:
+                if round_mag:
+                    cyl("fer_rx", DFER / 2, z, z + TF, fer_name)
+                else:
+                    _rounded_plate(mdl, "fer_rx", DFERL, DFER, z, TF, fer_name, FER_R)
+                z += TF
+            if TIM_ON:
+                if round_mag:
+                    cyl("tim_rx", TIMD / 2, z, z + TIM, tim_name)
+                else:
+                    _rounded_plate(mdl, "tim_rx", TIMDL, TIMD, z, TIM, tim_name, FER_R)
+                z += TIM
+            if ALU_ON:
+                if round_mag:
+                    alu_rx = cyl("alu_rx", DALU / 2, z, z + TA, alu_name)
+                else:
+                    alu_rx = _rounded_plate(mdl, "alu_rx", DALUL, DALU, z, TA, alu_name, FER_R)
+                z += TA
+
+        # 视觉区分：绝缘层淡蓝、TIM 淡黄（材质已独立，再用颜色强化，不影响求解）
+        for _nm, _rgb in (("pi_tx", (120, 175, 235)), ("pi_rx", (120, 175, 235)),
+                          ("tim_tx", (250, 205, 120)), ("tim_rx", (250, 205, 120))):
+            try:
+                m.modeler[_nm].color = _rgb
+            except Exception:
+                pass
 
         def make_loop(tagc, cx0, side, z):
             # 跑道形线圈本体（外侧留缺口），引线用薄铜排单独建后 unite，
@@ -1186,24 +1367,29 @@ def build_and_solve_dd_3d(q):
         kc = (Mraw / Lc) if (Mraw and Lc) else None
 
         alu_loss = None
-        try:
-            ctx_alu = "alu_tx" if SIDE in ("tx", "both") else "alu_rx"
-            ld = m.post.get_solution_data(expressions=["SolidLoss"], report_category="Loss",
-                                          context=ctx_alu, setup_sweep_name=sweep)
-            if ld and ld.expressions:
-                alu_loss = _num(ld.get_expression_data(ld.expressions[0]))
-        except Exception:
-            pass
+        if ALU_ON and (alu_tx is not None or alu_rx is not None):
+            try:
+                ctx_alu = "alu_tx" if SIDE in ("tx", "both") else "alu_rx"
+                ld = m.post.get_solution_data(expressions=["SolidLoss"], report_category="Loss",
+                                              context=ctx_alu, setup_sweep_name=sweep)
+                if ld and ld.expressions:
+                    alu_loss = _num(ld.get_expression_data(ld.expressions[0]))
+            except Exception:
+                pass
 
         case_id = "3d_dd_%s" % tag
         active = list(coil_objs)
         fer_objs = []
         if SIDE in ("tx", "both"):
-            active += ["fer_tx", "alu_tx"]
-            fer_objs.append("fer_tx")
+            if FER_ON:
+                active.append("fer_tx"); fer_objs.append("fer_tx")
+            if ALU_ON and alu_tx is not None:
+                active.append("alu_tx")
         if SIDE in ("rx", "both"):
-            active += ["fer_rx", "alu_rx"]
-            fer_objs.append("fer_rx")
+            if FER_ON:
+                active.append("fer_rx"); fer_objs.append("fer_rx")
+            if ALU_ON and alu_rx is not None:
+                active.append("alu_rx")
         audit = (_export_3d_audit(m, case_id, active, fer_objs, sweep, FREQ) if export_images else
             {"case_id": case_id, "base_url": "", "artifacts": {},
              "errors": ["3D 图像导出需要 AEDT 图形模式；本次已回退到非图形求解，L/M/k 仍有效"]})
