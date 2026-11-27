@@ -2218,7 +2218,7 @@ body.simLocked .side .sech:after{opacity:.85}
         if (l.k === 'fer' && d.ferOn === false) return;
         if (l.k === 'ins' && (d.ferOn === false || d.insOn === false)) return;
         if (l.k === 'tim' && (d.ferOn === false || d.timOn === false)) return;
-        items.push({ n: NAME[l.k] || l.k, y: (Y(zTx - l.b) + Y(zTx - l.a)) / 2 });
+        items.push({ n: (l.k === 'alu' ? (d.aluType === 'heatsink' ? '散热器' : '铝板') : (NAME[l.k] || l.k)), y: (Y(zTx - l.b) + Y(zTx - l.a)) / 2 });
       });
       items.sort(function (a, b) { return a.y - b.y; });
       var ly = -999;
