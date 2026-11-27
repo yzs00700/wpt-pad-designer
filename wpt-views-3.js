@@ -74,7 +74,7 @@
     var minX = Math.min(-pad, d.dx - pad), maxX = Math.max(pad, d.dx + pad);
     var cxMm = (minX + maxX) / 2, Wmm = maxX - minX + 18, Hmm = pair ? (2 * stack + gap + 10) : (stack + 10);
     var sc = Math.min((W - 118) / Wmm, (H - 54) / Hmm);
-    var cx = W / 2, cy = H / 2 - 2 - (pair ? 0 : 30);
+    var cx = W / 2, cy = H / 2 - 2 - (pair ? 0 : 42);
     function X(x) { return cx + (x - cxMm) * sc; }
     function Y(y) { return cy - y * sc; }
     function line(x1, y1, x2, y2, c, w, dash) {
@@ -182,29 +182,6 @@
       '</defs>';
     out += line(minX - 8, 0, maxX + 8, 0, '#40505f', 0.7, '5 5');
     out += drawPad('tx');
-    /* 单侧：局部安装名称标注（标准名称，不显示厚度） */
-    if (!pair) {
-      var NAME = { shell: '外壳', coil: '线圈', ins: '绝缘', fer: '磁板', tim: '导热', alu: '铝板', fin: '散热筋' };
-      var exMm = Math.max(Wfer, Walu, Whous, Wcoil) / 2;
-      var exPx = X(exMm);
-      var items = [];
-      local.forEach(function (l) {
-        if (l.k === 'shell' && d.shellOn === false) return;
-        if (l.k === 'alu' && d.aluOn === false) return;
-        if (l.k === 'fin' && d.aluOn === false) return;
-        if (l.k === 'fer' && d.ferOn === false) return;
-        if (l.k === 'ins' && (d.ferOn === false || d.insOn === false)) return;
-        if (l.k === 'tim' && (d.ferOn === false || d.timOn === false)) return;
-        items.push({ n: (l.k === 'alu' ? (d.aluType === 'heatsink' ? '散热器' : '铝板') : (NAME[l.k] || l.k)), y: (Y(zTx - l.b) + Y(zTx - l.a)) / 2 });
-      });
-      items.sort(function (a, b) { return a.y - b.y; });
-      var ly = -999;
-      items.forEach(function (it) {
-        var yy = Math.max(it.y, ly + 12); ly = yy;
-        out += '<line x1="' + exPx.toFixed(1) + '" y1="' + it.y.toFixed(1) + '" x2="' + (exPx + 9).toFixed(1) + '" y2="' + yy.toFixed(1) + '" stroke="' + P.dim + '" stroke-width="0.6"/>';
-        out += svgText(exPx + 12, yy + 3, it.n, 'start', 9, P.tx2);
-      });
-    }
     if (pair) {
       var rxcx = (d.dx || 0) * sc;
       var pivot = 'translate(' + rxcx.toFixed(1) + ',0) rotate(' + (-d.tilt).toFixed(3) + ' 0 ' + Y(gap / 2 + stack / 2).toFixed(1) + ')';
@@ -232,7 +209,7 @@
       out += pair ? svgArrow(X(xl), Y(ya), X(xl), Y(yb), cDim)
                   : svgDimTicks(X(xl), Y(ya), X(xl), Y(yb), cDim);
       out += svgText(X(xl) - 7, Y((ya + yb) / 2) + 4, '单板 ' + fmt(stack, 1), 'end', 9, P.tx);
-      var yd = pair ? (-gap / 2 - stack - 10) : (-stack / 2 - 10);
+      var yd = pair ? (-gap / 2 - stack - 10) : (-stack / 2 - 3);
       var dimTxt;
       if (pair) {
         /* 组合/对比：标注整板叠层的外壳、磁板与铝板包络 */
@@ -261,7 +238,7 @@
         else dimTxt = 'Ø' + d.OD + ' / Ø' + d.ID.toFixed(1) + ' 线圈';
         dimTxt += ' · ' + d.N + ' 匝 · 束径 ' + (+d.bundleOD || 0).toFixed(2) + ' mm · 高 ' + (+d.coilH || 0).toFixed(2) + ' mm';
       }
-      out += svgText(X(0), Y(yd) + 16, dimTxt, 'middle', 9, P.tx2);
+      out += svgText(X(0), Y(yd) + 10, dimTxt, 'middle', 9, P.tx2);
       if (pair && (Math.abs(d.dx) > 0.05 || Math.abs(d.dy) > 0.05)) {
         out += svgArrow(X(0), Y(0), X(d.dx), Y(0), cOff);
         out += svgText(X(d.dx / 2), Y(0) - 7, 'δx ' + fmt(d.dx, 0) + ' mm', 'middle', 9, cOff);
@@ -288,14 +265,29 @@
         [SH(d.timOn !== false), '导热', d.timOn !== false ? 'TIM' : '—', d.timOn !== false ? (d.timD + '×' + d.timL + '×' + (+d.tim).toFixed(2)) : '—'],
         [SH(d.aluOn !== false), (d.aluType === 'heatsink' ? '散热器' : '铝板'), d.aluOn !== false ? shortMat(d.aluName) : '—', d.aluOn !== false ? dimOf(d.DaluL || d.Dalu, d.Dalu, (+d.ta).toFixed(1)) : '—']
       ];
-      var cw = [30, 38, 52, 118];
+      var big = H >= 240;
+      var rh = big ? 13.5 : 10;
+      var fs = big ? 11 : 9;              /* 封顶 11px，小于轴截面标题 11.5px */
+      var cw = big ? [45, 57, 78, 177] : [34, 43, 58, 132];
       var tw = cw[0] + cw[1] + cw[2] + cw[3];
-      var tx0 = 12, ty0 = H - 12 - trows.length * 9;
-      out += '<rect x="' + (tx0 - 4) + '" y="' + (ty0 - 9) + '" width="' + (tw + 8) + '" height="' + (trows.length * 9 + 7) + '" rx="3" fill="rgba(6,10,14,.62)" stroke="' + P.ferLine + '" stroke-width="0.5"/>';
+      var tx0 = 12, ty0 = H - 10 - trows.length * rh;
+      /* 纯线框：无背景色块，固定中性线色（明暗主题都一致） */
+      var gx = tx0 - 6, gy = ty0 - 11, gw = tw + 12, gh = trows.length * rh + 7;
+      out += '<g stroke="#8b98a6" stroke-opacity="0.62" stroke-width="0.55" fill="none">';
+      out += '<rect x="' + gx + '" y="' + gy + '" width="' + gw + '" height="' + gh + '"/>';
+      for (var ri = 1; ri < trows.length; ri++) {
+        out += '<line x1="' + gx + '" y1="' + (gy + ri * rh) + '" x2="' + (gx + gw) + '" y2="' + (gy + ri * rh) + '"/>';
+      }
+      for (var ci = 1; ci < 4; ci++) {
+        var cxx = gx;
+        for (var cj = 0; cj < ci; cj++) cxx += cw[cj];
+        out += '<line x1="' + cxx + '" y1="' + gy + '" x2="' + cxx + '" y2="' + (gy + gh) + '"/>';
+      }
+      out += '</g>';
       trows.forEach(function (r, ri) {
-        var yy = ty0 + ri * 9, xx = tx0;
+        var yy = ty0 + ri * rh, xx = tx0;
         for (var ci = 0; ci < 4; ci++) {
-          out += svgText(xx, yy, r[ci], 'start', 8.5, ri === 0 ? P.tx : P.tx2, ri === 0 ? 700 : 500);
+          out += svgText(xx, yy, r[ci], 'start', fs, ri === 0 ? P.tx : P.tx2, ri === 0 ? 700 : 500);
           xx += cw[ci];
         }
       });

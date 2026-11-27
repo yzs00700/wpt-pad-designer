@@ -184,8 +184,8 @@
     var halfW = Math.abs(rx) * ex + Math.abs(ry) * ey + Math.abs(rz) * ez;
     var halfH = Math.abs(ux) * ex + Math.abs(uy) * ey + Math.abs(uz) * ez;
     var tanY = Math.tan(fov / 2), tanX = tanY * Math.max(0.25, aspect);
-    VIEW.fitDist = Math.max(halfH / Math.max(0.12, tanY), halfW / Math.max(0.12, tanX)) * 1.78;
-    VIEW.fitOrtho = Math.max(halfH, halfW / Math.max(0.25, aspect)) * 1.78;
+    VIEW.fitDist = Math.max(halfH / Math.max(0.12, tanY), halfW / Math.max(0.12, tanX)) * 1.19;
+    VIEW.fitOrtho = Math.max(halfH, halfW / Math.max(0.25, aspect)) * 1.19;
   }
   function applyZoom() {
     VIEW.dist = VIEW.fitDist / VIEW.zoom;
@@ -330,45 +330,21 @@
         drawPill(ctx, VIEW.w / 2, py, l.text, 'middle', isRX ? p.warn : p.blue, true);
       });
     } else if (VIEW.ann && !topish) {
+      /* 标注固定在画布最左侧、垂直居中，不随模型旋转/缩放移动 */
       var items = [];
-      VIEW.labels.forEach(function (l) {
-        var s = project(l.p, cam.vp); if (!s) return;
-        items.push({ s: s, text: l.text, kind: l.kind, k: l.k, side: s[0] < VIEW.w / 2 ? 'left' : 'right' });
-      });
-      ['left', 'right'].forEach(function (side) {
-        var arr = items.filter(function (o) { return o.side === side; });
-        arr.sort(function (a, b) { return a.s[1] - b.s[1]; });
-        var prev = -1e9;
-        arr.forEach(function (o) { o.ly = Math.max(o.s[1], prev + 18); prev = o.ly; });
-        var over = prev - (VIEW.h - 18);
-        if (over > 0) arr.forEach(function (o) { o.ly -= over; });
-        var anchorMin = 1e9, anchorMax = -1e9;
-        items.forEach(function (o) {
-          if (o.s[0] < anchorMin) anchorMin = o.s[0];
-          if (o.s[0] > anchorMax) anchorMax = o.s[0];
-        });
-        var leftX = Math.max(12, anchorMin - 158);
-        var rightX = Math.min(VIEW.w - 12, anchorMax + 158);
-        arr.forEach(function (o) {
-          o.ly = clamp(o.ly, 16, VIEW.h - 16);
-          var lx = side === 'left' ? leftX : rightX;
-          ctx.strokeStyle = p.leader;
-          ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.moveTo(o.s[0], o.s[1]);
-          ctx.lineTo(o.s[0] + (side === 'left' ? -10 : 10), o.ly);
-          ctx.lineTo(lx, o.ly); ctx.stroke();
-          ctx.fillStyle = p.dot;
-          ctx.beginPath(); ctx.arc(o.s[0], o.s[1], 1.8, 0, TAU); ctx.fill();
-          if (o.kind === 'title') {
-            drawPill(ctx, lx, o.ly, o.text, side === 'left' ? 'left' : 'right',
-              o.text.indexOf('RX') >= 0 ? p.warn : p.blue, true);
-          } else {
-            var col = LAYER_COL[o.k] || p.text;
-            var tw = drawPill(ctx, lx, o.ly, o.text, side === 'left' ? 'left' : 'right', p.text, false);
-            var bx = side === 'left' ? lx + 2 : lx - tw + 2;
-            ctx.fillStyle = col; ctx.fillRect(bx, o.ly - 4.5, 3, 9);
-          }
-        });
+      VIEW.labels.forEach(function (l) { items.push({ text: l.text, k: l.k, kind: l.kind }); });
+      var lh = 18, total = items.length * lh;
+      var y0 = Math.max(14, (VIEW.h - total) / 2 + lh / 2);
+      var lx = 12;
+      items.forEach(function (o, i) {
+        var y = y0 + i * lh;
+        if (o.kind === 'title') {
+          drawPill(ctx, lx, y, o.text, 'left', o.text.indexOf('RX') >= 0 ? p.warn : p.blue, true);
+        } else {
+          var col = LAYER_COL[o.k] || p.text;
+          drawPill(ctx, lx, y, o.text, 'left', p.text, false);
+          ctx.fillStyle = col; ctx.fillRect(lx + 2, y - 4.5, 3, 9);
+        }
       });
     }
     var pair = (d.side || 'both') === 'both' || d.side === 'compare';
