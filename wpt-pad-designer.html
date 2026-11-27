@@ -1933,7 +1933,8 @@ body.simLocked .side .sech:after{opacity:.85}
       var y0, y1;
       if (isTX) { y1 = cursor - i * VIEW.explode; y0 = y1 - t; cursor = y0; }
       else { y0 = cursor + i * VIEW.explode; y1 = y0 + t; cursor = y1; }
-      if (!meshes[k]) meshes[k] = new Mesh(LAYER_COL[k], k === 'shell' ? 0.045 : 1, k === 'shell');
+      var mcol = (k === 'fin' && d.aluType === 'heatsink') ? LAYER_COL.alu : LAYER_COL[k];
+      if (!meshes[k]) meshes[k] = new Mesh(mcol, k === 'shell' ? 0.045 : 1, k === 'shell');
       var mesh = meshes[k];
       mesh.k = k;
       if (k === 'shell') {
@@ -1959,6 +1960,7 @@ body.simLocked .side .sech:after{opacity:.85}
         addPrism(mesh, outlineForD(d, d.Dalu), y0, y1, xf);
       }
       if (isTX && LABEL_KEYS.indexOf(k) >= 0) {
+        if (k === 'fin' && d.aluType === 'heatsink') continue;  /* 散热筋属于散热器，不单独标注 */
         /* 同一引出半径，保证标注的上下顺序与层序一致 */
         var p = [-(d.DhousL || d.Dhous) * 0.485, (y0 + y1) / 2, 0];
         if (xf) p = xf(p);
@@ -2888,6 +2890,14 @@ body.simLocked .side .sech:after{opacity:.85}
       var y0 = Math.max(14, (VIEW.h - total) / 2 + lh / 2);
       var lx = 14;
       var LBL_FONT = '11px ui-monospace,Consolas,"Microsoft YaHei",monospace';
+      ctx.font = LBL_FONT;
+      /* 两字名称用全角空格撑成三字位，与“散热器”对齐 */
+      items.forEach(function (o) {
+        if (o.kind !== 'title' && o.name.length === 2) o.name = o.name[0] + '\u3000' + o.name[1];
+      });
+      var nameW = 0;
+      items.forEach(function (o) { if (o.kind !== 'title') nameW = Math.max(nameW, ctx.measureText(o.name).width); });
+      var valX = lx + 8 + nameW + 6;
       items.forEach(function (o, i) {
         var y = y0 + i * lh, lineX0;
         if (o.kind === 'title') {
@@ -2899,12 +2909,10 @@ body.simLocked .side .sech:after{opacity:.85}
           ctx.font = LBL_FONT;
           ctx.fillStyle = p.text; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           ctx.fillText(o.name, lx + 8, y + 0.5);
-          var nw = ctx.measureText(o.name).width;
-          var vx = lx + 8 + nw + 6;
-          lineX0 = vx;
+          lineX0 = valX;
           if (o.val) {
-            ctx.fillText(o.val, vx, y + 0.5);
-            lineX0 = vx + ctx.measureText(o.val).width + 8;
+            ctx.fillText(o.val, valX, y + 0.5);
+            lineX0 = valX + ctx.measureText(o.val).width + 8;
           }
         }
         var s = project(o.p, cam.vp);
@@ -3159,6 +3167,9 @@ body.simLocked .side .sech:after{opacity:.85}
         return { k: l.k, n: VIEW.d.aluType === 'heatsink' ? '散热器' : '铝板', c: l.c };
       }
       return l;
+    }).filter(function (l) {
+      /* 散热筋属于散热器本体，不在图例中单列（独立铝板无筋） */
+      return l.k !== 'fin';
     });
     if (VIEW.d && VIEW.d.shape === 'dd' && (VIEW.d.ddType || 'dd') === 'ddq') {
       items.push({ k: 'coilQ', n: 'Q 线圈', c: '#4da3ff' });

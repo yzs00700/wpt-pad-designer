@@ -341,6 +341,14 @@
       var y0 = Math.max(14, (VIEW.h - total) / 2 + lh / 2);
       var lx = 14;
       var LBL_FONT = '11px ui-monospace,Consolas,"Microsoft YaHei",monospace';
+      ctx.font = LBL_FONT;
+      /* 两字名称用全角空格撑成三字位，与“散热器”对齐 */
+      items.forEach(function (o) {
+        if (o.kind !== 'title' && o.name.length === 2) o.name = o.name[0] + '\u3000' + o.name[1];
+      });
+      var nameW = 0;
+      items.forEach(function (o) { if (o.kind !== 'title') nameW = Math.max(nameW, ctx.measureText(o.name).width); });
+      var valX = lx + 8 + nameW + 6;
       items.forEach(function (o, i) {
         var y = y0 + i * lh, lineX0;
         if (o.kind === 'title') {
@@ -352,12 +360,10 @@
           ctx.font = LBL_FONT;
           ctx.fillStyle = p.text; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           ctx.fillText(o.name, lx + 8, y + 0.5);
-          var nw = ctx.measureText(o.name).width;
-          var vx = lx + 8 + nw + 6;
-          lineX0 = vx;
+          lineX0 = valX;
           if (o.val) {
-            ctx.fillText(o.val, vx, y + 0.5);
-            lineX0 = vx + ctx.measureText(o.val).width + 8;
+            ctx.fillText(o.val, valX, y + 0.5);
+            lineX0 = valX + ctx.measureText(o.val).width + 8;
           }
         }
         var s = project(o.p, cam.vp);

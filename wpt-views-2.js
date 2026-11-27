@@ -221,7 +221,8 @@
       var y0, y1;
       if (isTX) { y1 = cursor - i * VIEW.explode; y0 = y1 - t; cursor = y0; }
       else { y0 = cursor + i * VIEW.explode; y1 = y0 + t; cursor = y1; }
-      if (!meshes[k]) meshes[k] = new Mesh(LAYER_COL[k], k === 'shell' ? 0.045 : 1, k === 'shell');
+      var mcol = (k === 'fin' && d.aluType === 'heatsink') ? LAYER_COL.alu : LAYER_COL[k];
+      if (!meshes[k]) meshes[k] = new Mesh(mcol, k === 'shell' ? 0.045 : 1, k === 'shell');
       var mesh = meshes[k];
       mesh.k = k;
       if (k === 'shell') {
@@ -247,6 +248,7 @@
         addPrism(mesh, outlineForD(d, d.Dalu), y0, y1, xf);
       }
       if (isTX && LABEL_KEYS.indexOf(k) >= 0) {
+        if (k === 'fin' && d.aluType === 'heatsink') continue;  /* 散热筋属于散热器，不单独标注 */
         /* 同一引出半径，保证标注的上下顺序与层序一致 */
         var p = [-(d.DhousL || d.Dhous) * 0.485, (y0 + y1) / 2, 0];
         if (xf) p = xf(p);

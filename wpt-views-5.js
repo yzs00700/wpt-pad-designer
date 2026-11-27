@@ -159,6 +159,9 @@
         return { k: l.k, n: VIEW.d.aluType === 'heatsink' ? '散热器' : '铝板', c: l.c };
       }
       return l;
+    }).filter(function (l) {
+      /* 散热筋属于散热器本体，不在图例中单列（独立铝板无筋） */
+      return l.k !== 'fin';
     });
     if (VIEW.d && VIEW.d.shape === 'dd' && (VIEW.d.ddType || 'dd') === 'ddq') {
       items.push({ k: 'coilQ', n: 'Q 线圈', c: '#4da3ff' });
