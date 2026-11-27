@@ -211,7 +211,7 @@ input[readonly]{opacity:.72;cursor:default;background:var(--panel3);border-style
 .xparam.open .xparamArrow{transform:rotate(90deg)}
 .xparamBody{display:none;margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;
   background:rgba(8,13,18,.9);backdrop-filter:blur(7px);box-shadow:0 8px 26px rgba(0,0,0,.35);
-  min-width:236px;max-height:200px;overflow:auto}
+  min-width:236px;max-height:250px;overflow:auto}
 .xparam.open .xparamBody{display:block}
 .xpRow{display:flex;justify-content:space-between;gap:16px;padding:2px 0;font-size:10.5px}
 .xpRow b{color:var(--tx);font-weight:600;font-variant-numeric:tabular-nums}
@@ -5950,15 +5950,24 @@ window.__xparamRender = function(d, pair){
   const shortMat=s=>{s=String(s||'').trim(); if(!s) return '—'; const a=s.split(/\s+/); return a[a.length-1];};
   const dimOf=(len,d1,t)=>((d.ferShape==='square')?(len+'×'+d1):('Ø'+d1))+(t!=null?'×'+t:'');
   const f2=state.fem, f3=state.fem3d;
+  const sideName=d.side==='rx'?'RX 单侧':(d.side==='compare'?'TX/RX 对比':(d.side==='both'?'TX+RX 组合':'TX 单侧'));
+  const shapeName=d.shape==='dd'?(d.ddType==='ddq'?'DDQ':(d.ddType==='bp'?'BP':'DD')):(d.shape==='sq'?'方形':(d.shape==='rect'?'矩形':'圆形'));
+  const coilStruct=shapeName+' · '+(d.shape==='dd'?'双 D 串联':'平面螺旋')+' '+d.N+' 匝'+(d.explicitTurns?'（手动）':'（自动）');
+  const pW=(+d.P>=1000)?((+d.P/1000).toFixed((+d.P%1000)?1:0)+' kW'):((+d.P).toFixed(0)+' W');
   const rows=[
+    ['功率', pW],
+    ['气隙 / 偏心', d.gap+' mm / '+Math.hypot(d.dx||0,d.dy||0).toFixed(0)+' mm'],
+    ['线材规格', d.nStr+' × Ø'+(+d.litzD).toFixed(3)+' mm · 束径 '+(+d.bundleOD).toFixed(2)+' mm'],
+    ['线圈结构', coilStruct],
+    ['补偿方式', d.topoName||d.topo||'—'],
+    ['显示对象', sideName],
     ['工作频率',(d.freq/1000).toFixed(0)+' kHz'],
     ['求解域',(typeof regionMode==='function'&&regionMode()==='accurate')?'精确':'快速']
   ];
-  if(pair) rows.push(['气隙 / 偏心', d.gap+' mm / '+Math.hypot(d.dx||0,d.dy||0).toFixed(0)+' mm']);
   rows.push(['2D 校核',(f2&&f2.L!=null)?('L '+(+f2.L).toFixed(2)+' µH'):'未运行']);
   rows.push(['3D 校核',(f3&&f3.L!=null)?('L '+(+f3.L).toFixed(2)+' µH'):'未运行']);
   const L=[];
-  if(d.shellOn!==false) L.push(['#7d9ab8','外壳',shortMat(d.shellName),dimOf(d.DhousL||d.Dhous,d.Dhous)]);
+  if(d.shellOn!==false) L.push(['#7d9ab8','外壳',shortMat(d.shellName),dimOf(d.DhousL||d.Dhous,d.Dhous)+'×'+(+d.shell).toFixed(1)]);
   L.push(['#d0863f','线圈','Cu',(d.shape==='dd'?(d.ddL+'×'+d.ddW):((d.shape==='sq'||d.shape==='rect')?(d.geomLout+'×'+d.geomWout):('Ø'+d.OD+'/Ø'+d.ID.toFixed(1))))+'×'+(+d.coilH).toFixed(2)]);
   if(d.insOn!==false) L.push(['#31443c','绝缘','PI','Ø'+d.Dfer+'×'+(+d.ins).toFixed(2)]);
   if(d.ferOn!==false) L.push(['#41535c','磁板',shortMat(d.ferName),dimOf(d.DferL||d.Dfer,d.Dfer,d.tf)]);
