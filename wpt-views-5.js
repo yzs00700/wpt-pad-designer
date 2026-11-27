@@ -39,7 +39,7 @@
 
   function setView(k) {
     var P = {
-      iso:   { yaw: -0.62, pitch: 0.36, ortho: false },
+      iso:   { yaw: -0.52, pitch: 0.60, ortho: false },
       front: { yaw: 0, pitch: 0, ortho: true },
       side:  { yaw: Math.PI / 2, pitch: 0, ortho: true },
       top:   { yaw: 0, pitch: Math.PI / 2 - 0.0015, ortho: true }

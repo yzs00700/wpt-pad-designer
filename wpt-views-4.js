@@ -184,8 +184,8 @@
     var halfW = Math.abs(rx) * ex + Math.abs(ry) * ey + Math.abs(rz) * ez;
     var halfH = Math.abs(ux) * ex + Math.abs(uy) * ey + Math.abs(uz) * ez;
     var tanY = Math.tan(fov / 2), tanX = tanY * Math.max(0.25, aspect);
-    VIEW.fitDist = Math.max(halfH / Math.max(0.12, tanY), halfW / Math.max(0.12, tanX)) * 1.28;
-    VIEW.fitOrtho = Math.max(halfH, halfW / Math.max(0.25, aspect)) * 1.28;
+    VIEW.fitDist = Math.max(halfH / Math.max(0.12, tanY), halfW / Math.max(0.12, tanX)) * 1.78;
+    VIEW.fitOrtho = Math.max(halfH, halfW / Math.max(0.25, aspect)) * 1.78;
   }
   function applyZoom() {
     VIEW.dist = VIEW.fitDist / VIEW.zoom;

@@ -1,6 +1,6 @@
   /* ---------------------------------------------------------------- 3D scene */
   var VIEW = {
-    d: null, w: 0, h: 0, yaw: -0.62, pitch: 0.36, zoom: 1, ortho: false,
+    d: null, w: 0, h: 0, yaw: -0.52, pitch: 0.60, zoom: 1, ortho: false,
     explode: 0, ann: true, dims: true, xray: false, target: [0, 0, 0], dist: 900,
     fitDist: 900, fitOrtho: 260, fitRadius: 200, center: [0, 0, 0], ext: [0, 0, 0], orthoR: 0,
     meshes: [], labels: [], grid: null, tilt: 0, dx: 0, dy: 0,
