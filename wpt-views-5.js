@@ -100,7 +100,7 @@
           VIEW.pitch = clamp(VIEW.pitch + dy * 0.006, -1.45, 1.45);
           var vs = el('viewset');
           if (vs) Array.prototype.forEach.call(vs.children, function (b) { b.classList.remove('on'); });
-          updateFit(); applyZoom();
+          /* 旋转只改朝向，不重算 fit/zoom —— 反复 updateFit 会让视野不断重新对焦造成发飘不跟手 */
           drawGL();
         }
       });
@@ -248,7 +248,14 @@
     setView: setView,
     setFlow: setFlow,
     captureReport: captureReport,
-    resize: function () { resizeGL(); },
+    resize: function () {
+      resizeGL();
+      /* 分割条/窗口变化时同步重绘 2D 截面，使 viewBox=像素、文字恒定不缩放 */
+      if (VIEW.d) {
+        renderSection(VIEW.d);
+        renderPlan(VIEW.d);
+      }
+    },
     get view() { return VIEW; }
   };
 

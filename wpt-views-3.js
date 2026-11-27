@@ -1,7 +1,7 @@
   /* ---------------------------------------------------------------- 2D section */
   function svgText(x, y, s, anchor, size, fill, weight) {
     var light = document.body.dataset.theme === 'light';
-    return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" fill="' + (fill || (light ? '#52677c' : '#b8c9da')) + '" font-size="' + (size || 11) +
+    return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" fill="' + (fill || (light ? '#52677c' : '#b8c9da')) + '" font-size="' + (size || 9) +
       '" font-family="-apple-system,\'Segoe UI\',\'PingFang SC\',\'Microsoft YaHei\',sans-serif" font-variant-numeric="tabular-nums" text-anchor="' + (anchor || 'start') + '"' +
       ' font-weight="' + (weight || 500) + '" style="paint-order:stroke" stroke="' + (light ? '#ffffff' : '#0f1419') + '" stroke-width="3" stroke-linejoin="round">' + s + '</text>';
   }
@@ -62,7 +62,11 @@
     var Wfer = isRectShape ? (+d.DferL || d.Dfer) : d.Dfer;
     var Walu = isRectShape ? (+d.DaluL || d.Dalu) : d.Dalu;
     var Whous = isRectShape ? (+d.DhousL || d.Dhous) : d.Dhous;
-    var W = 368, H = 204, th = thickness(d), gap = d.gap, stack = d.stack, pad = Whous / 2;
+    /* 用实际容器像素做 viewBox，使 1 单位 = 1 屏幕像素 —— 文字随分割条不再缩放，恒定大小 */
+    var W = Math.max(280, svg.clientWidth || 368);
+    var H = Math.max(150, svg.clientHeight || 204);
+    svg.setAttribute('viewBox', '0 0 ' + W.toFixed(1) + ' ' + H.toFixed(1));
+    var th = thickness(d), gap = d.gap, stack = d.stack, pad = Whous / 2;
     var pair = (d.side || 'both') === 'both' || d.side === 'compare';
     /* 单侧视图把单板居中：TX 线圈面在上、背板在下；RX 反之 */
     var zTx = pair ? -gap / 2 : stack / 2;
@@ -194,7 +198,7 @@
       var xr = maxX + 10, xl = minX - 12;
       if (pair) {
         out += svgArrow(X(xr), Y(-gap / 2), X(xr), Y(gap / 2), cDim);
-        out += svgText(X(xr) + 7, Y(0) + 4, 'Z ' + d.gap, 'start', 11, P.tx);
+        out += svgText(X(xr) + 7, Y(0) + 4, 'Z ' + d.gap, 'start', 9, P.tx);
         out += line(maxX + 1, -gap / 2, xr + 1.5, -gap / 2, cDim, 0.55, '3 3');
         out += line(maxX + 1, gap / 2, xr + 1.5, gap / 2, cDim, 0.55, '3 3');
       }
@@ -202,7 +206,7 @@
       var yb = pair ? (-gap / 2 - stack) : -stack / 2;
       out += pair ? svgArrow(X(xl), Y(ya), X(xl), Y(yb), cDim)
                   : svgDimTicks(X(xl), Y(ya), X(xl), Y(yb), cDim);
-      out += svgText(X(xl) - 7, Y((ya + yb) / 2) + 4, '单板 ' + fmt(stack, 1), 'end', 11, P.tx);
+      out += svgText(X(xl) - 7, Y((ya + yb) / 2) + 4, '单板 ' + fmt(stack, 1), 'end', 9, P.tx);
       var yd = pair ? (-gap / 2 - stack - 10) : (-stack / 2 - 10);
       var dimTxt;
       if (pair) {
@@ -232,26 +236,18 @@
         else dimTxt = 'Ø' + d.OD + ' / Ø' + d.ID.toFixed(1) + ' 线圈';
         dimTxt += ' · ' + d.N + ' 匝 · 束径 ' + (+d.bundleOD || 0).toFixed(2) + ' mm · 高 ' + (+d.coilH || 0).toFixed(2) + ' mm';
       }
-      out += svgText(X(0), Y(yd) + 16, dimTxt, 'middle', 10.5, P.tx2);
+      out += svgText(X(0), Y(yd) + 16, dimTxt, 'middle', 9, P.tx2);
       if (pair && (Math.abs(d.dx) > 0.05 || Math.abs(d.dy) > 0.05)) {
         out += svgArrow(X(0), Y(0), X(d.dx), Y(0), cOff);
-        out += svgText(X(d.dx / 2), Y(0) - 7, 'δx ' + fmt(d.dx, 0) + ' mm', 'middle', 10, cOff);
+        out += svgText(X(d.dx / 2), Y(0) - 7, 'δx ' + fmt(d.dx, 0) + ' mm', 'middle', 9, cOff);
       }
-      out += svgText(X(0), 15, pair ? ('上：RX 接收板（镜像）' + (d.shape === 'dd' ? ' · 短边剖切示意' : '')) : (d.side === 'rx' ? 'RX 单侧 · 线圈剖面' : 'TX 单侧 · 线圈剖面'), 'middle', 10.5, P.tx2);
-      out += svgText(X(0), 28, '截面：' + (d.shape === 'dd' ? '短边方向' : 'X–Z 平面') + ' · 1 mm ≈ ' + sc.toFixed(2) + ' px', 'middle', 10.5, P.tx2);
+      out += svgText(X(0), 15, pair ? ('上：RX 接收板（镜像）' + (d.shape === 'dd' ? ' · 短边剖切示意' : '')) : (d.side === 'rx' ? 'RX 单侧 · 线圈剖面' : 'TX 单侧 · 线圈剖面'), 'middle', 9, P.tx2);
+      out += svgText(X(0), 28, '截面：' + (d.shape === 'dd' ? '短边方向' : 'X–Z 平面') + ' · 1 mm ≈ ' + sc.toFixed(2) + ' px', 'middle', 9, P.tx2);
       if (pair && Math.abs(d.dy) > 0.05) out += svgText(8, 14, 'Y 向偏心 ' + fmt(d.dy, 0) + ' mm（垂直纸面）', 'start', 9.5, P.warn);
       if (pair && d.tilt > 0.01) {
         out += line(d.dx - pad, gap / 2, d.dx + pad, gap / 2, '#a08a55', 0.6, '4 3');
-        out += svgText(X(d.dx + pad) - 4, Y(gap / 2) - 5, '倾斜 ' + fmt(d.tilt, 1) + '°', 'end', 10, P.warn);
+        out += svgText(X(d.dx + pad) - 4, Y(gap / 2) - 5, '倾斜 ' + fmt(d.tilt, 1) + '°', 'end', 9, P.warn);
       }
-      var bar = 50;
-      if (bar * sc > 120) bar = 20;
-      if (bar * sc < 45) bar = 100;
-      var bx = 22, by = H - 14;
-      out += '<line x1="' + bx + '" y1="' + by + '" x2="' + (bx + bar * sc) + '" y2="' + by + '" stroke="' + P.tx2 + '" stroke-width="1.2"/>';
-      out += '<line x1="' + bx + '" y1="' + (by - 4) + '" x2="' + bx + '" y2="' + (by + 4) + '" stroke="' + P.tx2 + '" stroke-width="1"/>';
-      out += '<line x1="' + (bx + bar * sc) + '" y1="' + (by - 4) + '" x2="' + (bx + bar * sc) + '" y2="' + (by + 4) + '" stroke="' + P.tx2 + '" stroke-width="1"/>';
-      out += svgText(bx + bar * sc / 2, by - 5, bar + ' mm', 'middle', 9.5, P.tx2);
     }
     svg.innerHTML = out;
     var sl = el('xsecScale'); if (sl) sl.textContent = '1 mm ≈ ' + sc.toFixed(2) + ' px';
@@ -272,7 +268,10 @@
   function renderPlan(d) {
     var svg = el('xplan'); if (!svg) return;
     var P = pal2d();
-    var W = 322, H = 204;
+    /* viewBox=实际容器像素：1 单位=1 屏幕像素，文字随分割条不再缩放 */
+    var W = Math.max(280, svg.clientWidth || 322);
+    var H = Math.max(150, svg.clientHeight || 204);
+    svg.setAttribute('viewBox', '0 0 ' + W.toFixed(1) + ' ' + H.toFixed(1));
     var isDD = d.shape === 'dd';
     var isRect = d.shape === 'rect';
     var Lc = isDD ? (d.ddL || d.OD) : (isRect ? d.geomLout : d.OD);
@@ -469,10 +468,10 @@
     out += '<line x1="' + X(rxX).toFixed(1) + '" y1="' + (Y(rxY) - 6).toFixed(1) + '" x2="' + X(rxX).toFixed(1) + '" y2="' + (Y(rxY) + 6).toFixed(1) + '" stroke="' + P.warn + '" stroke-width="1"/>';
     if (pairPlan && Math.hypot(dx, dy) > 0.5) {
       out += svgArrow(X(0), Y(0), X(dx), Y(dy), P.warn, 1.2);
-      out += svgText((X(0) + X(dx)) / 2 + 4, (Y(0) + Y(dy)) / 2 - 7, 'δ ' + fmt(Math.hypot(dx, dy), 0) + ' mm', 'start', 10, P.warn);
+      out += svgText((X(0) + X(dx)) / 2 + 4, (Y(0) + Y(dy)) / 2 - 7, 'δ ' + fmt(Math.hypot(dx, dy), 0) + ' mm', 'start', 9, P.warn);
     }
-    out += svgText(X(0), 17, pside === 'tx' ? 'TX 发射板（单侧）' : pside === 'rx' ? 'RX 接收板（单侧）' : pside === 'compare' ? 'TX / RX 对比（TX 实线 / RX 虚线）' : 'TX 发射板（实线） / RX 接收板（虚线）', 'middle', 9.5, P.tx2);
-    out += svgText(X(0), H - 10, (isDD ? (Lc + '×' + Wc + ' mm · 外壳 ' + padL + '×' + padW) : isRect ? (d.geomLout+'×'+d.geomWout+' / '+d.geomLin.toFixed(1)+'×'+d.geomWin.toFixed(1)+' mm · 矩形平面螺旋 '+Nn+' 匝 · 中间空心') : d.shape==='sq' ? ('方形 外/内 '+d.geomLout+' / '+d.geomLin.toFixed(1)+' mm · 中间空心') : ('Ø' + d.Dhous + ' · 线圈 Ø' + d.OD + ' / Ø' + d.ID.toFixed(1) + (d.autoInnerC?' 自动内径':'') + ' · 平面螺旋 ' + Nn + ' 匝')) + ' · 1 mm ≈ ' + sc.toFixed(2) + ' px', 'middle', 8.8, P.tx2);
+    out += svgText(X(0), 17, pside === 'tx' ? 'TX 发射板（单侧）' : pside === 'rx' ? 'RX 接收板（单侧）' : pside === 'compare' ? 'TX / RX 对比（TX 实线 / RX 虚线）' : 'TX 发射板（实线） / RX 接收板（虚线）', 'middle', 9, P.tx2);
+    out += svgText(X(0), H - 10, (isDD ? (Lc + '×' + Wc + ' mm · 外壳 ' + padL + '×' + padW) : isRect ? (d.geomLout+'×'+d.geomWout+' / '+d.geomLin.toFixed(1)+'×'+d.geomWin.toFixed(1)+' mm · 矩形平面螺旋 '+Nn+' 匝 · 中间空心') : d.shape==='sq' ? ('方形 外/内 '+d.geomLout+' / '+d.geomLin.toFixed(1)+' mm · 中间空心') : ('Ø' + d.Dhous + ' · 线圈 Ø' + d.OD + ' / Ø' + d.ID.toFixed(1) + (d.autoInnerC?' 自动内径':'') + ' · 平面螺旋 ' + Nn + ' 匝')) + ' · 1 mm ≈ ' + sc.toFixed(2) + ' px', 'middle', 9, P.tx2);
     out += '<g transform="translate(18,' + (H - 44) + ')"><line x1="0" y1="0" x2="20" y2="0" stroke="#e05d5d" stroke-width="1.2"/><line x1="0" y1="0" x2="0" y2="-20" stroke="#19e08a" stroke-width="1.2"/><text x="24" y="4" fill="#e05d5d" font-size="9">X</text><text x="-3" y="-24" fill="#19e08a" font-size="9">Y</text></g>';
     svg.innerHTML = out;
     var sl = el('xplanScale'); if (sl) sl.textContent = '1 mm ≈ ' + sc.toFixed(2) + ' px';
