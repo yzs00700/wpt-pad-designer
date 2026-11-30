@@ -300,8 +300,17 @@ def build_and_solve(q):
     GAPT = float(q.get("gapTile") or 0)     # 拼缝宽度 mm
     SHAPE = str(q.get("shape", "circ"))
     FER_SHAPE = str(q.get("ferShape", "round")).lower()
+    FER_EQ = False
     if SHAPE == "circ" and FER_SHAPE == "square":
-        raise ValueError("方形磁板不能用 2D 轴对称表示；请改用 3D 校核")
+        # 方形/矩形磁板按等面积圆等效（仅 2D 筛查；R 角与拼缝不建）
+        _d = max(1.0, DFER)
+        _dl = max(1.0, float(q.get("DferL") or DFER))
+        DFER = round(math.sqrt(4.0 * _d * _dl / math.pi), 2)
+        _a = max(1.0, DALU)
+        _al = max(1.0, float(q.get("DaluL") or DALU))
+        DALU = round(math.sqrt(4.0 * _a * _al / math.pi), 2)
+        FER_SHAPE = "round"
+        FER_EQ = True
     DX = float(q.get("dx") or 0)
     DY = float(q.get("dy") or 0)
     DELTA = (DX * DX + DY * DY) ** 0.5
@@ -336,16 +345,20 @@ def build_and_solve(q):
                    "Dalu": round(ALU_R * 2, 1), "ferMu": FER_MU,
                    "aluSig": ALU_SIG, "coilH": COIL_H,
                    "tile": TILE, "gapTile": GAPT,
-                   "ferShape": FER_SHAPE, "ferMode": str(q.get("ferMode", "tiled")),
+                   "ferShape": FER_SHAPE, "ferMode": str(q.get("ferMode", "tiled")), "ferEq": FER_EQ,
                    "dx": DX, "dy": DY, "delta": round(DELTA, 1),
                    "litzN": LITZ_N, "litzD": LITZ_D, "litzTwist": LITZ_TWIST,
                    "litzFill": LITZ_FILL, "bundleD": round(BUNDLE_D, 4), "turnIns": TURN_INS,
                    "explicitTurns": EXPLICIT_TURNS,
                    "I_tx": I_TX, "I_rx": I_RX, "phase_tx": PHASE_TX, "phase_rx": PHASE_RX},
     }
-    if DELTA > 0.5:
-        # 2D 圆柱轴对称无法表达水平偏心，这里只算同轴工况
-        res["note"] = "2D 轴对称模型无法表达水平偏心，本次返回 δ=0 同轴结果"
+    if DELTA > 0.5 or FER_EQ:
+        notes = []
+        if FER_EQ:
+            notes.append("方形磁板按等面积圆等效为 Ø%.1f mm（R 角/拼缝未建），仅作 2D 筛查，最终以 3D 为准" % DFER)
+        if DELTA > 0.5:
+            notes.append("2D 轴对称模型无法表达水平偏心，本次返回 δ=0 同轴结果")
+        res["note"] = "；".join(notes)
 
     tag = time.strftime("%Y%m%d_%H%M%S")
     audit_dir = None

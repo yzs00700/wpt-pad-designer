@@ -185,6 +185,43 @@ def _rounded_plate(mdl, name, xlen, ylen, z0, h, material, r=0.0):
     return obj
 
 
+def _tile_cut(mdl, plate, xlen, ylen, z0, th, tile, gap):
+    """在方形/矩形磁板上切出拼缝（air slots），保留磁板对象名。仅方形磁板使用。"""
+    try:
+        tile = float(tile or 0.0)
+        gap = float(gap or 0.0)
+    except Exception:
+        return
+    if tile <= 0.5 or gap <= 0.01 or xlen <= 1 or ylen <= 1:
+        return
+    nx = max(1, int(math.ceil(xlen / tile)))
+    ny = max(1, int(math.ceil(ylen / tile)))
+    if nx <= 1 and ny <= 1:
+        return
+    tools = []
+    try:
+        for i in range(1, nx):
+            x = -xlen / 2.0 + i * xlen / nx
+            tools.append(mdl.create_box(
+                origin=[x - gap / 2.0, -ylen / 2.0 - 2.0, z0 + 0.02],
+                sizes=[gap, ylen + 4.0, max(0.01, th - 0.04)],
+                name="_gapx_%d" % i, material="vacuum"))
+        for j in range(1, ny):
+            y = -ylen / 2.0 + j * ylen / ny
+            tools.append(mdl.create_box(
+                origin=[-xlen / 2.0 - 2.0, y - gap / 2.0, z0 + 0.02],
+                sizes=[xlen + 4.0, gap, max(0.01, th - 0.04)],
+                name="_gapy_%d" % j, material="vacuum"))
+        if tools:
+            mdl.subtract(plate, tools)
+    except Exception:
+        for b in tools:
+            try:
+                b.delete()
+            except Exception:
+                pass
+
+
 def build_and_solve_3d(q):
     t0 = time.time()
     shape = str(q.get("shape", "circ"))
@@ -327,7 +364,8 @@ def build_and_solve_3d(q):
                 z -= INS
             if FER_ON:
                 if square_mag:
-                    _rounded_plate(mdl, "fer_tx", DFERL, DFER, z - TF, TF, fer_name, FER_R)
+                    _fer_tx = _rounded_plate(mdl, "fer_tx", DFERL, DFER, z - TF, TF, fer_name, FER_R)
+                    _tile_cut(mdl, _fer_tx, DFERL, DFER, z - TF, TF, q.get("tile"), q.get("gapTile"))
                 else:
                     cyl("fer_tx", DFER / 2, z - TF, TF, fer_name)
                 z -= TF
@@ -355,7 +393,8 @@ def build_and_solve_3d(q):
                 z += INS
             if FER_ON:
                 if square_mag:
-                    _rounded_plate(mdl, "fer_rx", DFERL, DFER, z, TF, fer_name, FER_R)
+                    _fer_rx = _rounded_plate(mdl, "fer_rx", DFERL, DFER, z, TF, fer_name, FER_R)
+                    _tile_cut(mdl, _fer_rx, DFERL, DFER, z, TF, q.get("tile"), q.get("gapTile"))
                 else:
                     cyl("fer_rx", DFER / 2, z, TF, fer_name)
                 z += TF
@@ -756,7 +795,8 @@ def build_and_solve_rect_3d(q):
                 if round_mag:
                     cyl("fer_tx", DFER / 2, z - TF, z, fer_name)
                 else:
-                    _rounded_plate(mdl, "fer_tx", DFERL, DFER, z - TF, TF, fer_name, FER_R)
+                    _fer_tx = _rounded_plate(mdl, "fer_tx", DFERL, DFER, z - TF, TF, fer_name, FER_R)
+                    _tile_cut(mdl, _fer_tx, DFERL, DFER, z - TF, TF, q.get("tile"), q.get("gapTile"))
                 z -= TF
             if TIM_ON:
                 if round_mag:
@@ -783,7 +823,8 @@ def build_and_solve_rect_3d(q):
                 if round_mag:
                     cyl("fer_rx", DFER / 2, z, z + TF, fer_name)
                 else:
-                    _rounded_plate(mdl, "fer_rx", DFERL, DFER, z, TF, fer_name, FER_R)
+                    _fer_rx = _rounded_plate(mdl, "fer_rx", DFERL, DFER, z, TF, fer_name, FER_R)
+                    _tile_cut(mdl, _fer_rx, DFERL, DFER, z, TF, q.get("tile"), q.get("gapTile"))
                 z += TF
             if TIM_ON:
                 if round_mag:
@@ -1205,7 +1246,8 @@ def build_and_solve_dd_3d(q):
                 if round_mag:
                     cyl("fer_tx", DFER / 2, z - TF, z, fer_name)
                 else:
-                    _rounded_plate(mdl, "fer_tx", DFERL, DFER, z - TF, TF, fer_name, FER_R)
+                    _fer_tx = _rounded_plate(mdl, "fer_tx", DFERL, DFER, z - TF, TF, fer_name, FER_R)
+                    _tile_cut(mdl, _fer_tx, DFERL, DFER, z - TF, TF, q.get("tile"), q.get("gapTile"))
                 z -= TF
             if TIM_ON:
                 if round_mag:
@@ -1233,7 +1275,8 @@ def build_and_solve_dd_3d(q):
                 if round_mag:
                     cyl("fer_rx", DFER / 2, z, z + TF, fer_name)
                 else:
-                    _rounded_plate(mdl, "fer_rx", DFERL, DFER, z, TF, fer_name, FER_R)
+                    _fer_rx = _rounded_plate(mdl, "fer_rx", DFERL, DFER, z, TF, fer_name, FER_R)
+                    _tile_cut(mdl, _fer_rx, DFERL, DFER, z, TF, q.get("tile"), q.get("gapTile"))
                 z += TF
             if TIM_ON:
                 if round_mag:

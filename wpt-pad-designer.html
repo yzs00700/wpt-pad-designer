@@ -3578,8 +3578,8 @@ function computeCore(inp){
   /* 3) 匝数 */
   let N=inp.lockGeom&&+inp.lockN>0?+inp.lockN:(inp.autoN?clamp(Math.round(12*Math.sqrt(OD/250)),6,40):inp.N);
   const mu=ferOn?(ferMode==='mono'?FM.mu:effMu(Math.max(Dfer,DferL),tile,gapTile,FM.mu)):1;
-  const F0=1+Math.pow(FM.mu/3000,0.30);          /* μr=3000 时基准增益 2.0 */
-  const F=F0*(0.82+0.18*Math.sqrt(mu/FM.mu));    /* 拼缝降级 */
+  const F0=ferOn?(1+Math.pow(FM.mu/3000,0.30)):1;          /* 无磁板时无增益 */
+  const F=ferOn?(F0*(0.82+0.18*Math.sqrt(mu/FM.mu))):1;    /* 拼缝降级 */
 
   const coilOD=(shape==='rect'||shape==='sq')?Math.sqrt(geomLout*geomWout):OD;
   const coilID=(shape==='rect'||shape==='sq')?Math.sqrt(geomLin*geomWin):ID;
@@ -5544,7 +5544,7 @@ ${structSection}
 <tr><td>交流电阻 Rac（含集肤/邻近）</td><td>${racc?racc.toFixed(3):'—'} mΩ（kRac ${d.kRac?(+d.kRac).toFixed(2):'—'}）</td></tr>
 <tr><td>品质因数 Q</td><td>${Q!=null?Q.toFixed(0):'—'}</td></tr>
 </table>
-<p class="note">解析 L 为 Wheeler 平面螺旋估算；小线圈（Ø &lt; 120 mm）可能偏高约 20%，请以 3D 或实测为准。</p>
+<p class="note">解析 L 为 Wheeler 平面螺旋估算；小线圈（Ø &lt; 120 mm）可能偏高约 10–15%，请以 3D 或实测为准。</p>
 <h2>${layerRows.length?4:3}. 仿真校核</h2>
 <table>
 ${fem3dRow||'<tr><td>3D Maxwell 自感 L</td><td>未运行</td></tr>'}
