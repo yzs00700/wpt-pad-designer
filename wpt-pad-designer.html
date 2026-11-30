@@ -4681,7 +4681,7 @@ function thermalLosses(d, src){
 function renderThermal(r, src){
   const st=$('thermalStat'), tb=$('thermalTbl'); if(!st||!tb) return;
   st.className='stat '+(r.plausible===false?'err':'on');
-  st.textContent=(r.plausible===false?'✖ ':'✔ ')+'Icepak 温度筛查完成（'+src+' 单侧半模型）· 最高 '+
+  st.textContent=(r.plausible===false?'✖ ':'✔ ')+'Icepak 温度筛查完成（'+src+' 单侧半模型 · 网格 '+(r.mesh_type||3)+'）· 最高 '+
     (+r.hottest_C).toFixed(1)+' °C · 用时 '+(r.seconds||'—')+' s';
   tb.innerHTML=
     `<tr><th>项目</th><th>数值</th><th>说明</th></tr>`+
@@ -4689,6 +4689,7 @@ function renderThermal(r, src){
     `<tr><td>磁板最高</td><td>${(+r.ferrite_max_C).toFixed(1)} °C</td><td>单侧半模型磁损 ${(+r.losses_W.ferrite).toFixed(2)} W</td></tr>`+
     `<tr><td>铝板最高</td><td>${(+r.aluminum_max_C).toFixed(1)} °C</td><td>单侧半模型铝损 ${(+r.losses_W.aluminum).toFixed(2)} W</td></tr>`+
     `<tr><td>环境 / HTC</td><td>${r.ambient_C} °C / ${r.effective_htc_W_m2K} W/m²K</td><td>机柜底面等效散热</td></tr>`+
+    `<tr><td>网格</td><td>${r.mesh_type||3}（1粗 / 2标准 / 3细）</td><td>薄层必须细网格；粗网格会严重高估</td></tr>`+
     `<tr><td>模型口径</td><td>${r.thermal_note||'单侧半模型'}</td><td>不是 Icepak 全模型热签核</td></tr>`+
     `<tr><td>结论口径</td><td>${r.plausible?'合理筛查':'超出合理范围'}</td><td>单侧半模型，不是 Icepak 全模型热签核</td></tr>`;
 }
@@ -4733,7 +4734,7 @@ async function startThermal(d, src){
     aluType:d.aluType,finH:d.finH,finW:d.finW,finPitch:d.finP,areaFactor:d.finFactor,baseHtc:10,
     loss_coil:L.coil,loss_alu:L.alu,loss_fer:L.fer,ambient:d.amb,label:'live_'+src.toLowerCase()};
   setSimLock(true);
-  simStart('Icepak 温度筛查','单侧半模型 · 机柜底面等效 HTC',0,{abort:true});
+  simStart('Icepak 温度筛查','单侧半模型 · 细网格 · 机柜底面等效 HTC',0,{abort:true});
   const st=$('thermalStat');
   if(st){ st.className='stat busy'; st.textContent='● Icepak 温度筛查提交中…'; }
   try{

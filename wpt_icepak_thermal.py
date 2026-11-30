@@ -26,6 +26,7 @@ GEOM = {
     "fin_h": 15.0, "fin_w": 4.0, "fin_pitch": 12.0, "n_fin": 19,
 }
 TIM_K = 1.5
+MESH_TYPE = 3   # 1=coarse, 2=standard, 3=fine (thin layers need fine mesh)
 LOSSES = {
     "coil_tx_W": 1.8871,
     "aluminum_both_W": 4.0625,
@@ -164,6 +165,10 @@ def solve_case(label, core_total_w):
             [cabinet_bottom.id], htc="%gw_per_m2kel" % HTC,
             ref_temperature="%gcel" % AMBIENT_C, name="CabinetBottomHTC")
 
+        try:
+            ipk.globalMeshSettings(int(MESH_TYPE))
+        except Exception:
+            pass
         setup = ipk.create_setup("SteadyState", setup_type=12)  # SteadyTemperatureOnly
         setup.props["Convergence Criteria - Max Iterations"] = 40
         setup.update()
@@ -193,7 +198,7 @@ def solve_case(label, core_total_w):
             "losses_W": {"coil": LOSSES["coil_tx_W"], "aluminum": LOSSES["aluminum_both_W"] / 2.0,
                           "ferrite": core_total_w / 2.0},
             "coil_max_C": tmax(coil), "ferrite_max_C": tmax(ferrite),
-            "aluminum_max_C": tmax(alu), "project": project,
+            "aluminum_max_C": tmax(alu), "project": project, "mesh_type": int(MESH_TYPE),
         }
         hottest = max(result["coil_max_C"], result["ferrite_max_C"], result["aluminum_max_C"])
         result["hottest_C"] = hottest
@@ -210,7 +215,7 @@ def solve_case(label, core_total_w):
 
 def solve_payload(q):
     """Run a single thermal screening case from a page/bridge payload."""
-    global GEOM, LOSSES, AMBIENT_C, BASE_HTC, AREA_FACTOR, HTC, TIM_K
+    global GEOM, LOSSES, AMBIENT_C, BASE_HTC, AREA_FACTOR, HTC, TIM_K, MESH_TYPE
     raw_shape = str(q.get("ferShape") or "round").lower()
     # Icepak 方形叠层在本机会在求解器启动阶段卡住；用等面积圆等效，
     # 面积与方板一致，热结果只作筛查（3D 电磁仍保留真实方板/R 角）。
@@ -235,6 +240,7 @@ def solve_payload(q):
         "alu_t": max(0.5, float(q.get("ta") or 3.0)),
     })
     TIM_K = max(0.05, float(q.get("timK") or 1.5))
+    MESH_TYPE = int(q.get("meshType") or 3)
     loss_coil = float(q.get("loss_coil") or 0.0)
     loss_alu = float(q.get("loss_alu") or 0.0)
     loss_fer = float(q.get("loss_fer") or 0.0)
