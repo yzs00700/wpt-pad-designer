@@ -19,8 +19,11 @@ if not exist "%PYEXE%" (
 rem --- if port 8765 is already listening, the backend is already up ---
 powershell -NoProfile -Command "if(Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue){exit 0}else{exit 1}" >nul 2>nul
 if not "%ERRORLEVEL%"=="0" (
-  rem start backend minimized (in background)
-  start "" /min "%PYEXE%" "%CD%\wpt_bridge.py"
+  rem start supervisor (keeps the bridge alive, auto-restart on crash)
+  powershell -NoProfile -Command "$s=Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object {$_.CommandLine -match 'wpt_supervisor.ps1'}; if($s){exit 0}else{exit 1}" >nul 2>nul
+  if not "%ERRORLEVEL%"=="0" (
+    start "" /min powershell -NoProfile -ExecutionPolicy Bypass -File "%CD%\wpt_supervisor.ps1"
+  )
 )
 
 rem --- wait for backend ready (max 120s) ---
