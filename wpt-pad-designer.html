@@ -1378,6 +1378,24 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
             <div class="grid2 auditGrid3d" id="fem3dImages"></div>
             <div id="fem3dLinks" class="row" style="flex-wrap:wrap;margin-top:7px"></div>
           </div>
+          <div class="grp" style="margin-top:8px">
+            <div class="subhd" style="margin:0 0 6px"><i></i><span>3D 参数扫描</span></div>
+            <div class="row" style="gap:6px">
+              <select id="sweepParam" style="flex:1">
+                <option value="N">匝数 N</option>
+                <option value="gap">气隙 gap (mm)</option>
+                <option value="freq">频率 (kHz)</option>
+                <option value="tf">磁板厚度 tf (mm)</option>
+              </select>
+              <input type="text" id="sweepValues" value="10,12,14" placeholder="10,12,14" style="flex:1.2">
+            </div>
+            <div class="row" style="gap:6px;margin-top:6px">
+              <button class="btn" id="sweep3dRun" style="flex:1">开始扫描</button>
+              <button class="btn ghost" id="sweep3dAbort" style="flex:0 0 84px" disabled>中止</button>
+            </div>
+            <div class="stat" id="sweep3dStat">逐点串行求解，单点约 2–4 分钟</div>
+            <table class="tbl" id="sweep3dTbl" style="display:none"></table>
+          </div>
           <div class="stat" id="thermalStat">温度仿真未运行</div>
           <table class="tbl" id="thermalTbl"></table>
           <div class="subhd" style="margin-top:10px"><i></i><span>温度场图（Icepak / 外部）</span></div>
@@ -5117,6 +5135,10 @@ function beaconCancel(){
       navigator.sendBeacon(API+'/solve3d/cancel',
         new Blob([JSON.stringify({id:job3d,reason:'page_close'})],{type:'text/plain'}));
     }
+    if(sweep3dJob&&navigator.sendBeacon){
+      navigator.sendBeacon(API+'/solve3d/cancel',
+        new Blob([JSON.stringify({id:sweep3dJob,reason:'page_close'})],{type:'text/plain'}));
+    }
     if(solveCtrl&&navigator.sendBeacon){
       navigator.sendBeacon(API+'/solve/cancel',new Blob(['{}'],{type:'text/plain'}));
     }
@@ -5124,6 +5146,17 @@ function beaconCancel(){
 }
 window.addEventListener('beforeunload',beaconCancel);
 window.addEventListener('pagehide',beaconCancel);
+function build3dPayload(d,ov){
+  const p={shape:d.shape,ddType:d.ddType,ddL:d.ddL,ddW:d.ddW,OD:d.OD,ID:d.ID,
+    side:d.side||'both',
+    geomLout:d.geomLout,geomWout:d.geomWout,geomLin:d.geomLin,geomWin:d.geomWin,
+    N:d.N,gap:d.gap,freq:d.freq,tf:d.tf,ta:d.ta,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,timD:d.timD,timL:d.timL,aluType:d.aluType,ferOn:d.ferOn,aluOn:d.aluOn,timOn:d.timOn,insOn:d.insOn,shellOn:d.shellOn,ferShape:d.ferShape,ferMode:d.ferMode,ferR:d.ferR,
+    ins:Math.max(0.01,d.ins),tim:Math.max(0.01,d.tim),ferMu:d.mu0,aluSig:d.aluSig,coilH:d.coilH,tile:d.tile,gapTile:d.gapTile,
+    copperEqD:d.copperEqD,bundleOD:d.bundleOD,lead_mm:d.leadLen,leadExit:d.leadExit,
+    regionMode:(typeof regionMode==='function'?regionMode():'fast')};
+  if(ov){ for(const k in ov){ if(ov[k]!=null) p[k]=ov[k]; } }
+  return p;
+}
 async function startSolve3d(){
   const d=state.last, st=$('stat3d');
   if(!d||job3d) return;
@@ -5138,12 +5171,7 @@ async function startSolve3d(){
   st.className='stat busy'; st.textContent='● 3D 任务提交中…';
   try{
     const r=await fetch(API+'/solve3d',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({shape:d.shape,ddType:d.ddType,ddL:d.ddL,ddW:d.ddW,OD:d.OD,ID:d.ID,
-        side:d.side||'both',
-        geomLout:d.geomLout,geomWout:d.geomWout,geomLin:d.geomLin,geomWin:d.geomWin,
-        N:d.N,gap:d.gap,freq:d.freq,tf:d.tf,ta:d.ta,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,timD:d.timD,timL:d.timL,aluType:d.aluType,ferOn:d.ferOn,aluOn:d.aluOn,timOn:d.timOn,insOn:d.insOn,shellOn:d.shellOn,ferShape:d.ferShape,ferMode:d.ferMode,ferR:d.ferR,
-        ins:Math.max(0.01,d.ins),tim:Math.max(0.01,d.tim),ferMu:d.mu0,aluSig:d.aluSig,coilH:d.coilH,tile:d.tile,gapTile:d.gapTile,
-        copperEqD:d.copperEqD,bundleOD:d.bundleOD,lead_mm:d.leadLen,leadExit:d.leadExit,regionMode:regionMode()})});
+      body:JSON.stringify(build3dPayload(d))});
     const j=await r.json();
     if(!r.ok||j.error) throw new Error(j.error||('HTTP '+r.status));
     job3d=j.id;
@@ -5159,6 +5187,87 @@ async function startSolve3d(){
     update3dBtn();
   }
 }
+/* ---------- 3D 参数扫描（逐点串行） ---------- */
+let sweep3dActive=false, sweep3dCancel=false, sweep3dJob=null;
+const sweep3dSleep=ms=>new Promise(r=>setTimeout(r,ms));
+const sweep3dEsc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function sweep3dLabel(p){ return ({N:'N',gap:'gap (mm)',freq:'freq (kHz)',tf:'tf (mm)'})[p]||p; }
+function renderSweep3d(rows){
+  const t=$('sweep3dTbl'); if(!t) return;
+  if(!rows.length){ t.style.display='none'; t.innerHTML=''; return; }
+  const p=$('sweepParam').value;
+  let h='<tr><th>'+sweep3dLabel(p)+'</th><th>L (µH)</th><th>M (µH)</th><th>k</th><th>耗时</th></tr>';
+  rows.forEach(r=>{
+    if(r.err){
+      h+='<tr><td>'+sweep3dEsc(r.v)+'</td><td colspan="4" style="color:#e06b5b">'+sweep3dEsc(r.err)+'</td></tr>';
+    }else{
+      h+='<tr><td>'+sweep3dEsc(r.v)+'</td><td>'+(r.L!=null?(+r.L).toFixed(2):'—')+'</td><td>'+(r.M!=null?(+r.M).toFixed(2):'—')+'</td><td>'+(r.k!=null?(+r.k).toFixed(3):'—')+'</td><td>'+(r.s!=null?(+r.s).toFixed(0)+' s':'—')+'</td></tr>';
+    }
+  });
+  t.style.display='table';
+  t.innerHTML=h;
+}
+async function runSweep3d(){
+  const d=state.last; if(!d) return;
+  if(job3d||sweep3dActive){ alert('请先等待当前 3D 任务结束'); return; }
+  const p=$('sweepParam').value;
+  const raw=$('sweepValues').value.split(/[，,\s]+/).map(x=>x.trim()).filter(Boolean);
+  let vals=raw.map(Number).filter(v=>isFinite(v)&&v>0);
+  if(!vals.length){ alert('请输入扫描值，例如：10,12,14'); return; }
+  vals=[...new Set(vals)].slice(0,12);
+  sweep3dActive=true; sweep3dCancel=false; sweep3dJob=null;
+  setSimLock(true);
+  $('sweep3dRun').disabled=true; $('sweep3dAbort').disabled=false;
+  const rows=[];
+  const lbl=p==='freq'?'freq (kHz)':sweep3dLabel(p);
+  try{
+    for(let i=0;i<vals.length;i++){
+      if(sweep3dCancel) break;
+      const shown=(p==='freq'?(vals[i]/1000):vals[i]);
+      $('sweep3dStat').className='stat busy';
+      $('sweep3dStat').textContent='● 扫描 '+(i+1)+'/'+vals.length+'：'+lbl+' = '+shown;
+      const ov={}; ov[p]=vals[i];
+      try{
+        const payload=build3dPayload(d,ov);
+        payload.exportImages=0;   /* 扫描只取 L/M/k，不导出图，节省时间 */
+        const r=await fetch(API+'/solve3d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+        const j=await r.json();
+        if(!r.ok||j.error) throw new Error(j.error||('HTTP '+r.status));
+        sweep3dJob=j.id;
+        let res=null, err=null;
+        while(!sweep3dCancel){
+          await sweep3dSleep(2500);
+          const st=await (await fetch(API+'/solve3d/status?id='+encodeURIComponent(sweep3dJob))).json();
+          if(st.status==='done'){ res=st.result; break; }
+          if(st.status==='error'){ err=st.error||'error'; break; }
+          if(st.status==='cancelled'){ err=st.cancel_note||'cancelled'; break; }
+        }
+        if(sweep3dCancel && !res){
+          try{ await fetch(API+'/solve3d/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:sweep3dJob})}); }catch(e){}
+          break;
+        }
+        if(err) throw new Error(err);
+        rows.push({v:shown,L:res.L,M:res.M,k:res.k,s:res.seconds});
+      }catch(e){
+        rows.push({v:shown,err:String(e&&e.message?e.message:e)});
+      }
+      renderSweep3d(rows);
+    }
+  }finally{
+    sweep3dJob=null; sweep3dActive=false;
+    $('sweep3dStat').className=sweep3dCancel?'stat':'stat on';
+    $('sweep3dStat').textContent=sweep3dCancel?'■ 扫描已中止':'✔ 扫描完成（'+rows.length+' 点）';
+    $('sweep3dRun').disabled=false; $('sweep3dAbort').disabled=true;
+    setSimLock(false);
+  }
+}
+$('sweep3dRun').addEventListener('click',runSweep3d);
+$('sweep3dAbort').addEventListener('click',()=>{
+  sweep3dCancel=true;
+  if(sweep3dJob){
+    fetch(API+'/solve3d/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:sweep3dJob})}).catch(()=>{});
+  }
+});
 function poll3d(){
   clearInterval(job3dTimer);
   const tick=async()=>{
