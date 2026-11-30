@@ -358,7 +358,7 @@ details.notes[open] summary:before{transform:rotate(90deg)}
 .stage .chip span{background:rgba(20,26,33,.82);backdrop-filter:blur(4px);color:#9fb0c0;border-color:rgba(90,112,134,.28)}
 .stage .viewset{background:rgba(20,26,33,.82);backdrop-filter:blur(4px);border-color:rgba(90,112,134,.28)}
 .stage .hint{left:16px;bottom:13px;color:#74879a;text-shadow:0 1px 3px #05080a}
-.legend{position:absolute;left:14px;bottom:38px;display:flex;flex-wrap:wrap;gap:4px 11px;
+.legend{position:absolute;left:14px;bottom:12px;display:flex;flex-wrap:wrap;gap:4px 11px;
   max-width:min(600px,72%);font-size:10.5px;color:#9fb0c0;
   background:rgba(10,14,18,.62);border:1px solid rgba(90,112,134,.22);
   border-radius:8px;padding:7px 10px;backdrop-filter:blur(5px)}
@@ -505,7 +505,7 @@ body.simLocked .side .sech:after{opacity:.85}
 .simspin{width:11px;height:11px;border:2px solid var(--line);border-top-color:var(--brand);border-radius:50%;
   animation:simspin .8s linear infinite;flex:none}
 @keyframes simspin{to{transform:rotate(360deg)}}
-.simwavePanel{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:7;
+.simwavePanel{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);z-index:7;
   display:flex;align-items:center;gap:11px;padding:6px 13px;border-radius:12px;
   background:var(--panel2);border:1px solid var(--line);box-shadow:0 4px 18px rgba(0,0,0,.14);
   pointer-events:none;backdrop-filter:blur(4px)}
@@ -1210,7 +1210,6 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <div class="xparamBody" id="xparamBody"></div>
       </div>
       <div class="legend" id="legend"></div>
-      <div class="hint">左键旋转 · 右键 / Shift 平移 · 滚轮缩放 · 双击复位</div>
       <div id="glfail" class="glfail">当前浏览器未能启用 WebGL。<br>请更新显卡驱动或改用 Chrome / Edge 打开本页；二维视图仍可正常使用。</div>
       <div id="simFx" class="simfx" aria-hidden="true">
         <div class="simchip"><i class="simspin"></i><b id="simLabel">正在仿真计算</b><em id="simSub">TX → RX · 输出电流</em><span class="simelapsed" id="simElapsed"></span><button type="button" class="simabort" id="simAbort">中止</button></div>
@@ -2936,21 +2935,22 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           ctx.beginPath(); ctx.arc(s[0], s[1], 1.4, 0, TAU); ctx.fill();
         }
       });
-      /* 板名（发射板 TX / 接收板 RX）固定底部居中，无引线；仿真动画开启时上移避让 */
-      var simOn = false;
-      try { var sfx = el('simFx'); simOn = !!(sfx && sfx.classList.contains('on')); } catch (e) {}
-      var yb = VIEW.h - (simOn ? 74 : 26);
-      ctx.font = '600 11.5px ui-monospace,Consolas,"Microsoft YaHei",monospace';
-      var tws = titles.map(function (t) { return ctx.measureText(t.text).width + 12; });
-      var gap = 8, total = gap * Math.max(0, titles.length - 1);
-      tws.forEach(function (w) { total += w; });
-      var x0 = VIEW.w / 2 - total / 2;
-      titles.forEach(function (t, ti) {
-        var cx = x0 + tws[ti] / 2;
-        drawPill(ctx, cx, yb, t.text, 'middle',
-          t.text.indexOf('RX') >= 0 ? p.warn : p.blue, true);
-        x0 += tws[ti] + gap;
-      });
+      /* 板名：TX 固定底部居中；RX 固定在顶部求解状态条下方，避免与波形重叠 */
+      function drawTitleRow(arr, y) {
+        if (!arr.length) return;
+        ctx.font = '600 11.5px ui-monospace,Consolas,"Microsoft YaHei",monospace';
+        var ws = arr.map(function (t) { return ctx.measureText(t.text).width + 12; });
+        var gap = 8, tot = gap * (arr.length - 1);
+        ws.forEach(function (w) { tot += w; });
+        var xx = VIEW.w / 2 - tot / 2;
+        arr.forEach(function (t, i) {
+          var isRX = t.text.indexOf('接收板') === 0;
+          drawPill(ctx, xx + ws[i] / 2, y, t.text, 'middle', isRX ? p.warn : p.blue, true);
+          xx += ws[i] + gap;
+        });
+      }
+      drawTitleRow(titles.filter(function (t) { return t.text.indexOf('接收板') !== 0; }), VIEW.h - 26);
+      drawTitleRow(titles.filter(function (t) { return t.text.indexOf('接收板') === 0; }), 64);
     }
     var pair = (d.side || 'both') === 'both' || d.side === 'compare';
     if (VIEW.dims && pair) {

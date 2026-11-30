@@ -385,21 +385,22 @@
           ctx.beginPath(); ctx.arc(s[0], s[1], 1.4, 0, TAU); ctx.fill();
         }
       });
-      /* 板名（发射板 TX / 接收板 RX）固定底部居中，无引线；仿真动画开启时上移避让 */
-      var simOn = false;
-      try { var sfx = el('simFx'); simOn = !!(sfx && sfx.classList.contains('on')); } catch (e) {}
-      var yb = VIEW.h - (simOn ? 74 : 26);
-      ctx.font = '600 11.5px ui-monospace,Consolas,"Microsoft YaHei",monospace';
-      var tws = titles.map(function (t) { return ctx.measureText(t.text).width + 12; });
-      var gap = 8, total = gap * Math.max(0, titles.length - 1);
-      tws.forEach(function (w) { total += w; });
-      var x0 = VIEW.w / 2 - total / 2;
-      titles.forEach(function (t, ti) {
-        var cx = x0 + tws[ti] / 2;
-        drawPill(ctx, cx, yb, t.text, 'middle',
-          t.text.indexOf('RX') >= 0 ? p.warn : p.blue, true);
-        x0 += tws[ti] + gap;
-      });
+      /* 板名：TX 固定底部居中；RX 固定在顶部求解状态条下方，避免与波形重叠 */
+      function drawTitleRow(arr, y) {
+        if (!arr.length) return;
+        ctx.font = '600 11.5px ui-monospace,Consolas,"Microsoft YaHei",monospace';
+        var ws = arr.map(function (t) { return ctx.measureText(t.text).width + 12; });
+        var gap = 8, tot = gap * (arr.length - 1);
+        ws.forEach(function (w) { tot += w; });
+        var xx = VIEW.w / 2 - tot / 2;
+        arr.forEach(function (t, i) {
+          var isRX = t.text.indexOf('接收板') === 0;
+          drawPill(ctx, xx + ws[i] / 2, y, t.text, 'middle', isRX ? p.warn : p.blue, true);
+          xx += ws[i] + gap;
+        });
+      }
+      drawTitleRow(titles.filter(function (t) { return t.text.indexOf('接收板') !== 0; }), VIEW.h - 26);
+      drawTitleRow(titles.filter(function (t) { return t.text.indexOf('接收板') === 0; }), 64);
     }
     var pair = (d.side || 'both') === 'both' || d.side === 'compare';
     if (VIEW.dims && pair) {
