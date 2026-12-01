@@ -1,5 +1,120 @@
 {
-  "case": "3D Maxwell · DD · 双 D 同向串联 · 85 kHz",
+  "case": "3D Maxwell · DD · TX+RX · 双 D 同向串联 · 85 kHz",
+  "side": "both",
+  "audit": {
+    "case_id": "3d_dd_102300",
+    "base_url": "",
+    "artifacts": {},
+    "errors": [
+      "3D 图像导出需要 AEDT 图形模式；本次已回退到非图形求解，L/M/k 仍有效"
+    ]
+  },
+  "model_objects": [
+    {
+      "name": "Region",
+      "material": "vacuum",
+      "dx": 543.0,
+      "dy": 543.0,
+      "dz": 485.9,
+      "zmin": -223.95
+    },
+    {
+      "name": "alu_tx",
+      "material": "alu_355",
+      "dx": 533.0,
+      "dy": 313.0,
+      "dz": 3.0,
+      "zmin": -6.75
+    },
+    {
+      "name": "tim_tx",
+      "material": "WPT_TIM",
+      "dx": 313.0,
+      "dy": 313.0,
+      "dz": 0.5,
+      "zmin": -3.75
+    },
+    {
+      "name": "fer_tx",
+      "material": "fer_mu3300",
+      "dx": 543.0,
+      "dy": 323.0,
+      "dz": 3.0,
+      "zmin": -3.25
+    },
+    {
+      "name": "pi_tx",
+      "material": "WPT_PI",
+      "dx": 543.0,
+      "dy": 323.0,
+      "dz": 0.25,
+      "zmin": -0.25
+    },
+    {
+      "name": "tx_L_arc",
+      "material": "copper",
+      "dx": 264.08,
+      "dy": 220.0,
+      "dz": 4.0,
+      "zmin": 0.0
+    },
+    {
+      "name": "tx_R_arc",
+      "material": "copper",
+      "dx": 264.08,
+      "dy": 220.0,
+      "dz": 4.0,
+      "zmin": 0.0
+    },
+    {
+      "name": "rx_L_arc",
+      "material": "copper",
+      "dx": 264.08,
+      "dy": 220.0,
+      "dz": 4.0,
+      "zmin": 34.0
+    },
+    {
+      "name": "rx_R_arc",
+      "material": "copper",
+      "dx": 264.08,
+      "dy": 220.0,
+      "dz": 4.0,
+      "zmin": 34.0
+    },
+    {
+      "name": "pi_rx",
+      "material": "WPT_PI",
+      "dx": 543.0,
+      "dy": 323.0,
+      "dz": 0.25,
+      "zmin": 38.0
+    },
+    {
+      "name": "fer_rx",
+      "material": "fer_mu3300",
+      "dx": 543.0,
+      "dy": 323.0,
+      "dz": 3.0,
+      "zmin": 38.25
+    },
+    {
+      "name": "tim_rx",
+      "material": "WPT_TIM",
+      "dx": 313.0,
+      "dy": 313.0,
+      "dz": 0.5,
+      "zmin": 41.25
+    },
+    {
+      "name": "alu_rx",
+      "material": "alu_355",
+      "dx": 533.0,
+      "dy": 313.0,
+      "dz": 3.0,
+      "zmin": 41.75
+    }
+  ],
   "desktop": "reused",
   "params": {
     "shape": "dd",
@@ -16,25 +131,33 @@
     "DferL": 543.0,
     "Dalu": 313.0,
     "DaluL": 533.0,
+    "timD": 313.0,
+    "timL": 313.0,
+    "ferShape": "square",
+    "ferMode": "tiled",
+    "ferR": 0.0,
     "ins": 0.25,
     "tim": 0.5,
     "ferMu": 3300.0,
     "aluSig": 35500000.0,
     "coilH": 4.0,
-    "RB": 366.5,
+    "RB": 271.5,
     "pack": 30.0,
     "loopW": 210.07,
-    "loopD": 190.0
+    "loopD": 190.0,
+    "side": "both"
   },
-  "L_raw": 75.38,
-  "M_raw": 42.41,
-  "k_raw": 0.5626,
-  "lead_L": 0.1367,
-  "lead_corr": 9.84,
-  "L": 65.54,
-  "M": 42.41,
-  "k": 0.6471,
-  "alu_loss": 0.96,
-  "seconds": 67.2,
-  "note": "3D DD 双 D 按同向串联（每 D 6/6 匝）；L 矩阵 nH→µH；外部引线按 0.5·N² 近似修正；磁板/铝板按整块矩形，拼缝未建模；DDQ/BP 3D 仍在开发。"
+  "L_raw": 250.75,
+  "M_raw": 88.69,
+  "k_raw": 0.3537,
+  "lead_L": 0.0398,
+  "lead_corr": 2.86,
+  "L": 247.88,
+  "M": 88.69,
+  "k": 0.3578,
+  "alu_loss": 0.04,
+  "seconds": 49.4,
+  "note": "3D DD 双 D 按同向串联（每 D 6/6 匝）；TX+RX；L 矩阵 nH→µH；外部引线按 0.5·N² 近似修正；磁板/铝板按整块矩形，拼缝未建模；DDQ/BP 3D 仍在开发。",
+  "code_sha256": "9e19a6c32e2e5233dba9fd44026cc7bc443a28f39dfea3aad514b46da82afa23",
+  "input_sha256": "d6fa5352c8a16fcfcb6b2560d40caa5cb46c2680d9b4dc20899f06fa38ff360f"
 }

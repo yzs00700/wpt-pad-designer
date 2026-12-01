@@ -341,8 +341,8 @@
       }
     }
     var ddType = d.ddType || 'dd', nC = Math.max(2, Math.round(d.N / 2));
-    function rectSpiralSvg(w0, d0, cmX, cmY, color, dash, op) {
-      var inner = Math.max(4, Math.min(w0, d0) * 0.16);
+    function rectSpiralSvg(w0, d0, cmX, cmY, color, dash, op, innerRatio) {
+      var inner = Math.max(4, Math.min(w0, d0) * (innerRatio || 0.16));
       var step = Math.max(1, (Math.min(w0, d0) - inner) / 2 / nC);
       for (var k = 0; k < nC; k++) {
         var w = w0 - 2 * k * step, h = d0 - 2 * k * step;
@@ -356,11 +356,30 @@
     if (isDD) {
       var gapC = Math.max(2, Lc * 0.03);
       if (ddType === 'bp') {
-        rectSpiralSvg(Lc * 0.86, Wc * 0.86, 0, 0, P.coil, '', 0.9);
-        rectSpiralSvg(Lc * 0.58, Wc * 0.58, 0, 0, P.coil2, '4 2', 0.75);
-        out += svgText(X(0), Y(0) + 3, 'BP 双极', 'middle', 9, P.coil);
-        out += svgArrow(X(-Lc * 0.28), Y(Wc * 0.62), X(Lc * 0.28), Y(Wc * 0.62), P.coil, 1);
-        out += svgArrow(X(Lc * 0.28), Y(-Wc * 0.62), X(-Lc * 0.28), Y(-Wc * 0.62), P.coil2, 1);
+        /* 与 3D 同参数：等节距、7 匝/圈（按束径+匝间绝缘） */
+        var bpW3 = Math.max(0.8, +d.copperEqD || +d.bundleOD || 4);
+        var bpP3 = Math.max(bpW3 * 1.02, (+d.bundleOD || bpW3) + (+d.turnIns || 0.2));
+        var nt3 = (window.bpTurnsFor ? window.bpTurnsFor(d) : nC) || nC;
+        var aO3 = Lc / 2 - bpW3 / 2, bO3 = Wc / 2 - bpW3 / 2;
+        var aI3 = aO3 - (nt3 - 1) * bpP3, bI3 = bO3 - (nt3 - 1) * bpP3;
+        var aiO3 = aI3 - bpP3, biO3 = bI3 - bpP3;
+        var aiI3 = aiO3 - (nt3 - 1) * bpP3, biI3 = biO3 - (nt3 - 1) * bpP3;
+        for (var kb = 0; kb < nt3; kb++) {
+          var aoK = aO3 - kb * bpP3, boK = bO3 - kb * bpP3;
+          if (aoK < 5 || boK < 5) break;
+          out += rectSvg(0, 0, 2 * aoK, 2 * boK, Math.min(boK * 0.35, 12),
+            'fill="none" stroke="' + P.coil + '" stroke-width="' + (kb === 0 ? 0.95 : 0.55) +
+            '" stroke-opacity="' + (kb === 0 ? 0.95 : 0.5) + '"');
+        }
+        for (var kc = 0; kc < nt3; kc++) {
+          var aioK = aiO3 - kc * bpP3, bioK = biO3 - kc * bpP3;
+          if (aioK < 5 || bioK < 5) break;
+          out += rectSvg(0, 0, 2 * aioK, 2 * bioK, Math.min(bioK * 0.35, 12),
+            'fill="none" stroke="' + P.coil2 + '" stroke-width="0.55" stroke-opacity="0.65" stroke-dasharray="4 2"');
+        }
+        out += svgText(X(0), Y(0) + 3, 'BP 双极 · 等节距', 'middle', 9, P.coil);
+        out += svgArrow(X(-Lc * 0.28), Y(Wc * 0.56), X(Lc * 0.28), Y(Wc * 0.56), P.coil, 1);
+        out += svgArrow(X(Lc * 0.28), Y(-Wc * 0.56), X(-Lc * 0.28), Y(-Wc * 0.56), P.coil2, 1);
       } else if (ddType === 'ddq') {
         var wC = (Lc - gapC) / 2, dC = Wc * 0.52, cxo = gapC / 2 + wC / 2;
         rectSpiralSvg(wC, dC, cxo, 0, P.coil);

@@ -1061,8 +1061,23 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("[bridge] " + (fmt % args) + "\n")
 
+    ALLOWED_ORIGINS = ("http://127.0.0.1:8765", "http://localhost:8765")
+
+    def _origin_ok(self, write=False):
+        o = self.headers.get("Origin")
+        if o is None:                 # CLI / curl / 同源导航
+            return True
+        if o in self.ALLOWED_ORIGINS:
+            return True
+        if o == "null" and not write:  # file:// 只读页面
+            return True
+        return False
+
     def _cors(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
+        o = self.headers.get("Origin")
+        if o in self.ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", o)
+            self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.send_header("Access-Control-Max-Age", "86400")
@@ -1091,17 +1106,21 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def do_OPTIONS(self):
+        if not self._origin_ok(write=True):
+            return self._json({"error": "origin not allowed"}, 403)
         self.send_response(204)
         self._cors()
         self.end_headers()
 
     def do_GET(self):
+        if not self._origin_ok(write=False):
+            return self._json({"error": "origin not allowed"}, 403)
         path = urlparse(self.path).path
         if path.startswith("/artifacts/"):
             rel = unquote(path[len("/artifacts/"):]).replace("/", os.sep)
-            target = os.path.abspath(os.path.join(AUDIT_OUT, rel))
-            root = os.path.abspath(AUDIT_OUT) + os.sep
-            if not target.startswith(root) or not os.path.isfile(target):
+            target = os.path.realpath(os.path.join(AUDIT_OUT, rel))
+            root = os.path.realpath(AUDIT_OUT) + os.sep
+            if (not target.startswith(root)) or (not os.path.isfile(target)):
                 return self._json({"error": "artifact not found"}, 404)
             ctype = mimetypes.guess_type(target)[0] or "application/octet-stream"
             with open(target, "rb") as fh:
@@ -1155,6 +1174,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         global JOB_ACTIVE, JOB_SEQ
+        if not self._origin_ok(write=True):
+            return self._json({"error": "origin not allowed"}, 403)
         path = urlparse(self.path).path
         if path not in ("/solve", "/solve3d", "/solve3d/cancel", "/solve/cancel",
                         "/thermal", "/thermal/cancel"):

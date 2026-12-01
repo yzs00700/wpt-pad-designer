@@ -247,12 +247,19 @@
   function addSpiralRibbon(mesh, path, w, y0, y1, xf) {
     var n = path.length;
     if (n < 2) return;
-    for (var i = 0; i < n - 1; i++) {
-      var p0 = path[i], p1 = path[i + 1];
-      var tx = p1[0] - p0[0], tz = p1[1] - p0[1], m = Math.hypot(tx, tz) || 1;
-      var nx = -tz / m, nz = tx / m, hw = w / 2;
-      var oi = [p0[0] + nx * hw, p0[1] + nz * hw], ii = [p0[0] - nx * hw, p0[1] - nz * hw];
-      var oj = [p1[0] + nx * hw, p1[1] + nz * hw], ij = [p1[0] - nx * hw, p1[1] - nz * hw];
+    /* 逐点法向（相邻段角平分线）→ 拐角斜接，避免逐段法向在转角处留下缺口 */
+    var nor = [], i;
+    for (i = 0; i < n; i++) {
+      var pa = path[Math.max(0, i - 1)], pb = path[Math.min(n - 1, i + 1)];
+      var tx = pb[0] - pa[0], tz = pb[1] - pa[1], m = Math.hypot(tx, tz) || 1;
+      nor.push([-tz / m, tx / m]);
+    }
+    for (i = 0; i < n - 1; i++) {
+      var p0 = path[i], p1 = path[i + 1], hw = w / 2;
+      var oi = [p0[0] + nor[i][0] * hw, p0[1] + nor[i][1] * hw];
+      var ii = [p0[0] - nor[i][0] * hw, p0[1] - nor[i][1] * hw];
+      var oj = [p1[0] + nor[i + 1][0] * hw, p1[1] + nor[i + 1][1] * hw];
+      var ij = [p1[0] - nor[i + 1][0] * hw, p1[1] - nor[i + 1][1] * hw];
       mesh.quad([oi[0], y1, oi[1]], [oj[0], y1, oj[1]], [ij[0], y1, ij[1]], [ii[0], y1, ii[1]], xf);
       mesh.quad([oi[0], y0, oi[1]], [ii[0], y0, ii[1]], [ij[0], y0, ij[1]], [oj[0], y0, oj[1]], xf);
       mesh.quad([oi[0], y0, oi[1]], [oj[0], y0, oj[1]], [oj[0], y1, oj[1]], [oi[0], y1, oi[1]], xf);

@@ -46,8 +46,8 @@
       return [p[0] + cx, p[1] + cz];
     });
   }
-  function rectSpiral(mesh, w0, d0, turns, cw, cx, cz, y0, y1, xf) {
-    var inner = Math.max(4, Math.min(w0, d0) * 0.16);
+  function rectSpiral(mesh, w0, d0, turns, cw, cx, cz, y0, y1, xf, innerRatio) {
+    var inner = Math.max(4, Math.min(w0, d0) * (innerRatio || 0.16));
     var step = Math.max(0.8, (Math.min(w0, d0) - inner) / 2 / Math.max(1, turns));
     for (var i = 0; i < turns; i++) {
       var inset = i * step, w = w0 - 2 * inset, d = d0 - 2 * inset;
@@ -91,10 +91,23 @@
     var ddInner = Math.max(4, Math.min((L - gapC) / 2, W * 0.8) * 0.16);
     var ddPitch = Math.max(0.8, (Math.min((L - gapC) / 2, W * 0.8) - ddInner) / 2 / halfN);
     if (d.shape === 'dd') cw = Math.max(0.4, Math.min(wire, ddPitch * 0.98));
+    /* BP 几何与 wpt_bridge_3d.build_and_solve_rect_3d 完全同参：按线径自动限匝、内外圈比例 0.86/0.60/0.56/0.16 */
+    var bpWD = Math.max(0.8, Math.min(20, +d.copperEqD || +d.bundleOD || 4));
+    var bpNT = (window.bpTurnsFor ? window.bpTurnsFor(d) : Math.max(1, Math.round(N / 2))) || Math.max(1, Math.round(N / 2));
+    var bpPitch = Math.max(bpWD * 1.02, (+d.bundleOD || bpWD) + (+d.turnIns || 0.2));
+    var aoO = L / 2 - bpWD / 2, boO = W / 2 - bpWD / 2;
+    var aoI = aoO - (bpNT - 1) * bpPitch, boI = boO - (bpNT - 1) * bpPitch;
+    var aiO = aoI - bpPitch, biO = boI - bpPitch;
+    var aiI = aiO - (bpNT - 1) * bpPitch, biI = biO - (bpNT - 1) * bpPitch;
     if (d.shape === 'dd') {
       if (ddType === 'bp') {
-        rectSpiral(mesh, L * 0.86, W * 0.86, halfN, cw, 0, 0, y0, y1, xf);
-        rectSpiral(mesh, L * 0.58, W * 0.58, halfN, cw * 0.92, 0, 0, y0, y1, xf);
+        /* 与 AEDT 一致：单根连续矩形螺旋，按线径限匝；导线按等效铜径圆截面近似 */
+        var bpYc = (y0 + y1) / 2, bpTh = Math.min(bpWD, Math.max(0.5, y1 - y0));
+        var bpY0 = bpYc - bpTh / 2, bpY1 = bpYc + bpTh / 2;
+        var bpOuter = spiralPts(2 * aoO, 2 * boO, 2 * aoI, 2 * boI, bpNT, false, -Math.PI / 2);
+        addSpiralRibbon(mesh, bpOuter, bpWD, bpY0, bpY1, xf);
+        var bpInner = spiralPts(2 * aiO, 2 * biO, 2 * aiI, 2 * biI, bpNT, false, Math.PI / 2);
+        addSpiralRibbon(mesh, bpInner, bpWD * 0.92, bpY0, bpY1, xf);
       } else if (ddType === 'ddq') {
         var wC = (L - gapC) / 2, dC = W * 0.52;
         rectSpiral(mesh, wC, dC, halfN, cw, (gapC / 2 + wC / 2), 0, y0, y1, xf);
@@ -111,8 +124,21 @@
       }
       var lo = Math.min(16, (d.Dhous - (d.ddW || d.OD)) / 2 + 6);
       if (ddType === 'bp') {
-        addRadial(mesh, L * 0.38, L * 0.5 + lo, 0, cw, y0, y1, xf);
-        addRadial(mesh, L * 0.38, L * 0.5 + lo, Math.PI, cw, y0, y1, xf);
+        /* 与 3D 引线一致：外圈两端在 -Y；内圈两端抬到绕组上表面，左右分开跨过外圈后从 +Y 出线 */
+        var hw = bpWD / 2, stub = bpWD * 2.0;
+        function boxXZ(x0, x1, z0, z1, ya, yb) {
+          addPrism(mesh, ensureCCW([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]), ya, yb, xf);
+        }
+        /* 3D 只画端子短头，完整引线走向见俯视对位图（避免长引线在透视下看起来交叉/悬空） */
+        boxXZ(-hw, hw, -boO - stub, -boO + hw, bpY0, bpY1);
+        var yDn1 = bpY0 - Math.max(0.5, bpWD * 0.35), yDn0 = yDn1 - bpWD * 0.9;
+        boxXZ(-hw, hw, -boI - stub, -boI + hw, yDn0, yDn1);
+        boxXZ(-hw, hw, -boI - hw, -boI + hw, yDn1, bpY0);
+        var yUp0 = bpY1 + Math.max(0.5, bpWD * 0.35), yUp1 = yUp0 + bpWD * 0.9;
+        boxXZ(-hw, hw, biI - hw, biI + stub, yUp0, yUp1);
+        boxXZ(-hw, hw, biI - hw, biI + hw, bpY1, yUp0);
+        boxXZ(-hw, hw, biO - hw, biO + stub, yUp0, yUp1);
+        boxXZ(-hw, hw, biO - hw, biO + hw, bpY1, yUp0);
       } else {
         addRadial(mesh, L * 0.32, L * 0.5 + lo, 0.12, cw, y0, y1, xf);
         addRadial(mesh, L * 0.32, L * 0.5 + lo, Math.PI - 0.12, cw, y0, y1, xf);

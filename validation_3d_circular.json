@@ -1,5 +1,104 @@
 {
-  "case": "3D Maxwell · 圆形 · 实体 N 匝绕组 · 85 kHz",
+  "case": "3D Maxwell · 圆形 · TX+RX · 平面螺旋 12 匝绕组 · 85 kHz",
+  "side": "both",
+  "audit": {
+    "case_id": "3d_circ_101559",
+    "base_url": "",
+    "artifacts": {},
+    "errors": [
+      "3D 图像导出需要 AEDT 图形模式；本次已回退到非图形求解，L/M/k 仍有效"
+    ]
+  },
+  "model_objects": [
+    {
+      "name": "Region",
+      "material": "vacuum",
+      "dx": 320.0,
+      "dy": 320.0,
+      "dz": 307.9,
+      "zmin": -134.75
+    },
+    {
+      "name": "alu_tx",
+      "material": "alu_355",
+      "dx": 291.0,
+      "dy": 291.0,
+      "dz": 3.0,
+      "zmin": -6.75
+    },
+    {
+      "name": "tim_tx",
+      "material": "WPT_TIM",
+      "dx": 291.0,
+      "dy": 291.0,
+      "dz": 0.5,
+      "zmin": -3.75
+    },
+    {
+      "name": "fer_tx",
+      "material": "fer_mu3300",
+      "dx": 300.0,
+      "dy": 300.0,
+      "dz": 3.0,
+      "zmin": -3.25
+    },
+    {
+      "name": "pi_tx",
+      "material": "WPT_PI",
+      "dx": 300.0,
+      "dy": 300.0,
+      "dz": 0.25,
+      "zmin": -0.25
+    },
+    {
+      "name": "tx_spiral",
+      "material": "copper",
+      "dx": 244.92,
+      "dy": 282.46,
+      "dz": 9.2,
+      "zmin": 0.0
+    },
+    {
+      "name": "rx_spiral",
+      "material": "copper",
+      "dx": 244.92,
+      "dy": 282.46,
+      "dz": 9.2,
+      "zmin": 29.2
+    },
+    {
+      "name": "pi_rx",
+      "material": "WPT_PI",
+      "dx": 300.0,
+      "dy": 300.0,
+      "dz": 0.25,
+      "zmin": 38.45
+    },
+    {
+      "name": "fer_rx",
+      "material": "fer_mu3300",
+      "dx": 300.0,
+      "dy": 300.0,
+      "dz": 3.0,
+      "zmin": 38.7
+    },
+    {
+      "name": "tim_rx",
+      "material": "WPT_TIM",
+      "dx": 291.0,
+      "dy": 291.0,
+      "dz": 0.5,
+      "zmin": 41.7
+    },
+    {
+      "name": "alu_rx",
+      "material": "alu_355",
+      "dx": 291.0,
+      "dy": 291.0,
+      "dz": 3.0,
+      "zmin": 42.2
+    }
+  ],
   "desktop": "reused",
   "params": {
     "OD": 250.0,
@@ -9,23 +108,37 @@
     "tf": 3.0,
     "ta": 3.0,
     "Dfer": 300.0,
+    "DferL": 300.0,
     "Dalu": 291.0,
+    "DaluL": 291.0,
+    "timD": 291.0,
+    "timL": 291.0,
+    "ferShape": "round",
+    "ferMode": "tiled",
+    "ferOn": true,
+    "ferR": 0.0,
     "ins": 0.25,
     "tim": 0.5,
     "ferMu": 3300.0,
     "aluSig": 35500000.0,
     "shape": "circ",
-    "RB": 230.0,
-    "lead_mm": 137.5
+    "side": "both",
+    "wireD": 4.0,
+    "coilH3D": 4.2,
+    "RB": 160.0,
+    "lead_mm": 37.0
   },
-  "L_raw": 95.34,
-  "M_raw": 54.06,
-  "k_raw": 0.5671,
-  "lead_L": 0.1176,
-  "L": 78.41,
-  "M": 54.06,
-  "k": 0.6895,
-  "alu_loss": 2.74,
-  "seconds": 69.6,
-  "note": "3D 圆形实体模型；L 矩阵按 nH→µH 归一；外部引线电感已按 N² 修正；磁板按整块圆柱，拼缝见 2D。"
+  "L_raw": 70.07,
+  "M_raw": 49.59,
+  "k_raw": 0.7078,
+  "lead_L": 0.0037,
+  "lead_corr": 0.53,
+  "L": 69.54,
+  "M": 49.59,
+  "k": 0.7132,
+  "alu_loss": 0.0,
+  "seconds": 410.7,
+  "note": "3D 圆形平面螺旋模型：TX+RX，12 匝连续圆线（等效铜径 4.00 mm），两端径向引线；L 矩阵按 nH→µH 归一；外部引线按 N² 修正；磁板按整块圆柱，拼缝见 2D。",
+  "code_sha256": "9e19a6c32e2e5233dba9fd44026cc7bc443a28f39dfea3aad514b46da82afa23",
+  "input_sha256": "26b2dd940b2acc3d2fcc007439aacbfccad0863edd90c29158f32643961010e3"
 }

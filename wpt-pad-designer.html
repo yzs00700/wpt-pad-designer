@@ -823,14 +823,14 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
                 <div class="ddPickText">结构：两个环交错叠放、反向串联，互感抵消<br>磁场：双极，漏磁小<br>优点：省铜、屏蔽好、漏磁低<br>缺点：耦合略低于 DD，功率稍小</div>
               </div>
             </div>
-            <div class="ddPickNote">3D 为结构示意；DD 已接入 Maxwell 3D 双 D 模型，DDQ/BP 尚未接入 3D。</div>
+            <div class="ddPickNote">3D 为结构示意；DD 与 BP 已接入 Maxwell 3D；DDQ 尚未接入 3D。</div>
             <button class="btn mini ddZoom" id="ddZoom" style="margin-top:7px">⤢ 放大查看选型示意图</button>
           </div>
         </details>
       </div>
 
-      <div class="subhd"><i></i><span>圆形 / 矩形（方形）尺寸</span></div>
-      <label class="chk"><input type="checkbox" id="circLock" checked> 锁定外径（取消则按功率/间隙自动放大）</label>
+      <div class="subhd" id="dims53Head"><i></i><span>圆形 / 矩形（方形）尺寸</span></div>
+      <label class="chk" id="circLockRow"><input type="checkbox" id="circLock" checked> 锁定外径（取消则按功率/间隙自动放大）</label>
       <div class="grid2" id="roundDims">
         <div class="grp"><label>外径 OD mm</label><input type="number" id="circOD" min="90" max="900" step="5" value="250"></div>
         <div class="grp"><label>内径 ID mm <span class="tag ok" id="innerAutoTagC">自动</span></label><input type="number" id="circID" min="2" max="700" step="0.1" value="120" readonly></div>
@@ -1191,14 +1191,17 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       <label class="chk"><input type="checkbox" id="annChk" checked> 标注</label>
       <label class="chk"><input type="checkbox" id="dimChk" checked> 尺寸</label>
       <label class="chk"><input type="checkbox" id="xrayChk"> 透视</label>
+      <button class="btn mini" id="aedtModelBtn" title="显示本次 AEDT 求解的真实模型截图" style="display:none">AEDT 实模</button>
       <button class="btn mini" id="zenBtn" title="隐藏左右栏，放大视图">⛶ 专注</button>
       <button class="btn mini on" id="leftPaneBtn" title="显示 / 收起左侧参数栏" aria-pressed="true">◧ 左栏</button>
       <button class="btn mini on" id="rightPaneBtn" title="显示 / 收起右侧结果栏" aria-pressed="true">◨ 右栏</button>
-      <span class="vhint">WebGL · 实时分层渲染</span>
+      <span class="vhint" id="modelSrc">结构预览 · WebGL</span>
     </div>
     <div class="stage" id="stage">
       <canvas id="c3d"></canvas>
       <canvas id="c3dov"></canvas>
+      <img id="aedtModelImg" alt="AEDT 实际求解模型" style="display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0b1512;z-index:6">
+      <div id="aedtModelCap" style="display:none;position:absolute;left:12px;bottom:10px;z-index:7;color:#cfe8dd;background:rgba(10,25,20,.78);border:1px solid rgba(120,220,180,.35);border-radius:6px;padding:4px 8px;font-size:11px"></div>
       <div class="viewset" id="viewset">
         <button data-v="iso" class="on">立体</button>
         <button data-v="front">正视</button>
@@ -1372,7 +1375,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
             <button data-v="accurate">精确（更慢·更收敛）</button>
           </div>
           <div class="stat" id="bareHint" style="display:none">当前未安装外壳/绝缘/磁板/TIM/铝板 → 自动按裸线圈建模</div>
-          <div class="stat" id="stat3d">3D 真模型：圆形已验证；DD 双 D 已验证；DDQ/BP 待开发</div>
+          <div class="stat" id="stat3d">3D 真模型：圆形/方形/矩形/DD/BP 已支持；DDQ 待开发</div>
           <table class="tbl" id="fem3d"></table>
           <div id="fem3dGallery" style="display:none;margin-top:8px">
             <div class="grid2 auditGrid3d" id="fem3dImages"></div>
@@ -1405,7 +1408,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
             <span class="note" id="thermalNote" style="margin:0">电磁图由 3D 求解自动导出；Icepak 温度 PNG 可在此导入，随结果一起查看。</span>
           </div>
           <div class="grid2" id="thermalImages"></div>
-          <div class="note" style="margin-top:8px">3D 求解会回填 L / M / k 并写入 PDF；单次约 1–3 分钟，可中止等待。DDQ/BP 的 Q/内外环 3D 尚未接入，不冒充 3D 结果。3D 截图/场图需要 AEDT 图形模式，无图形会话时只返回 L/M/k。</div>
+          <div class="note" style="margin-top:8px">3D 求解会回填 L / M / k 并写入 PDF；单次约 1–3 分钟，可中止等待。DDQ 的 Q/内外环 3D 尚未接入（BP 已支持），不冒充 3D 结果。3D 截图/场图需要 AEDT 图形模式，无图形会话时只返回 L/M/k。</div>
         </div>
       </div>
 
@@ -1735,12 +1738,19 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
   function addSpiralRibbon(mesh, path, w, y0, y1, xf) {
     var n = path.length;
     if (n < 2) return;
-    for (var i = 0; i < n - 1; i++) {
-      var p0 = path[i], p1 = path[i + 1];
-      var tx = p1[0] - p0[0], tz = p1[1] - p0[1], m = Math.hypot(tx, tz) || 1;
-      var nx = -tz / m, nz = tx / m, hw = w / 2;
-      var oi = [p0[0] + nx * hw, p0[1] + nz * hw], ii = [p0[0] - nx * hw, p0[1] - nz * hw];
-      var oj = [p1[0] + nx * hw, p1[1] + nz * hw], ij = [p1[0] - nx * hw, p1[1] - nz * hw];
+    /* 逐点法向（相邻段角平分线）→ 拐角斜接，避免逐段法向在转角处留下缺口 */
+    var nor = [], i;
+    for (i = 0; i < n; i++) {
+      var pa = path[Math.max(0, i - 1)], pb = path[Math.min(n - 1, i + 1)];
+      var tx = pb[0] - pa[0], tz = pb[1] - pa[1], m = Math.hypot(tx, tz) || 1;
+      nor.push([-tz / m, tx / m]);
+    }
+    for (i = 0; i < n - 1; i++) {
+      var p0 = path[i], p1 = path[i + 1], hw = w / 2;
+      var oi = [p0[0] + nor[i][0] * hw, p0[1] + nor[i][1] * hw];
+      var ii = [p0[0] - nor[i][0] * hw, p0[1] - nor[i][1] * hw];
+      var oj = [p1[0] + nor[i + 1][0] * hw, p1[1] + nor[i + 1][1] * hw];
+      var ij = [p1[0] - nor[i + 1][0] * hw, p1[1] - nor[i + 1][1] * hw];
       mesh.quad([oi[0], y1, oi[1]], [oj[0], y1, oj[1]], [ij[0], y1, ij[1]], [ii[0], y1, ii[1]], xf);
       mesh.quad([oi[0], y0, oi[1]], [ii[0], y0, ii[1]], [ij[0], y0, ij[1]], [oj[0], y0, oj[1]], xf);
       mesh.quad([oi[0], y0, oi[1]], [oj[0], y0, oj[1]], [oj[0], y1, oj[1]], [oi[0], y1, oi[1]], xf);
@@ -1816,8 +1826,8 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       return [p[0] + cx, p[1] + cz];
     });
   }
-  function rectSpiral(mesh, w0, d0, turns, cw, cx, cz, y0, y1, xf) {
-    var inner = Math.max(4, Math.min(w0, d0) * 0.16);
+  function rectSpiral(mesh, w0, d0, turns, cw, cx, cz, y0, y1, xf, innerRatio) {
+    var inner = Math.max(4, Math.min(w0, d0) * (innerRatio || 0.16));
     var step = Math.max(0.8, (Math.min(w0, d0) - inner) / 2 / Math.max(1, turns));
     for (var i = 0; i < turns; i++) {
       var inset = i * step, w = w0 - 2 * inset, d = d0 - 2 * inset;
@@ -1861,10 +1871,23 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     var ddInner = Math.max(4, Math.min((L - gapC) / 2, W * 0.8) * 0.16);
     var ddPitch = Math.max(0.8, (Math.min((L - gapC) / 2, W * 0.8) - ddInner) / 2 / halfN);
     if (d.shape === 'dd') cw = Math.max(0.4, Math.min(wire, ddPitch * 0.98));
+    /* BP 几何与 wpt_bridge_3d.build_and_solve_rect_3d 完全同参：按线径自动限匝、内外圈比例 0.86/0.60/0.56/0.16 */
+    var bpWD = Math.max(0.8, Math.min(20, +d.copperEqD || +d.bundleOD || 4));
+    var bpNT = (window.bpTurnsFor ? window.bpTurnsFor(d) : Math.max(1, Math.round(N / 2))) || Math.max(1, Math.round(N / 2));
+    var bpPitch = Math.max(bpWD * 1.02, (+d.bundleOD || bpWD) + (+d.turnIns || 0.2));
+    var aoO = L / 2 - bpWD / 2, boO = W / 2 - bpWD / 2;
+    var aoI = aoO - (bpNT - 1) * bpPitch, boI = boO - (bpNT - 1) * bpPitch;
+    var aiO = aoI - bpPitch, biO = boI - bpPitch;
+    var aiI = aiO - (bpNT - 1) * bpPitch, biI = biO - (bpNT - 1) * bpPitch;
     if (d.shape === 'dd') {
       if (ddType === 'bp') {
-        rectSpiral(mesh, L * 0.86, W * 0.86, halfN, cw, 0, 0, y0, y1, xf);
-        rectSpiral(mesh, L * 0.58, W * 0.58, halfN, cw * 0.92, 0, 0, y0, y1, xf);
+        /* 与 AEDT 一致：单根连续矩形螺旋，按线径限匝；导线按等效铜径圆截面近似 */
+        var bpYc = (y0 + y1) / 2, bpTh = Math.min(bpWD, Math.max(0.5, y1 - y0));
+        var bpY0 = bpYc - bpTh / 2, bpY1 = bpYc + bpTh / 2;
+        var bpOuter = spiralPts(2 * aoO, 2 * boO, 2 * aoI, 2 * boI, bpNT, false, -Math.PI / 2);
+        addSpiralRibbon(mesh, bpOuter, bpWD, bpY0, bpY1, xf);
+        var bpInner = spiralPts(2 * aiO, 2 * biO, 2 * aiI, 2 * biI, bpNT, false, Math.PI / 2);
+        addSpiralRibbon(mesh, bpInner, bpWD * 0.92, bpY0, bpY1, xf);
       } else if (ddType === 'ddq') {
         var wC = (L - gapC) / 2, dC = W * 0.52;
         rectSpiral(mesh, wC, dC, halfN, cw, (gapC / 2 + wC / 2), 0, y0, y1, xf);
@@ -1881,8 +1904,21 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       }
       var lo = Math.min(16, (d.Dhous - (d.ddW || d.OD)) / 2 + 6);
       if (ddType === 'bp') {
-        addRadial(mesh, L * 0.38, L * 0.5 + lo, 0, cw, y0, y1, xf);
-        addRadial(mesh, L * 0.38, L * 0.5 + lo, Math.PI, cw, y0, y1, xf);
+        /* 与 3D 引线一致：外圈两端在 -Y；内圈两端抬到绕组上表面，左右分开跨过外圈后从 +Y 出线 */
+        var hw = bpWD / 2, stub = bpWD * 2.0;
+        function boxXZ(x0, x1, z0, z1, ya, yb) {
+          addPrism(mesh, ensureCCW([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]), ya, yb, xf);
+        }
+        /* 3D 只画端子短头，完整引线走向见俯视对位图（避免长引线在透视下看起来交叉/悬空） */
+        boxXZ(-hw, hw, -boO - stub, -boO + hw, bpY0, bpY1);
+        var yDn1 = bpY0 - Math.max(0.5, bpWD * 0.35), yDn0 = yDn1 - bpWD * 0.9;
+        boxXZ(-hw, hw, -boI - stub, -boI + hw, yDn0, yDn1);
+        boxXZ(-hw, hw, -boI - hw, -boI + hw, yDn1, bpY0);
+        var yUp0 = bpY1 + Math.max(0.5, bpWD * 0.35), yUp1 = yUp0 + bpWD * 0.9;
+        boxXZ(-hw, hw, biI - hw, biI + stub, yUp0, yUp1);
+        boxXZ(-hw, hw, biI - hw, biI + hw, bpY1, yUp0);
+        boxXZ(-hw, hw, biO - hw, biO + stub, yUp0, yUp1);
+        boxXZ(-hw, hw, biO - hw, biO + hw, bpY1, yUp0);
       } else {
         addRadial(mesh, L * 0.32, L * 0.5 + lo, 0.12, cw, y0, y1, xf);
         addRadial(mesh, L * 0.32, L * 0.5 + lo, Math.PI - 0.12, cw, y0, y1, xf);
@@ -2426,8 +2462,8 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       }
     }
     var ddType = d.ddType || 'dd', nC = Math.max(2, Math.round(d.N / 2));
-    function rectSpiralSvg(w0, d0, cmX, cmY, color, dash, op) {
-      var inner = Math.max(4, Math.min(w0, d0) * 0.16);
+    function rectSpiralSvg(w0, d0, cmX, cmY, color, dash, op, innerRatio) {
+      var inner = Math.max(4, Math.min(w0, d0) * (innerRatio || 0.16));
       var step = Math.max(1, (Math.min(w0, d0) - inner) / 2 / nC);
       for (var k = 0; k < nC; k++) {
         var w = w0 - 2 * k * step, h = d0 - 2 * k * step;
@@ -2441,11 +2477,30 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     if (isDD) {
       var gapC = Math.max(2, Lc * 0.03);
       if (ddType === 'bp') {
-        rectSpiralSvg(Lc * 0.86, Wc * 0.86, 0, 0, P.coil, '', 0.9);
-        rectSpiralSvg(Lc * 0.58, Wc * 0.58, 0, 0, P.coil2, '4 2', 0.75);
-        out += svgText(X(0), Y(0) + 3, 'BP 双极', 'middle', 9, P.coil);
-        out += svgArrow(X(-Lc * 0.28), Y(Wc * 0.62), X(Lc * 0.28), Y(Wc * 0.62), P.coil, 1);
-        out += svgArrow(X(Lc * 0.28), Y(-Wc * 0.62), X(-Lc * 0.28), Y(-Wc * 0.62), P.coil2, 1);
+        /* 与 3D 同参数：等节距、7 匝/圈（按束径+匝间绝缘） */
+        var bpW3 = Math.max(0.8, +d.copperEqD || +d.bundleOD || 4);
+        var bpP3 = Math.max(bpW3 * 1.02, (+d.bundleOD || bpW3) + (+d.turnIns || 0.2));
+        var nt3 = (window.bpTurnsFor ? window.bpTurnsFor(d) : nC) || nC;
+        var aO3 = Lc / 2 - bpW3 / 2, bO3 = Wc / 2 - bpW3 / 2;
+        var aI3 = aO3 - (nt3 - 1) * bpP3, bI3 = bO3 - (nt3 - 1) * bpP3;
+        var aiO3 = aI3 - bpP3, biO3 = bI3 - bpP3;
+        var aiI3 = aiO3 - (nt3 - 1) * bpP3, biI3 = biO3 - (nt3 - 1) * bpP3;
+        for (var kb = 0; kb < nt3; kb++) {
+          var aoK = aO3 - kb * bpP3, boK = bO3 - kb * bpP3;
+          if (aoK < 5 || boK < 5) break;
+          out += rectSvg(0, 0, 2 * aoK, 2 * boK, Math.min(boK * 0.35, 12),
+            'fill="none" stroke="' + P.coil + '" stroke-width="' + (kb === 0 ? 0.95 : 0.55) +
+            '" stroke-opacity="' + (kb === 0 ? 0.95 : 0.5) + '"');
+        }
+        for (var kc = 0; kc < nt3; kc++) {
+          var aioK = aiO3 - kc * bpP3, bioK = biO3 - kc * bpP3;
+          if (aioK < 5 || bioK < 5) break;
+          out += rectSvg(0, 0, 2 * aioK, 2 * bioK, Math.min(bioK * 0.35, 12),
+            'fill="none" stroke="' + P.coil2 + '" stroke-width="0.55" stroke-opacity="0.65" stroke-dasharray="4 2"');
+        }
+        out += svgText(X(0), Y(0) + 3, 'BP 双极 · 等节距', 'middle', 9, P.coil);
+        out += svgArrow(X(-Lc * 0.28), Y(Wc * 0.56), X(Lc * 0.28), Y(Wc * 0.56), P.coil, 1);
+        out += svgArrow(X(Lc * 0.28), Y(-Wc * 0.56), X(-Lc * 0.28), Y(-Wc * 0.56), P.coil2, 1);
       } else if (ddType === 'ddq') {
         var wC = (Lc - gapC) / 2, dC = Wc * 0.52, cxo = gapC / 2 + wC / 2;
         rectSpiralSvg(wC, dC, cxo, 0, P.coil);
@@ -4272,13 +4327,18 @@ function update(preserveResults){
   if($('chipGap')) $('chipGap').textContent=pairView
     ? (`Z 间隙 ${d.gap} mm`+(d.delta>0.5?` · 偏心 ${d.delta.toFixed(0)} mm`:'')+(d.tilt>0.05?` · 倾斜 ${d.tilt.toFixed(1)}°`:''))
     : (d.side==='rx'?'RX 单侧':'TX 单侧');
-  $('dimline').textContent='  '+(d.shape==='dd'?d.ddL+' × '+d.ddW+' mm':d.shape==='rect'?d.geomLout+' × '+d.geomWout+' / '+d.geomLin.toFixed(1)+' × '+d.geomWin.toFixed(1)+' mm':d.shape==='sq'?'□'+d.geomLout+' / □'+d.geomLin.toFixed(1)+' mm':'Ø'+d.OD+' / Ø'+d.ID.toFixed(1)+(d.autoInnerC?' 自动内径':''))+` · 单板 ${d.stack.toFixed(1)} mm`+(pairView?` · 总高 ${(2*d.stack+d.gap).toFixed(1)} mm`:'')+` · ${d.N} 匝 × ${d.bundleOD.toFixed(1)} mm · ${(d.freq/1000).toFixed(0)} kHz`+(d.shape==='dd'?` · ${shapeName}`:'');
+  $('dimline').textContent='  '+(d.shape==='dd'?d.ddL+' × '+d.ddW+' mm':d.shape==='rect'?d.geomLout+' × '+d.geomWout+' / '+d.geomLin.toFixed(1)+' × '+d.geomWin.toFixed(1)+' mm':d.shape==='sq'?'□'+d.geomLout+' / □'+d.geomLin.toFixed(1)+' mm':'Ø'+d.OD+' / Ø'+d.ID.toFixed(1)+(d.autoInnerC?' 自动内径':''))+` · 单板 ${d.stack.toFixed(1)} mm`+(pairView?` · 总高 ${(2*d.stack+d.gap).toFixed(1)} mm`:'')+` · ${(d.shape==='dd'&&d.ddType==='bp')?('BP '+bpTurnsFor(d)+' 匝/圈 × 2（设计 '+d.N+' 匝）'):(d.N+' 匝')} × ${d.bundleOD.toFixed(1)} mm · ${(d.freq/1000).toFixed(0)} kHz`+(d.shape==='dd'?` · ${shapeName}`:'');
   if($('planSub')) $('planSub').textContent=pairView
     ? ('TX / RX 轮廓 · 偏心'+(d.shape==='dd'?` · ${shapeName} ${d.ddL}×${d.ddW}`:''))
     : (d.side==='rx'?'RX 单侧':'TX 单侧');
   $('ddWrap').style.display=d.shape==='dd'?'block':'none';
   const nonRound=d.shape==='rect'||d.shape==='sq';
-  $('rectDims').style.display=nonRound?'block':'none'; $('roundDims').style.display=nonRound?'none':'grid'; $('circAuto').style.display=(d.shape==='circ')?'block':'none';
+  const isDD=d.shape==='dd';
+  $('rectDims').style.display=nonRound?'block':'none';
+  $('roundDims').style.display=(isDD||nonRound)?'none':'grid';
+  $('circAuto').style.display=(d.shape==='circ')?'block':'none';
+  if($('dims53Head')) $('dims53Head').style.display=isDD?'none':'flex';
+  if($('circLockRow')) $('circLockRow').style.display=isDD?'none':'flex';
   const sq=d.shape==='sq';
   [['outerLenLbl',sq?'外边长 Lout mm':'外长 Lout mm'],['outerWidLbl',sq?'外边宽 Wout mm':'外宽 Wout mm'],['innerLenLbl',sq?'内边长 Lin mm':'内长 Lin mm'],['innerWidLbl',sq?'内边宽 Win mm':'内宽 Win mm']].forEach(([id,t])=>{if($(id))$(id).textContent=t;});
   if(sq){$('rectWout').value=$('rectLout').value;$('rectWin').value=$('rectLin').value;}
@@ -4311,6 +4371,7 @@ function update(preserveResults){
   if(!preserveResults){
     state.fem=null; state.view='ana'; state.fem3d=null;
     $('fem').innerHTML=''; $('fem3d').innerHTML='';
+    showAedtModel(null);
     const s3=$('stat3d'); if(s3){ s3.className='stat'; s3.textContent='参数已变化 · 3D 结果已清除'; }
     const as=$('auditStat'); if(as){as.className='stat';as.textContent='参数已变化 · 工程签核结果已清除';}
     $('auditGallery').style.display='none'; $('femView').style.display='none';
@@ -5079,18 +5140,18 @@ async function startAuditSolve(){
 function update3dBtn(){
   const b=$('solve3dBtn'), st=$('stat3d'); if(!b) return;
   const d=state.last;
-  const supported=!!d&&(d.shape==='circ'||d.shape==='sq'||d.shape==='rect'||(d.shape==='dd'&&(d.ddType||'dd')==='dd'));
+  const supported=!!d&&(d.shape==='circ'||d.shape==='sq'||d.shape==='rect'||(d.shape==='dd'&&((d.ddType||'dd')==='dd'||(d.ddType||'')==='bp')));
   b.disabled=!aedtReady||!supported||!!job3d||!!solveCtrl;
   if(!d){ b.textContent='▣ 3D 校核（当前结构）'; return; }
-  const sn=d.shape==='dd'?'DD 双 D':d.shape==='sq'?'方形':d.shape==='rect'?'矩形':'圆形';
+  const sn=d.shape==='dd'?(d.ddType==='bp'?'BP 双极':'DD 双 D'):d.shape==='sq'?'方形':d.shape==='rect'?'矩形':'圆形';
   const sd=(d.side||'both')==='tx'?'TX 单侧':(d.side==='rx'?'RX 单侧':((d.side==='compare')?'TX/RX 对比':'TX+RX'));
-  b.textContent=!supported?'▣ 3D 校核暂不支持 DDQ / BP'
+  b.textContent=!supported?'▣ 3D 校核暂不支持 DDQ'
     :(!aedtReady?'▣ 3D 校核 · 桥接未连接'
     :'▣ 3D 校核（'+sn+' · '+sd+'）');
   if(st && !job3d && !st.classList.contains('busy') && !st.classList.contains('err') && !st.classList.contains('on')){
-    if(!supported) st.textContent='DDQ/BP 的 Q/内外环 3D 尚未接入；不把 2D 结果冒充 3D';
+    if(!supported) st.textContent='DDQ 的 Q/内外环 3D 尚未接入；不把 2D 结果冒充 3D';
     else if(!aedtReady) st.textContent='3D 需要 wpt_bridge.py + AEDT；当前仅解析/2D';
-    else if(!state.fem3d) st.textContent='3D 真模型（圆形/方形/矩形/DD）：单次约 1–2 分钟，后台运行，可中止等待';
+    else if(!state.fem3d) st.textContent='3D 真模型（圆形/方形/矩形/DD/BP）：单次约 1–2 分钟，后台运行，可中止等待';
   }
 }
 function setSolve2DDisabled(on){
@@ -5147,6 +5208,16 @@ function beaconCancel(){
 }
 window.addEventListener('beforeunload',beaconCancel);
 window.addEventListener('pagehide',beaconCancel);
+function bpTurnsFor(d){
+  if(!(d&&d.shape==='dd'&&d.ddType==='bp')) return 0;
+  const wd=Math.max(0.8,Math.min(20,+(d.copperEqD||d.bundleOD||4)));
+  const L=+(d.ddL||d.OD||0), W=+(d.ddW||d.OD||0);
+  if(!(L>0&&W>0)) return 0;
+  const pitch=Math.max(wd*1.02,(+d.bundleOD||wd)+(+d.turnIns||0.2));
+  const ntMax=Math.max(1,Math.floor(((W-2*wd-2)/(2*pitch)+1)/2));
+  return Math.max(1,Math.min(Math.round((+d.N||1)/2),ntMax));
+}
+window.bpTurnsFor=bpTurnsFor;
 function build3dPayload(d,ov){
   const p={shape:d.shape,ddType:d.ddType,ddL:d.ddL,ddW:d.ddW,OD:d.OD,ID:d.ID,
     side:d.side||'both',
@@ -5161,15 +5232,17 @@ function build3dPayload(d,ov){
 async function startSolve3d(){
   const d=state.last, st=$('stat3d');
   if(!d||job3d) return;
-  const supported=d.shape==='circ'||d.shape==='sq'||d.shape==='rect'||(d.shape==='dd'&&(d.ddType||'dd')==='dd');
+  const supported=d.shape==='circ'||d.shape==='sq'||d.shape==='rect'||(d.shape==='dd'&&((d.ddType||'dd')==='dd'||(d.ddType||'')==='bp'));
   if(!supported){
-    st.className='stat'; st.textContent='该结构暂无 3D 模型：DDQ/BP 的 Q/内外环 3D 仍在开发';
+    st.className='stat'; st.textContent='该结构暂无 3D 模型：DDQ 的 Q/内外环 3D 仍在开发（BP 已支持）';
     return;
   }
   job3d='posting'; job3dT0=Date.now(); job3dFails=0;
+  showAedtModel(null);
   setSimLock(true);
   update3dBtn();
   st.className='stat busy'; st.textContent='● 3D 任务提交中…';
+  state.fem3dInputs=d;
   try{
     const r=await fetch(API+'/solve3d',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify(build3dPayload(d))});
@@ -5334,25 +5407,80 @@ document.addEventListener('visibilitychange',()=>{
   /* 从后台切回时立即拉一次状态，避免定时器被节流漏掉完成事件 */
   if(document.visibilityState==='visible' && job3d && job3d!=='posting'){ poll3d(); }
 });
+function showAedtModel(au,on){
+  const im=$('aedtModelImg'), b=$('aedtModelBtn'), cap=$('aedtModelCap');
+  if(!im||!b) return;
+  const srcTag=$('modelSrc');
+  if(!au||!au.artifacts||!au.artifacts.model){
+    im.removeAttribute('src'); im.style.display='none'; b.style.display='none'; b.classList.remove('on');
+    if(cap) cap.style.display='none';
+    if(srcTag) srcTag.textContent='结构预览 · 本次无 AEDT 模型图（以对象清单为准）';
+    return;
+  }
+  im.src=API+(au.base_url||'')+au.artifacts.model;
+  const show=on!==false;
+  im.style.display=show?'block':'none';
+  b.style.display=''; b.classList.toggle('on',show); b.textContent=show?'返回预览':'AEDT 实模';
+  if(cap){ cap.style.display=show?'block':'none'; cap.textContent='AEDT 实际模型 · '+au.case_id+' · 与本次求解同一工程'; }
+  if(srcTag) srcTag.textContent=show?'AEDT 实际模型 · 本次 job':'结构预览（可切换 AEDT 实模）';
+}
+(function(){
+  const b=$('aedtModelBtn'); if(!b) return;
+  b.addEventListener('click',()=>{
+    const im=$('aedtModelImg'); if(!im||im.style.display==='none') showAedtModel(state.fem3d&&state.fem3d.audit,true);
+    else showAedtModel(state.fem3d&&state.fem3d.audit,false);
+  });
+})();
 function render3d(r){
   state.fem3d=r;
   const f=v=>v==null?'—':(+v).toFixed(2);
   const side=r.side||(r.params&&r.params.side)||'both';
   const pair=side==='both';
+  const isBP=!!(r.params&&r.params.bp);
+  const showMK=pair||isBP;
   const sideCn=side==='tx'?'TX 单侧':side==='rx'?'RX 单侧':'TX+RX';
   const leadCorr=r.lead_corr!=null?+r.lead_corr:(r.lead_L!=null&&state.last?r.lead_L*state.last.N*state.last.N:null);
+  const d0=state.fem3dInputs||state.last||{};
+  const offMm=Math.hypot(+(d0.dx||0), +(d0.dy||0));
+  const tiltDeg=+(d0.tilt||0);
+  const geomUnverified=offMm>1e-6||tiltDeg>1e-6;
+  const coverRow=row('3D 几何覆盖',geomUnverified
+    ?'<span style="color:#a05a00">偏移 '+offMm.toFixed(1)+' mm / 倾斜 '+tiltDeg.toFixed(1)+'°：3D 未建模，NOT_VERIFIED</span>'
+    :'额定对中（dx=dy=0，tilt=0）');
+  const mos=Array.isArray(r.model_objects)?r.model_objects:[];
+  const ferCount=mos.filter(o=>/^fer_/.test(String(o.name||''))).length;
+  const ferRow=ferCount?row('3D 磁板拼块',ferCount+' 块（AEDT 模型树实际对象）'):'';
+  const moRow=mos.length
+    ? row('3D 模型对象',mos.length+' 个（清单取自 AEDT 模型树）')+
+      `<tr><td colspan="2"><details><summary style="cursor:pointer;color:#0f6b4f">展开实际对象清单（名称 / 材料 / 长×宽×高 mm）</summary><div style="max-height:190px;overflow:auto;margin-top:6px;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;line-height:1.7">`+
+      mos.map(o=>`${esc(o.name)} · ${esc(o.material||'—')} · ${o.dx==null?'—':o.dx+'×'+o.dy+'×'+o.dz}`).join('<br>')+
+      `</div></details></td></tr>`
+    : '';
   $('fem3d').innerHTML=
     row('3D 自感 L',f(r.L)+' µH')+
-    (pair
-      ? row('3D 互感 M',f(r.M)+' µH')+row('3D 耦合 k',r.k==null?'—':(+r.k).toFixed(3))
+    (isBP?row('BP 外圈 L1',r.params.L1==null?'—':(+r.params.L1).toFixed(2)+' µH')+
+          row('BP 内圈 L2',r.params.L2==null?'—':(+r.params.L2).toFixed(2)+' µH'):'')+
+    (showMK
+      ? row(isBP?'BP 互感 M':'3D 互感 M',f(r.M)+' µH')+row(isBP?'BP 耦合 k':'3D 耦合 k',r.k==null?'—':(+r.k).toFixed(3))
       : row('3D 互感 M','—（单侧模型）')+row('3D 耦合 k','—（单侧模型）'))+
-    row('3D 模型范围',sideCn)+
-    row('3D 匝数',((r.params&&r.params.N)||(state.last&&state.last.N)||'—')+' 匝')+
+    row('3D 模型范围',isBP?'BP · TX 单侧（外圈 + 内圈反向）':sideCn)+
+    ferRow+
+    coverRow+
+    moRow+
+    row('3D 匝数',(r.params&&r.params.turnsPerCoil)
+      ?(r.params.turnsPerCoil+' 匝/圈 × 2（设计 '+((r.params&&r.params.N)||(state.last&&state.last.N)||'—')+' 匝，按线径限匝）')
+      :(((r.params&&r.params.N)||(state.last&&state.last.N)||'—')+' 匝'))+
+    ((r.params&&r.params.bpPitch)
+      ?row('BP 节距',r.params.bpPitch+' mm · 等节距')+
+       row('BP 中心窗',r.params.bpCenterL+' × '+r.params.bpCenterW+' mm（几何自然得到）')
+      :'')+
     row('3D 引线修正',leadCorr==null?'—':'−'+leadCorr.toFixed(2)+' µH')+
     row('3D 求解时间',f(r.seconds)+' s')+
-    row('3D 口径',r.case||'Maxwell 3D 涡流场');
+    row('3D 口径',r.case||'Maxwell 3D 涡流场')+
+    (r.note?`<tr><td colspan="2" style="font-size:11px;color:#667;line-height:1.55">${esc(r.note)}</td></tr>`:'');
   $('stat3d').className='stat on';
-  $('stat3d').textContent='✔ 3D 求解完成 · '+sideCn+' · '+(r.case||'Maxwell 3D')+' · 结果已写入上表';
+  $('stat3d').textContent='✔ 3D 求解完成 · '+sideCn+' · '+(r.case||'Maxwell 3D')+' · 结果已写入上表'+
+    (geomUnverified?' · 偏移/倾斜未建模（NOT_VERIFIED）':'');
   const au=r.audit, gal=$('fem3dGallery');
   if(au&&au.artifacts&&Object.keys(au.artifacts).length){
     const base=API+(au.base_url||'');
@@ -5367,6 +5495,7 @@ function render3d(r){
     gal.style.display='none';
     if(au&&au.errors&&au.errors.length) $('stat3d').textContent+=' · 图像导出失败：'+au.errors[0];
   }
+  showAedtModel(au, true);
 }
 async function cancel3d(){
   const id=job3d;
@@ -5596,7 +5725,12 @@ function singleCoilReportHTML(d,fem3d,audit){
   const racc=(d.Rcu||0);
   const Q=(d.freq&&d.L&&racc>0)?(2*Math.PI*d.freq*(d.L*1e-6)/(racc*1e-3)):null;
   const fem3dRow=(fem3d&&fem3d.L!=null)?`<tr><td>3D Maxwell 自感 L</td><td>${(+fem3d.L).toFixed(2)} µH</td></tr>`:'';
+  const bpGeomRow=(fem3d&&fem3d.params&&fem3d.params.bpPitch)
+    ?`<tr><td>BP 等节距 / 中心窗</td><td>${fem3d.params.bpPitch} mm · ${fem3d.params.turnsPerCoil} 匝/圈 × 2 · 中心窗 ${fem3d.params.bpCenterL} × ${fem3d.params.bpCenterW} mm</td></tr>`:'';
+  const fem3dNote=(fem3d&&fem3d.note)?`<tr><td>3D 建模说明</td><td>${esc(fem3d.note)}</td></tr>`:'';
   const auditRow=(audit&&audit.mesh_pct!=null)?`<tr><td>2D 严格网格</td><td>${audit.mesh_pct}% · L ${audit.L!=null?(+audit.L).toFixed(2):'—'} µH</td></tr>`:'';
+  const geomUnv=Math.hypot(+(d.dx||0),+(d.dy||0))>1e-6||+(d.tilt||0)>1e-6;
+  const coverRow=(fem3d&&fem3d.L!=null)?`<tr><td>3D 偏移/倾斜覆盖</td><td>${geomUnv?'未建模 · NOT_VERIFIED（本次 3D 仅额定对中）':'额定对中（dx=dy=0，tilt=0）'}</td></tr>`:'';
   /* 结构组成：只列左侧实际安装的层 */
   const layers=[];
   if(d.insOn) layers.push('绝缘层');
@@ -5620,6 +5754,12 @@ function singleCoilReportHTML(d,fem3d,audit){
   }
   if(d.shellOn) layerRows.push(`<tr><td>外壳</td><td>${d.ferShape==='square'?`${d.DhousL}×${d.Dhous} mm`:`Ø${d.Dhous} mm`}</td></tr>`);
   const structSection=layerRows.length?`<h2>2. 结构组成（按实际安装）</h2><table>${layerRows.join('')}</table>`:'';
+  const mos=(fem3d&&Array.isArray(fem3d.model_objects))?fem3d.model_objects:[];
+  const moSection=mos.length?`<h2>${layerRows.length?5:4}. 3D 实际建模对象（AEDT 模型树）</h2>
+<table><thead><tr><th style="width:34%">对象</th><th style="width:22%">材料</th><th>长×宽×高 mm</th></tr></thead>
+${mos.map(o=>`<tr><td>${esc(o.name)}</td><td>${esc(o.material||'—')}</td><td>${o.dx==null?'—':o.dx+'×'+o.dy+'×'+o.dz}</td></tr>`).join('')}
+</table>
+<p class="note">本清单由 AEDT 求解进程直接读取模型树生成，与导入 Maxwell 3D 的模型一致；工作记录以此为准。</p>`:'';
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${esc(name)} · ${sideName}参数</title>
 <style>
  body{font:12px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#1d2a33;margin:26px;background:#fff}
@@ -5658,8 +5798,13 @@ ${structSection}
 <h2>${layerRows.length?4:3}. 仿真校核</h2>
 <table>
 ${fem3dRow||'<tr><td>3D Maxwell 自感 L</td><td>未运行</td></tr>'}
+${bpGeomRow}
+${fem3dNote}
+${coverRow}
 ${auditRow}
 </table>
+${geomUnv&&fem3d&&fem3d.L!=null?'<p class="note">输入含水平偏移或倾斜，但当前 3D 构建器只建额定对中模型；该项为 NOT_VERIFIED，不得据此判定抗偏移性能。</p>':''}
+${moSection}
 <div class="foot">本报告只包含左侧实际安装的层与单线圈参数；功率、气隙、系统效率与热参数不在单侧线圈校核范围内。工程定型前请以样机实测为准。</div>
 </body></html>`;
 }
@@ -5714,6 +5859,12 @@ function reportHTML(d,fem,fem3d,audit){
     <div class="figrow">${fem3dImg('B_ferrite_90deg','3D 磁板 B 云图 · 90°')}${fem3dImg('B_all_0deg','3D 全模型 B 云图 · 0°')}</div>
     <p class="note">3D 原始图来自同一 AEDT 3D 工程，工况编号 ${esc(fem3dAud.case_id)}；${fem3dAud.errors&&fem3dAud.errors.length?('部分图像导出失败：'+esc(fem3dAud.errors.join('；'))):'共 '+Object.keys(fem3dArt).length+' 张。'}</p>`
     :'';
+  const fem3dMos=(fem3d&&Array.isArray(fem3d.model_objects))?fem3d.model_objects:[];
+  const fem3dManifest=fem3dMos.length?`<h2>3D 实际建模对象清单（AEDT 模型树）</h2>
+  <table class="cmp"><thead><tr><th>对象</th><th>材料</th><th>长×宽×高 mm</th></tr></thead><tbody>
+  ${fem3dMos.map(o=>`<tr><td class="mono">${esc(o.name)}</td><td>${esc(o.material||'—')}</td><td>${o.dx==null?'—':o.dx+'×'+o.dy+'×'+o.dz}</td></tr>`).join('')}
+  </tbody></table>
+  <p class="note">本清单由 AEDT 求解进程读取模型树生成，与导入 Maxwell 3D 的模型一致；工作记录以此为准。</p>`:'';
   const appendix=((audit||fem3dAud)?`
   <div class="pagebreak"></div>
   <h2><span>附A</span>ANSYS Maxwell 2D 原始仿真图（严格网格）</h2>
@@ -5722,6 +5873,7 @@ function reportHTML(d,fem,fem3d,audit){
   ${auditArt.B_all_0deg?`<div class="fig"><img src="${auditBase+auditArt.B_all_0deg}"><div class="cap">附A-4 全模型 B 场 · 0°</div></div>`:''}
   <h2><span>附B</span>ANSYS Maxwell 3D 原始仿真图（全模型涡流场）</h2>
   ${fem3dFigBlock||'<p class="note">未执行 Maxwell 3D，无 3D 原始图。</p>'}
+  ${fem3dManifest}
   `:'');
   const femResult=fem||{};
   const coreRange=femResult.core_loss_total_range_W||[];
@@ -5778,8 +5930,12 @@ function reportHTML(d,fem,fem3d,audit){
   <tr><td>耦合 k</td><td class="num">${fem3d.k==null?'—':fem3d.k.toFixed(3)}</td><td>M/L（已扣外部引线）</td></tr>
   <tr><td>引线修正</td><td class="num">${fem3d.lead_corr==null?'—':'−'+fem3d.lead_corr.toFixed(2)+' µH'}</td><td>按 N² 近似扣减</td></tr>
   <tr><td>求解耗时</td><td class="num">${fem3d.seconds==null?'—':fem3d.seconds.toFixed(1)+' s'}</td><td>${esc(fem3d.case||'Maxwell 3D')}</td></tr>
+  ${fem3d.params&&fem3d.params.bpPitch?`<tr><td>BP 等节距 / 中心窗</td><td class="num">${fem3d.params.bpPitch} mm · ${fem3d.params.turnsPerCoil} 匝/圈×2</td><td>中心窗 ${fem3d.params.bpCenterL} × ${fem3d.params.bpCenterW} mm</td></tr>`:''}
+  <tr><td>偏移/倾斜覆盖</td><td class="num">${(Math.hypot(+(d.dx||0),+(d.dy||0))>1e-6||+(d.tilt||0)>1e-6)?'未建模 · NOT_VERIFIED':'额定对中'}</td><td>当前 3D 仅建 dx=dy=0、tilt=0</td></tr>
   </tbody></table>
-  <p class="note">3D 模型：${esc(fem3d.note||'实体等效 N 匝绕组；不是逐匝螺旋。')} 3D 结果按 ${shapeName} 实际几何求解${isRectShape?'，未使用圆形等效':''}。注意：3D 磁板按整块建模，未建拼缝；相对实际拼块磁板，L/k 会偏高，拼缝影响仍以解析等效 μr 与 2D/后续拼块 3D 为准。</p>`:
+  <p class="note">3D 模型：${esc(fem3d.note||'实体等效 N 匝绕组；不是逐匝螺旋。')} 3D 结果按 ${shapeName} 实际几何求解${isRectShape?'，未使用圆形等效':''}。注意：3D 磁板按整块建模，未建拼缝；相对实际拼块磁板，L/k 会偏高，拼缝影响仍以解析等效 μr 与 2D/后续拼块 3D 为准。</p>
+  ${(Math.hypot(+(d.dx||0),+(d.dy||0))>1e-6||+(d.tilt||0)>1e-6)?'<p class="note">输入含水平偏移或倾斜，但 3D 构建器只建额定对中模型；抗偏移/姿态性能为 NOT_VERIFIED，不得据此判定。</p>':''}
+  ${Array.isArray(fem3d.model_objects)&&fem3d.model_objects.length?`<p class="note"><b>本次 AEDT 实际建模对象（${fem3d.model_objects.length} 个）：</b>${fem3d.model_objects.map(o=>esc(o.name)+'（'+esc(o.material||'—')+'，'+(o.dx==null?'—':o.dx+'×'+o.dy+'×'+o.dz)+' mm）').join('；')}。清单由求解进程读取 AEDT 模型树生成，工作记录以此为准。</p>`:''}`:
   `<p class="note">本次未执行 Maxwell 3D。${isRectShape?'方形/矩形不得用 2D 轴对称或圆形结果冒充 3D。':'可在设计器中运行 3D 校核后重新导出。'}</p>`}
   <h2>3. 设计结论与待办</h2><table><tbody>
   <tr><th>当前判断</th><td>${!d.systemFeasible?`${d.vbat.toFixed(0)} V电池/${d.vdc.toFixed(0)} V母线下功率不可实现；现有${d.N}匝、${d.nStr}股Litz窗口${d.systemWindowFeasible?'可布置但仍需电压/电流调整':'不足'}。`:(audit?'电磁L/M/k和Litz损耗已严格网格校核。':(fem3d?'已完成3D L/M/k校核；仍需工作点损耗与热验证。':'满足初选边界，等待严格网格签核。'))}</td></tr>
