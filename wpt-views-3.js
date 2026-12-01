@@ -389,8 +389,8 @@
         rectSpiralSvg(wQ, dQ, 0, -czo, P.q, '2 2', 0.8);
         out += svgText(X(-cxo), Y(0) + 3, 'D1', 'middle', 9, P.coil);
         out += svgText(X(cxo), Y(0) + 3, 'D2', 'middle', 9, P.coil);
-        out += svgText(X(0), Y(czo) + 3, 'Q', 'middle', 9, P.q);
-        out += svgText(X(0), Y(-czo) + 3, 'Q', 'middle', 9, P.q);
+        out += svgText(X(0), Y(czo) + 3, 'Q·2F', 'middle', 9, P.q);
+        out += svgText(X(0), Y(-czo) + 3, 'Q·2F', 'middle', 9, P.q);
       } else {
         var wD = (Lc - gapC) / 2, dD = Wc * 0.80, cxd = gapC / 2 + wD / 2;
         rectSpiralSvg(wD, dD, cxd, 0, P.coil);

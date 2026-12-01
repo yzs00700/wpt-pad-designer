@@ -2550,8 +2550,8 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         rectSpiralSvg(wQ, dQ, 0, -czo, P.q, '2 2', 0.8);
         out += svgText(X(-cxo), Y(0) + 3, 'D1', 'middle', 9, P.coil);
         out += svgText(X(cxo), Y(0) + 3, 'D2', 'middle', 9, P.coil);
-        out += svgText(X(0), Y(czo) + 3, 'Q', 'middle', 9, P.q);
-        out += svgText(X(0), Y(-czo) + 3, 'Q', 'middle', 9, P.q);
+        out += svgText(X(0), Y(czo) + 3, 'Q·2F', 'middle', 9, P.q);
+        out += svgText(X(0), Y(-czo) + 3, 'Q·2F', 'middle', 9, P.q);
       } else {
         var wD = (Lc - gapC) / 2, dD = Wc * 0.80, cxd = gapC / 2 + wD / 2;
         rectSpiralSvg(wD, dD, cxd, 0, P.coil);
@@ -5530,6 +5530,18 @@ function renderVerdict(){
   if(d.systemWindowFeasible!=null){
     add('A12','绕组窗口可布置',d.systemWindowFeasible?'是':'否','是',d.systemWindowFeasible?'PASS':'FAIL','解析 · 窗口/线径');
   }else add('A12','绕组窗口可布置','—','是','NOT_RUN','缺窗口参数');
+  if(Number.isFinite(+d.kRac)&&+d.kRac>0){
+    const rr=+d.kRac;
+    add('A05','Rac/Rdc',rr.toFixed(2),'≤1.30',rr<=1.3?'PASS':(rr<=1.8?'WARN':'FAIL'),'解析 · Dowell');
+  }else add('A05','Rac/Rdc','—','≤1.30','NOT_RUN','缺 Rac');
+  if(Number.isFinite(+d.etaCoil)){
+    const rr=+d.etaCoil;
+    add('A06','线圈效率',rr.toFixed(1)+' %','≥95 %',rr>=95?'PASS':(rr>=90?'WARN':'FAIL'),'解析 · 线圈级');
+  }else add('A06','线圈效率','—','≥95 %','NOT_RUN','缺效率');
+  if(Number.isFinite(+d.finT)||Number.isFinite(+d.aluT)){
+    const tt=Math.max(Number.isFinite(+d.finT)?+d.finT:-999,Number.isFinite(+d.aluT)?+d.aluT:-999);
+    add('A09','散热器/铝板表面',tt.toFixed(1)+' °C','≤70 °C',tt<=70?'PASS':(tt<=80?'WARN':'FAIL'),'解析 · 温升筛查');
+  }else add('A09','散热器/铝板表面','—','≤70 °C','NOT_RUN','缺温度');
   /* A02 偏移 */
   const off=Math.hypot(+(d.dx||0),+(d.dy||0)), tilt=+(d.tilt||0);
   add('A02','极限偏移 k',off>0.01||tilt>0.01?('偏移 '+off.toFixed(0)+' mm / '+tilt.toFixed(1)+'°'):'仅额定对中','≥0.25',
@@ -5559,6 +5571,9 @@ function renderVerdict(){
     A01:'减小气隙 / 增大外径或磁板 / 改拓扑；重算 3D。',
     A02:'补偏移/倾斜 FEM 或样机；当前不得据此判定抗偏移。',
     A03:'增厚磁板或改高 Bs 材料；补 3D Bmax 场值。',
+    A05:'增加股数/减小单丝直径/改绞合；复核 Litz 选型。',
+    A06:'降铜损/铝损或提高耦合；复核线圈效率。',
+    A09:'增大铝板/散热筋/风量；复核接触热阻。',
     A07:'加散热筋/风量、减薄 TIM、降损耗；跑 Icepak 复核。',
     A08:'增大铝板/散热面积；降低磁损/铝损。',
     A10:'升母线电压/改调制/减匝数。',
