@@ -52,6 +52,30 @@ def _fit_model_view(m):
         pass
 
 
+def _solve_quality(m, setup_name="Setup1", max_passes=4):
+    """读取 AEDT profile：Passes / 状态。Passes < 最大 Passes 视为自适应收敛。"""
+    try:
+        prof = m.get_profile(setup_name)
+        key = list(prof.keys())[0]
+        p = prof[key]
+        passes = getattr(p, "num_adaptive_passes", None)
+        status = getattr(p, "status", None)
+        st = str(status or "").lower()
+        converged = None
+        if passes is not None:
+            if "normal" in st or "complet" in st:
+                # 未到最大 Passes 才可认定自适应收敛；到上限时 ΔE 未回传，按需复核
+                converged = True if passes < max_passes else None
+            elif st:
+                converged = False
+        et = getattr(p, "elapsed_time", None)
+        elapsed = et.total_seconds() if hasattr(et, "total_seconds") else None
+        return {"passes": passes, "max_passes": max_passes, "status": status,
+                "converged": converged, "elapsed_s": round(elapsed, 1) if elapsed else None}
+    except Exception as e:
+        return {"error": type(e).__name__ + ": " + str(e)[:160]}
+
+
 def _model_manifest(mdl):
     """返回 AEDT 中实际存在的实体清单，用于核对“工作记录 = 导入仿真的模型”。"""
     out = []
@@ -593,6 +617,7 @@ def build_and_solve_3d(q):
         setup.props["PercentError"] = 8
         setup.update()
         ok = m.analyze_setup("Setup1", cores=8, blocking=True)
+        quality = _solve_quality(m)
         if not ok:
             try:
                 msgs = list(m.odesktop.GetMessages(m.project_name, m.design_name, 2))
@@ -673,6 +698,7 @@ def build_and_solve_3d(q):
             "side": SIDE,
             "audit": audit,
             "model_objects": model_objects,
+            "solve_quality": quality,
             "desktop": desktop,
             "params": {"OD": OD, "ID": ID, "N": N, "gap": GAP, "tf": TF, "ta": TA,
                        "Dfer": DFER, "DferL": DFERL, "Dalu": DALU, "DaluL": DALUL, "timD": TIMD, "timL": TIMDL,
@@ -1103,6 +1129,7 @@ def build_and_solve_rect_3d(q):
         setup.props["PercentError"] = 8
         setup.update()
         ok = m.analyze_setup("Setup1", cores=8, blocking=True)
+        quality = _solve_quality(m)
         if not ok:
             try:
                 msgs = list(m.odesktop.GetMessages(m.project_name, m.design_name, 2))
@@ -1204,6 +1231,7 @@ def build_and_solve_rect_3d(q):
             "side": SIDE,
             "audit": audit,
             "model_objects": model_objects,
+            "solve_quality": quality,
             "desktop": desktop,
             "params": {"shape": shape, "geomLout": LOUT, "geomWout": WOUT,
                        "geomLin": LIN, "geomWin": WIN, "N": N, "gap": GAP,
@@ -1593,6 +1621,7 @@ def build_and_solve_dd_3d(q):
         setup.props["PercentError"] = 8
         setup.update()
         ok = m.analyze_setup("Setup1", cores=8, blocking=True)
+        quality = _solve_quality(m)
         if not ok:
             try:
                 msgs = list(m.odesktop.GetMessages(m.project_name, m.design_name, 2))
@@ -1671,6 +1700,7 @@ def build_and_solve_dd_3d(q):
             "side": SIDE,
             "audit": audit,
             "model_objects": model_objects,
+            "solve_quality": quality,
             "desktop": desktop,
             "params": {"shape": "dd", "ddType": dd_type, "ddL": L, "ddW": W,
                        "N": N, "halfL": half_l, "halfR": half_r, "gap": GAP,

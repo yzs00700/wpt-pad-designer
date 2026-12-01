@@ -94,7 +94,12 @@
 已补入 A04 铝损占比、A05 Rac/Rdc、A06 线圈效率、A09 散热器/铝板表面温度、A13 30 cm 磁场。
 当前 3 kW 工况：A05=2.18 FAIL、A06=90.7% WARN、A09=44.0 °C PASS、A13=38 µT FAIL；
 A04 无 2D 损耗分解时显示 NOT_VERIFIED。
-尚未纳入：3D Bmax、3D 收敛 Passes/ΔE，按 NOT_VERIFIED 显示。
+A14 已接入 AEDT profile：结果回传 `solve_quality = {passes, max_passes, status, converged}`。
+- Passes < 最大 Passes 且状态正常 → 已收敛 PASS；
+- Passes 达到上限（如 4/4）→ 需复核 NOT_VERIFIED（ΔE 未回传）；
+- 3D 结果表和 PDF 均显示 Passes/状态。
+- 实测：circular 2/4 passes → PASS；dd 4/4 passes → NOT_VERIFIED。
+3D Bmax 仍需图形会话下的 field calculator，暂未完成。
 
 ## 6. BP 出线 +Z 尝试（未通过，已回退）
 

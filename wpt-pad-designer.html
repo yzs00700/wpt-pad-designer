@@ -5017,6 +5017,7 @@ async function startSolve(){
   const secs=()=>Math.round((Date.now()-t0)/1000);
   const tick=()=>{ st.textContent='● 求解中… 开始 '+startStr+' · 已用 '+secs()+' s（首次 60–120 s；复用 AEDT 约 10–40 s；180 s 自动中止）'; };
   tick();
+  setStatusBar('2D 求解中…','');
   const timer=setInterval(tick,1000);
   $('solveBtn').disabled=true;
   solveGuard=setTimeout(()=>{ solveTimedOut=true; ctrl.abort(); },180000);
@@ -5048,6 +5049,7 @@ async function startSolve(){
     simDoneShow('仿真完成','2D · '+j.times.sec+' s · 已回填',false,10000);
     st.className=j.note?'stat busy':'stat on';
     st.textContent='✔ 求解完成 · 开始 '+j.times.start+' → 完成 '+j.times.end+' · 用时 '+j.times.sec+' s · '+j.case+(j.note?' · '+j.note:'');
+    setStatusBar('2D 完成 · L '+j.L.toFixed(2)+' µH','ok');
     state.fem=j;
     update(true);
     $('femView').style.display='flex';
@@ -5290,6 +5292,7 @@ async function startSolve3d(){
   setSimLock(true);
   update3dBtn();
   st.className='stat busy'; st.textContent='● 3D 任务提交中…';
+  setStatusBar('3D 任务提交中…','');
   state.fem3dInputs=d;
   try{
     const r=await fetch(API+'/solve3d',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -5297,6 +5300,7 @@ async function startSolve3d(){
     const j=await r.json();
     if(!r.ok||j.error) throw new Error(j.error||('HTTP '+r.status));
     job3d=j.id;
+    setStatusBar('3D 求解中 · '+job3d,'');
     setSolve2DDisabled(true);
     simStart('ANSYS 3D 求解中','实体绕组 · 涡流场 · 可中止',0,
       {abort:true, flow:(d.side||'both')==='both'||d.side==='compare'});
@@ -5424,10 +5428,12 @@ function poll3d(){
         $('stat3d').className='stat err';
         const why=(j.cancel_note&&/失联|页面/.test(j.cancel_note))?'（页面失联超时自动取消）':'';
         $('stat3d').textContent='■ 已中止'+why+' · 已终止 3D 子进程与 AEDT；可修改参数后重新仿真';
+        setStatusBar('3D 已中止','err');
         simDoneShow('已中止','3D 已停止，AEDT 已关闭',true,7000);
       }else{
         $('stat3d').className='stat err';
         $('stat3d').textContent='✖ 3D 求解失败 · '+(j.error||'未知错误');
+        setStatusBar('3D 求解失败 · 需复核','err');
         simDoneShow('3D 求解失败','见右栏状态',true,7000);
       }
       setSimLock(false);
@@ -5480,6 +5486,10 @@ function showAedtModel(au,on){
   });
 })();
 function vcClass(s){return s==='PASS'?'ok':(s==='WARN'?'warn':(s==='FAIL'?'err':''));}
+function setStatusBar(msg,dot){
+  const m=$('statusMsg'); if(m) m.textContent=msg;
+  const d=$('statusDot'); if(d) d.className='sdot '+(dot||'');
+}
 function renderVerdict(){
   const tb=$('vcTbl'); if(!tb) return;
   const d=state.last||{}, f3=state.fem3d||null, f2=state.fem||null, fem=f3||f2;
@@ -5560,7 +5570,14 @@ function renderVerdict(){
   add('A02','极限偏移 k',off>0.01||tilt>0.01?('偏移 '+off.toFixed(0)+' mm / '+tilt.toFixed(1)+'°'):'仅额定对中','≥0.25',
     'NOT_VERIFIED',off>0.01||tilt>0.01?'当前 3D 不建偏移/倾斜':'未做偏移扫描');
   /* A14 收敛 */
-  if(fem&&fem.converged!=null){
+  const sq=fem&&fem.solve_quality;
+  if(sq&&sq.converged!=null){
+    add('A14','收敛',sq.converged?'是':'否','是',sq.converged?'PASS':'FAIL',
+      'Passes '+(sq.passes==null?'—':sq.passes)+'/'+(sq.max_passes==null?'—':sq.max_passes)+' · '+(sq.status||''));
+  }else if(sq){
+    add('A14','收敛','需复核','是','NOT_VERIFIED',
+      'Passes '+(sq.passes==null?'—':sq.passes)+'/'+(sq.max_passes==null?'—':sq.max_passes)+' · ΔE 未回传');
+  }else if(fem&&fem.converged!=null){
     add('A14','收敛',fem.converged?'是':'否','是',fem.converged?'PASS':'FAIL','求解器回传');
   }else{
     add('A14','收敛','未回传','是','NOT_VERIFIED',f3?'3D 结果未含 Passes/ΔE':'无求解器证据');
@@ -5647,6 +5664,10 @@ function render3d(r){
       :'')+
     row('3D 引线修正',leadCorr==null?'—':'−'+leadCorr.toFixed(2)+' µH')+
     row('3D 求解时间',f(r.seconds)+' s')+
+    (r.solve_quality?row('3D 收敛',
+      (r.solve_quality.passes==null?'—':r.solve_quality.passes)+'/'+
+      (r.solve_quality.max_passes==null?'—':r.solve_quality.max_passes)+' passes · '+
+      (r.solve_quality.status||'—')+(r.solve_quality.converged?'（已收敛）':'（需复核）')):'')+
     row('3D 口径',r.case||'Maxwell 3D 涡流场')+
     (r.note?`<tr><td colspan="2" style="font-size:11px;color:#667;line-height:1.55">${esc(r.note)}</td></tr>`:'');
   $('stat3d').className='stat on';
@@ -5667,6 +5688,7 @@ function render3d(r){
     if(au&&au.errors&&au.errors.length) $('stat3d').textContent+=' · 图像导出失败：'+au.errors[0];
   }
   showAedtModel(au, true);
+  setStatusBar('3D 完成 · L '+f(r.L)+' µH · '+(r.side==='both'?'TX+RX':(r.side==='rx'?'RX':'TX')),'ok');
   renderVerdict();
 }
 async function cancel3d(){
@@ -5904,6 +5926,8 @@ function singleCoilReportHTML(d,fem3d,audit){
   const bpGeomRow=(fem3d&&fem3d.params&&fem3d.params.bpPitch)
     ?`<tr><td>BP 等节距 / 中心窗</td><td>${fem3d.params.bpPitch} mm · ${fem3d.params.turnsPerCoil} 匝/圈 × 2 · 中心窗 ${fem3d.params.bpCenterL} × ${fem3d.params.bpCenterW} mm</td></tr>`:'';
   const fem3dNote=(fem3d&&fem3d.note)?`<tr><td>3D 建模说明</td><td>${esc(fem3d.note)}</td></tr>`:'';
+  const convRow=(fem3d&&fem3d.solve_quality)
+    ?`<tr><td>3D 收敛</td><td>${fem3d.solve_quality.passes==null?'—':fem3d.solve_quality.passes}/${fem3d.solve_quality.max_passes==null?'—':fem3d.solve_quality.max_passes} passes · ${esc(fem3d.solve_quality.status||'')} · ${fem3d.solve_quality.converged?'已收敛':'需复核'}</td></tr>`:'';
   const auditRow=(audit&&audit.mesh_pct!=null)?`<tr><td>2D 严格网格</td><td>${audit.mesh_pct}% · L ${audit.L!=null?(+audit.L).toFixed(2):'—'} µH</td></tr>`:'';
   const geomUnv=Math.hypot(+(d.dx||0),+(d.dy||0))>1e-6||+(d.tilt||0)>1e-6;
   const coverRow=(fem3d&&fem3d.L!=null)?`<tr><td>3D 偏移/倾斜覆盖</td><td>${geomUnv?'未建模 · NOT_VERIFIED（本次 3D 仅额定对中）':'额定对中（dx=dy=0，tilt=0）'}</td></tr>`:'';
@@ -5979,6 +6003,7 @@ ${structSection}
 <table>
 ${fem3dRow||'<tr><td>3D Maxwell 自感 L</td><td>未运行</td></tr>'}
 ${bpGeomRow}
+${convRow}
 ${fem3dNote}
 ${coverRow}
 ${auditRow}
@@ -6113,6 +6138,7 @@ function reportHTML(d,fem,fem3d,audit){
   <tr><td>耦合 k</td><td class="num">${fem3d.k==null?'—':fem3d.k.toFixed(3)}</td><td>M/L（已扣外部引线）</td></tr>
   <tr><td>引线修正</td><td class="num">${fem3d.lead_corr==null?'—':'−'+fem3d.lead_corr.toFixed(2)+' µH'}</td><td>按 N² 近似扣减</td></tr>
   <tr><td>求解耗时</td><td class="num">${fem3d.seconds==null?'—':fem3d.seconds.toFixed(1)+' s'}</td><td>${esc(fem3d.case||'Maxwell 3D')}</td></tr>
+  ${fem3d.solve_quality?`<tr><td>收敛</td><td class="num">${fem3d.solve_quality.passes==null?'—':fem3d.solve_quality.passes}/${fem3d.solve_quality.max_passes==null?'—':fem3d.solve_quality.max_passes} passes</td><td>${fem3d.solve_quality.converged?'已收敛':'需复核'} · ${esc(fem3d.solve_quality.status||'')}</td></tr>`:''}
   ${fem3d.params&&fem3d.params.bpPitch?`<tr><td>BP 等节距 / 中心窗</td><td class="num">${fem3d.params.bpPitch} mm · ${fem3d.params.turnsPerCoil} 匝/圈×2</td><td>中心窗 ${fem3d.params.bpCenterL} × ${fem3d.params.bpCenterW} mm</td></tr>`:''}
   <tr><td>偏移/倾斜覆盖</td><td class="num">${(Math.hypot(+(d.dx||0),+(d.dy||0))>1e-6||+(d.tilt||0)>1e-6)?'未建模 · NOT_VERIFIED':'额定对中'}</td><td>当前 3D 仅建 dx=dy=0、tilt=0</td></tr>
   </tbody></table>
