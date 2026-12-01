@@ -263,6 +263,7 @@ body[data-theme="light"] .xparamBody{background:rgba(255,255,255,.97);box-shadow
 .tag{display:inline-block;padding:1px 7px;border-radius:99px;font-size:10px}
 .ok{background:rgba(25,224,138,.14);color:var(--brand)}
 .warn{background:rgba(245,185,59,.14);color:var(--warn)}
+.err{background:rgba(239,91,82,.14);color:var(--danger)}
 .bad{background:rgba(239,91,82,.14);color:var(--danger)}
 hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .tbl{width:100%;border-collapse:collapse;font-size:10.8px}
@@ -1263,6 +1264,16 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
   <aside class="res">
     <div class="warnbox" id="warnbox"></div>
     <div class="reshead"><b>设计结果</b><span>DESIGN SUMMARY</span></div>
+
+    <div class="rsec" id="verdictSec">
+      <div class="rsech">验收判定 <span id="vcTag" class="tag warn" style="margin-left:auto">未验证</span></div>
+      <div class="card" style="display:flex;align-items:center;gap:10px">
+        <div style="flex:1"><div class="k">总判定</div><div class="v" id="vcVerdict" style="font-size:20px">—</div></div>
+        <div class="u" id="vcSource" style="text-align:right;font-size:11px;color:var(--tx2);max-width:55%"></div>
+      </div>
+      <table class="tbl" id="vcTbl"></table>
+      <div class="note" id="vcIssues" style="margin-top:6px"></div>
+    </div>
 
     <div class="rsec">
       <div class="rsech">01 · 结果总览</div>
@@ -4369,7 +4380,7 @@ function update(preserveResults){
   state.last=d;
   if(window.WPTView) WPTView.update(d);
   if(!preserveResults){
-    state.fem=null; state.view='ana'; state.fem3d=null;
+    state.fem=null; state.view='ana'; state.fem3d=null; state.thermal=null; state.thermalSrc=null;
     $('fem').innerHTML=''; $('fem3d').innerHTML='';
     showAedtModel(null);
     const s3=$('stat3d'); if(s3){ s3.className='stat'; s3.textContent='参数已变化 · 3D 结果已清除'; }
@@ -4378,6 +4389,7 @@ function update(preserveResults){
     if($('fem3dGallery')) $('fem3dGallery').style.display='none';
     $('femView').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v==='ana'));
   }
+  renderVerdict();
   update3dBtn();
   if($('optScope')) applyScopeUI();
 }
@@ -4740,6 +4752,7 @@ function thermalLosses(d, src){
   return {coil:Math.max(0,+coil||0), alu:Math.max(0,+alu||0), fer:Math.max(0,+fer||0)};
 }
 function renderThermal(r, src){
+  state.thermal=r; state.thermalSrc=src;
   const st=$('thermalStat'), tb=$('thermalTbl'); if(!st||!tb) return;
   st.className='stat '+(r.plausible===false?'err':'on');
   st.textContent=(r.plausible===false?'✖ ':'✔ ')+'Icepak 温度筛查完成（'+src+' 单侧半模型 · 网格 '+(r.mesh_type||3)+'）· 最高 '+
@@ -4753,6 +4766,7 @@ function renderThermal(r, src){
     `<tr><td>网格</td><td>${r.mesh_type||3}（1粗 / 2标准 / 3细）</td><td>薄层必须细网格；粗网格会严重高估</td></tr>`+
     `<tr><td>模型口径</td><td>${r.thermal_note||'单侧半模型'}</td><td>不是 Icepak 全模型热签核</td></tr>`+
     `<tr><td>结论口径</td><td>${r.plausible?'合理筛查':'超出合理范围'}</td><td>单侧半模型，不是 Icepak 全模型热签核</td></tr>`;
+  renderVerdict();
 }
 async function pollThermal(){
   if(!thermalJob) return;
@@ -5431,6 +5445,99 @@ function showAedtModel(au,on){
     else showAedtModel(state.fem3d&&state.fem3d.audit,false);
   });
 })();
+function vcClass(s){return s==='PASS'?'ok':(s==='WARN'?'warn':(s==='FAIL'?'err':''));}
+function renderVerdict(){
+  const tb=$('vcTbl'); if(!tb) return;
+  const d=state.last||{}, f3=state.fem3d||null, f2=state.fem||null, fem=f3||f2;
+  const rows=[];
+  const add=(id,name,val,limit,status,ev)=>rows.push({id,name,val,limit,status,ev});
+  /* A01 耦合 k：必须 FEM，解析不计入 */
+  if(fem&&fem.k!=null){
+    const k=+fem.k;
+    add('A01','额定间隙 k',k.toFixed(3),'≥0.45',k>=0.45?'PASS':(k>=0.35?'WARN':'FAIL'),
+      (f3?'3D':'2D')+' · '+((f3?(f3.audit&&f3.audit.case_id):(f2.audit&&f2.audit.case_id))||'本次作业'));
+  }else{
+    add('A01','额定间隙 k','解析 '+((d.k!=null)?(+d.k).toFixed(3):'—'),'≥0.45','NOT_RUN','解析值不计入 FEM 验收');
+  }
+  /* A03 磁板饱和 */
+  if(f2&&f2.ferrite_bmax_mT!=null&&d.bs){
+    const rr=+f2.ferrite_bmax_mT/(+d.bs*1000);
+    add('A03','磁板 Bmax/Bs',rr.toFixed(2)+'（'+(+f2.ferrite_bmax_mT).toFixed(0)+' mT）','≤0.60',
+      rr<=0.6?'PASS':(rr<=0.8?'WARN':'FAIL'),'2D Maxwell Bmax / Bs='+(+d.bs).toFixed(2)+' T');
+  }else{
+    add('A03','磁板 Bmax/Bs','未回传','≤0.60','NOT_VERIFIED',f3?'3D 结果未含 Bmax 场值':'需 2D/3D Bmax');
+  }
+  /* A07/A08 热 */
+  const th=state.thermal;
+  if(th&&th.coil_max_C!=null){
+    const t=+th.coil_max_C;
+    add('A07','线圈热点',t.toFixed(1)+' °C','≤115 °C',t<=115?'PASS':(t<=125?'WARN':'FAIL'),
+      'Icepak '+state.thermalSrc+' · 网格 '+(th.mesh_type||3));
+  }else{
+    add('A07','线圈热点','未跑热','≤115 °C','NOT_RUN','需 Icepak（B级 130−15）');
+  }
+  if(th&&th.ferrite_max_C!=null&&th.aluminum_max_C!=null){
+    const t=Math.max(+th.ferrite_max_C,+th.aluminum_max_C);
+    add('A08','磁板/铝板最高',t.toFixed(1)+' °C','≤80 °C',t<=80?'PASS':(t<=100?'WARN':'FAIL'),
+      'Icepak '+state.thermalSrc);
+  }else{
+    add('A08','磁板/铝板最高','未跑热','≤80 °C','NOT_RUN','需 Icepak');
+  }
+  /* A10/A11/A12 系统解析 */
+  if(Number.isFinite(+d.vinRequired)&&Number.isFinite(+d.vinAvailable)&&+d.vinAvailable>0){
+    const rr=+d.vinRequired/+d.vinAvailable;
+    add('A10','所需/可用基波电压',rr.toFixed(2),'≤0.90',rr<=0.9?'PASS':(rr<=1.0?'WARN':'FAIL'),'解析 · 系统边界');
+  }else add('A10','所需/可用基波电压','—','≤0.90','NOT_RUN','缺系统参数');
+  if(Number.isFinite(+d.Jactual)&&Number.isFinite(+d.Jtarget)&&+d.Jtarget>0){
+    const rr=+d.Jactual/+d.Jtarget;
+    add('A11','电流密度/目标',rr.toFixed(2),'≤1.00',rr<=1.0?'PASS':(rr<=1.05?'WARN':'FAIL'),
+      '解析 · J='+(+d.Jactual).toFixed(1)+' A/mm²');
+  }else add('A11','电流密度/目标','—','≤1.00','NOT_RUN','缺 J 参数');
+  if(d.systemWindowFeasible!=null){
+    add('A12','绕组窗口可布置',d.systemWindowFeasible?'是':'否','是',d.systemWindowFeasible?'PASS':'FAIL','解析 · 窗口/线径');
+  }else add('A12','绕组窗口可布置','—','是','NOT_RUN','缺窗口参数');
+  /* A02 偏移 */
+  const off=Math.hypot(+(d.dx||0),+(d.dy||0)), tilt=+(d.tilt||0);
+  add('A02','极限偏移 k',off>0.01||tilt>0.01?('偏移 '+off.toFixed(0)+' mm / '+tilt.toFixed(1)+'°'):'仅额定对中','≥0.25',
+    'NOT_VERIFIED',off>0.01||tilt>0.01?'当前 3D 不建偏移/倾斜':'未做偏移扫描');
+  /* A14 收敛 */
+  if(fem&&fem.converged!=null){
+    add('A14','收敛',fem.converged?'是':'否','是',fem.converged?'PASS':'FAIL','求解器回传');
+  }else{
+    add('A14','收敛','未回传','是','NOT_VERIFIED',f3?'3D 结果未含 Passes/ΔE':'无求解器证据');
+  }
+  /* A15 证据 */
+  const hasEv=!!((f3&&f3.model_objects&&f3.model_objects.length)||(f2&&f2.audit&&f2.audit.case_id));
+  add('A15','证据完整',hasEv?'对象/工程清单已回传':'缺','全齐',hasEv?'PASS':'NOT_VERIFIED',
+    f3?((f3.audit&&f3.audit.case_id)||''):((f2&&f2.audit&&f2.audit.case_id)||''));
+  const hasFail=rows.some(x=>x.status==='FAIL');
+  const hasWarn=rows.some(x=>x.status==='WARN');
+  const hasMissing=rows.some(x=>x.status==='NOT_RUN'||x.status==='NOT_VERIFIED');
+  const verdict=hasFail?'FAIL':(hasMissing?'NOT_VERIFIED':(hasWarn?'WARN':'PASS'));
+  const tag=$('vcTag'), vv=$('vcVerdict'), src=$('vcSource'), iss=$('vcIssues');
+  if(tag){tag.textContent=verdict; tag.className='tag '+vcClass(verdict);}
+  if(vv){vv.textContent=verdict; vv.style.color=verdict==='PASS'?'var(--brand)':(verdict==='FAIL'?'var(--danger)':'var(--warn)');}
+  if(src) src.textContent=f3?('来源 3D · '+((f3.audit&&f3.audit.case_id)||'本次作业')+(f3.seconds?' · '+f3.seconds+' s':'')):(f2?('来源 2D · '+((f2.audit&&f2.audit.case_id)||'本次作业')):'来源：解析 / 未仿真');
+  tb.innerHTML='<tr><th>ID</th><th>指标</th><th>值</th><th>阈值</th><th>状态</th></tr>'+
+    rows.map(x=>`<tr><td>${x.id}</td><td>${x.name}</td><td>${x.val}</td><td>${x.limit}</td><td><span class="tag ${vcClass(x.status)}">${x.status}</span></td></tr>`).join('')+
+    `<tr><td colspan="5" style="font-size:11px;color:var(--tx2);line-height:1.5">证据：${rows.map(x=>x.id+' '+x.ev).join('；')}</td></tr>`;
+  const advice={
+    A01:'减小气隙 / 增大外径或磁板 / 改拓扑；重算 3D。',
+    A02:'补偏移/倾斜 FEM 或样机；当前不得据此判定抗偏移。',
+    A03:'增厚磁板或改高 Bs 材料；补 3D Bmax 场值。',
+    A07:'加散热筋/风量、减薄 TIM、降损耗；跑 Icepak 复核。',
+    A08:'增大铝板/散热面积；降低磁损/铝损。',
+    A10:'升母线电压/改调制/减匝数。',
+    A11:'增大铜截面/并绕/降电流。',
+    A12:'增大外壳或减小线径/匝数。',
+    A14:'检查网格/收敛设置；未收敛不得签核。',
+    A15:'补跑 2D/3D 并保留 job/对象清单。'
+  };
+  const vcRank={FAIL:0,WARN:1,NOT_VERIFIED:2,NOT_RUN:3};
+  const top=rows.filter(x=>x.status!=='PASS').sort((a,b)=>{const ra=vcRank[a.status],rb=vcRank[b.status];return (ra==null?9:ra)-(rb==null?9:rb);}).slice(0,3);
+  if(iss) iss.innerHTML=top.length?('<b>Top 问题：</b>'+top.map(x=>`${x.id} ${x.name}=${x.val}（${x.status}）→ ${advice[x.id]||'需补证据/复核'}`).join('<br>')):
+    '<b>无阻塞项。</b> 仍以样机实测为准。';
+}
 function render3d(r){
   state.fem3d=r;
   const f=v=>v==null?'—':(+v).toFixed(2);
@@ -5496,6 +5603,7 @@ function render3d(r){
     if(au&&au.errors&&au.errors.length) $('stat3d').textContent+=' · 图像导出失败：'+au.errors[0];
   }
   showAedtModel(au, true);
+  renderVerdict();
 }
 async function cancel3d(){
   const id=job3d;
@@ -5731,6 +5839,9 @@ function singleCoilReportHTML(d,fem3d,audit){
   const auditRow=(audit&&audit.mesh_pct!=null)?`<tr><td>2D 严格网格</td><td>${audit.mesh_pct}% · L ${audit.L!=null?(+audit.L).toFixed(2):'—'} µH</td></tr>`:'';
   const geomUnv=Math.hypot(+(d.dx||0),+(d.dy||0))>1e-6||+(d.tilt||0)>1e-6;
   const coverRow=(fem3d&&fem3d.L!=null)?`<tr><td>3D 偏移/倾斜覆盖</td><td>${geomUnv?'未建模 · NOT_VERIFIED（本次 3D 仅额定对中）':'额定对中（dx=dy=0，tilt=0）'}</td></tr>`:'';
+  const vcState=$('vcVerdict')?$('vcVerdict').textContent:'NOT_VERIFIED';
+  const vcIssue=$('vcIssues')?($('vcIssues').innerText||$('vcIssues').textContent||'').replace(/\s*\n+\s*/g,'；'):'';
+  const vcBlock=`<p class="note"><b>验收判定：${esc(vcState)}</b>${vcIssue?'；'+esc(vcIssue):''}</p>`;
   /* 结构组成：只列左侧实际安装的层 */
   const layers=[];
   if(d.insOn) layers.push('绝缘层');
@@ -5776,6 +5887,7 @@ ${mos.map(o=>`<tr><td>${esc(o.name)}</td><td>${esc(o.material||'—')}</td><td>$
 </style></head><body>
 <h1>${esc(name)} · ${sideName}参数报告</h1>
 <div class="meta">WPT Pad Designer · 生成时间 ${now} · 结构：${combo}</div>
+${vcBlock}
 <h2>1. 线圈几何</h2>
 <table>
 <tr><td>线圈形状 / 类型</td><td>${shapeName} · ${sideName}</td></tr>
@@ -5822,6 +5934,9 @@ function reportHTML(d,fem,fem3d,audit){
   const topoSvg=(document.querySelector('.topoCard[data-topo="'+d.topo+'"] svg')||{}).outerHTML||'';
   const bad=d.checks.filter(c=>!c.ok);
   const verdict=!d.systemFeasible?['系统边界不可实现 · 不可签核','bad']:(bad.length===0?['符合工程筛查条件','ok']:(bad.length<=2?['工程筛查 · 待优化 '+bad.length+' 项','warn']:['不符合工程筛查','bad']));
+  const vcState=$('vcVerdict')?$('vcVerdict').textContent:'NOT_VERIFIED';
+  const vcIssue=$('vcIssues')?($('vcIssues').innerText||$('vcIssues').textContent||'').replace(/\s*\n+\s*/g,'；'):'';
+  const vcPdf=`<div class="verdict ${vcState==='PASS'?'ok':(vcState==='FAIL'?'bad':'warn')}"><b>验收判定：${esc(vcState)}</b>${vcIssue?'<br>'+esc(vcIssue):''}</div>`;
   const dev=(f,a)=>(f==null||!a)?'—':((100*(f-a)/a>=0?'+':'')+(100*(f-a)/a).toFixed(1)+'%');
   const useFem=!!(fem&&state.view==='fem');
   const vL=useFem?fem.L:d.L, vM=useFem?fem.M:d.M, vK=useFem?fem.k:d.k;
@@ -6075,6 +6190,7 @@ ul.limits{margin:2mm 0 0 5mm;padding:0;font-size:8.8pt;color:#5b6877;line-height
   ${kpi(d.systemFeasible?d.dTfin.toFixed(0):'—','℃','温升筛查（非Icepak）')}
   ${kpi(d.stack.toFixed(1),'mm','单板总厚')}
 </div>
+${vcPdf}
 <div class="verdict ${verdict[1]}"><b>合规结论：${verdict[0]}。</b>共 ${d.checks.length} 项校核，通过 ${d.checks.length-bad.length} 项${bad.length?'，未通过：'+bad.map(c=>esc(c.n)).join('、'):''}。判定为工程自检，不等同第三方认证。</div>
 <ul class="sum">
   <li>在 ${d.P} W、${d.gap} mm 间隙、${(d.freq/1000).toFixed(0)} kHz 下，线圈-线圈效率 <b>${d.etaCoil.toFixed(1)}%</b>，系统效率 ${d.etaSys.toFixed(1)}%，两端损耗合计 ${d.Ploss.toFixed(0)} W。</li>

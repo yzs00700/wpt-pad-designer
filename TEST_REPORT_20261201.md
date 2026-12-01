@@ -64,7 +64,37 @@
 - DD 修复 `WIRE_D` 后的新结果与旧 JSON 差异很大（旧 JSON 是修复前/旧几何），以新跑结果为准。
 - circular/dd 的基准 JSON 已更新；后续改 3D 代码必须重跑，`--check` 会报 STALE。
 
-## 5. 未完成
+## 5. 验收判定卡片（B2-lite）
+
+右栏顶部新增“验收判定”卡，规则：
+
+- 总判定优先级：`FAIL > NOT_VERIFIED > WARN > PASS`
+- 没有 FEM 结果时，A01 只能是 `NOT_RUN`，不得用解析 k 判 PASS
+- 缺 job/对象清单/收敛/热结果 → 对应项 `NOT_VERIFIED` 或 `NOT_RUN`
+- 每项带阈值、值、来源（2D/3D/Icepak/解析）和证据；Top 问题按 FAIL → WARN → NOT_VERIFIED 排序
+- PDF 单线圈报告与完整报告已带入同一判定与 Top 问题
+
+当前 3 kW BP 拼块 3D 的页面判定：
+
+| ID | 指标 | 值 | 状态 |
+|---|---|---|---|
+| A01 | 额定间隙 k | 0.439 | WARN |
+| A10 | 所需/可用基波电压 | 2.01 | FAIL |
+| A11 | 电流密度/目标 | 0.88 | PASS |
+| A12 | 绕组窗口 | 是 | PASS |
+| A02 | 极限偏移 k | 仅额定对中 | NOT_VERIFIED |
+| A03 | 磁板 Bmax/Bs | 3D 未回传 | NOT_VERIFIED |
+| A07/A08 | 热 | 未跑 | NOT_RUN |
+| A14 | 收敛 | 未回传 | NOT_VERIFIED |
+| A15 | 证据 | 对象清单已回传 | PASS |
+
+总判定 **FAIL**，Top 问题第一条为 A10 基波电压不足（2.01×），符合页面既有“系统边界不可实现”的结论。
+未跑仿真时总判定为 **NOT_VERIFIED**，不会出 PASS。
+
+尚未纳入：A04 铝损占比、A05 Rac/Rdc、A06 线圈效率、A09 散热器接触温度、A13 ICNIRP；
+3D Bmax、3D 收敛 Passes/ΔE 也尚未回传，均按 NOT_VERIFIED/NOT_RUN 显示。
+
+## 6. 未完成
 
 - DDQ 3D 仍未支持，不得用 2D/示意冒充。
 - 3D 偏移/倾斜仍为 NOT_VERIFIED。
