@@ -114,8 +114,10 @@
         rectSpiral(mesh, wC, dC, halfN, cw, -(gapC / 2 + wC / 2), 0, y0, y1, xf);
         if (qmesh) {
           var wQ = L * 0.52, dQ = (W - gapC) / 2, zQ = (gapC / 2 + dQ / 2);
-          rectSpiral(qmesh, wQ, dQ, halfN, cw * 0.92, 0, zQ, y0 + 0.8, y1 - 0.8, xf);
-          rectSpiral(qmesh, wQ, dQ, halfN, cw * 0.92, 0, -zQ, y0 + 0.8, y1 - 0.8, xf);
+          var qh = Math.max(1.2, (y1 - y0) * 0.55);
+          var qLayer0 = y1 + 0.6, qLayer1 = qLayer0 + qh;
+          rectSpiral(qmesh, wQ, dQ, halfN, cw * 0.92, 0, zQ, qLayer0, qLayer1, xf);
+          rectSpiral(qmesh, wQ, dQ, halfN, cw * 0.92, 0, -zQ, qLayer0, qLayer1, xf);
         }
       } else {
         var wD = (L - gapC) / 2, dD = W * 0.80;
@@ -124,12 +126,12 @@
       }
       var lo = Math.min(16, (d.Dhous - (d.ddW || d.OD)) / 2 + 6);
       if (ddType === 'bp') {
-        /* 与 3D 引线一致：外圈两端在 -Y；内圈两端抬到绕组上表面，左右分开跨过外圈后从 +Y 出线 */
+        /* 上一版布局：外圈端部在 -Y，内圈两端在 +Y；只把外圈外端改成 +Z 竖直出线。 */
         var hw = bpWD / 2, stub = bpWD * 2.0;
         function boxXZ(x0, x1, z0, z1, ya, yb) {
           addPrism(mesh, ensureCCW([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]), ya, yb, xf);
         }
-        /* 3D 只画端子短头，完整引线走向见俯视对位图（避免长引线在透视下看起来交叉/悬空） */
+        /* 已跑通版本：外圈外端在 -Y 平出，内端在下方回线；内圈两端 +Y 抬高出线 */
         boxXZ(-hw, hw, -boO - stub, -boO + hw, bpY0, bpY1);
         var yDn1 = bpY0 - Math.max(0.5, bpWD * 0.35), yDn0 = yDn1 - bpWD * 0.9;
         boxXZ(-hw, hw, -boI - stub, -boI + hw, yDn0, yDn1);
@@ -140,11 +142,25 @@
         boxXZ(-hw, hw, biO - hw, biO + stub, yUp0, yUp1);
         boxXZ(-hw, hw, biO - hw, biO + hw, bpY1, yUp0);
       } else {
-        addRadial(mesh, L * 0.32, L * 0.5 + lo, 0.12, cw, y0, y1, xf);
-        addRadial(mesh, L * 0.32, L * 0.5 + lo, Math.PI - 0.12, cw, y0, y1, xf);
+        /* DD：每个 D 线圈两根引线都从线圈上侧（-Z，画面远端）平行引出 */
+        var edge = -W * 0.5 - lo;
+        [-(gapC / 2 + wD / 2), (gapC / 2 + wD / 2)].forEach(function (cx) {
+          [-1, 1].forEach(function (s) {
+            var x = cx + s * wD * 0.28;
+            addPrism(mesh, ensureCCW([[x - cw / 2, -dD / 2], [x + cw / 2, -dD / 2],
+              [x + cw / 2, edge], [x - cw / 2, edge]]), y0, y1, xf);
+          });
+        });
         if (ddType === 'ddq' && qmesh) {
-          addRadial(qmesh, W * 0.30, W * 0.5 + lo, Math.PI / 2 - 0.12, cw * 0.92, y0, y1, xf);
-          addRadial(qmesh, W * 0.30, W * 0.5 + lo, -Math.PI / 2 + 0.12, cw * 0.92, y0, y1, xf);
+          /* Q：第二层（蓝），引线从线圈下侧（+Z，画面近端）平行引出 */
+          var qEdge = W * 0.5 + lo;
+          [zQ, -zQ].forEach(function (cz) {
+            [-1, 1].forEach(function (s) {
+              var x = s * wQ * 0.28;
+              addPrism(qmesh, ensureCCW([[x - cw * 0.46, cz + dQ / 2], [x + cw * 0.46, cz + dQ / 2],
+                [x + cw * 0.46, qEdge], [x - cw * 0.46, qEdge]]), qLayer0, qLayer1, xf);
+            });
+          });
         }
       }
       return;

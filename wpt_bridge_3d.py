@@ -960,14 +960,15 @@ def build_and_solve_rect_3d(q):
             except Exception:
                 pass
 
-        def make_coil(tagc, z, up=True, ao=None, bo=None, ai=None, bi=None, turns=None, sgn=-1):
+        def make_coil(tagc, z, up=True, ao=None, bo=None, ai=None, bi=None, turns=None, sgn=-1, lx=None):
             """连续矩形平面螺旋（外→内），圆截面铜线 + 两端径向引线。
-            sgn=-1 引线朝 -Y，sgn=+1 朝 +Y（BP 内外圈分开走线）。"""
+            sgn=-1 引线朝 -Y，sgn=+1 朝 +Y；lx 控制 +Y 引线的左右偏移。"""
             turns = max(1, int(turns if turns is not None else N))
             ao = A_OUT if ao is None else ao
             bo = B_OUT if bo is None else bo
             ai = A_IN if ai is None else ai
             bi = B_IN if bi is None else bi
+            LX = 2.2 * WIRE_D if lx is None else float(lx)
             steps = max(180, int(turns * 56))
             a0 = (math.pi / 2.0 if sgn > 0 else -math.pi / 2.0)
             pts = []
@@ -997,8 +998,7 @@ def build_and_solve_rect_3d(q):
                                      name=tagc + "_return_in", material="copper")
                 parts = [arc, l1, via, ret]
             else:
-                # 内圈：两端抬高到 z_up，左右分开（x=±LX）跨过外圈后出到 +Y 边界
-                LX = 2.2 * WIRE_D
+                # 两端抬高到 z_up，左右分开（x=±LX）跨过外圈后出到 +Y 边界
                 z_up = z + COIL_H3 / 2.0 + WIRE_D * 1.1
                 vo1 = mdl.create_box(origin=[-WIRE_D / 2.0, bo - WIRE_D / 2.0, z],
                                      sizes=[WIRE_D, WIRE_D, z_up - z],
@@ -1030,7 +1030,6 @@ def build_and_solve_rect_3d(q):
                         if abs(cc[1] + rb) < 0.6 and abs(cc[0]) < WIRE_D:
                             faces.append((f.id, cc, f.normal, "term"))
                     else:
-                        LX = 2.2 * WIRE_D
                         if abs(cc[1] - rb) < 0.6 and min(abs(cc[0] - LX), abs(cc[0] + LX)) < 0.6:
                             faces.append((f.id, cc, f.normal, "term"))
                 except Exception:
@@ -1233,12 +1232,12 @@ def build_and_solve_rect_3d(q):
             "seconds": round(time.time() - t0, 1),
             "note": ("3D BP 等节距模型：外/内各 %d 匝，节距 %.2f mm，中心窗 %.1f×%.1f mm；%s；L 矩阵 nH→µH。" %
                      (NT, BP_PITCH, BP_HOLE_L, BP_HOLE_W,
-                      ("磁板按 %d 块独立拼块（%.2f mm 拼缝）%s" % (len(fer_names_tx) + len(fer_names_rx), float(q.get("gapTile") or 0), "；PI 按空气等效（未建实体）" if skip_pi_3d else ""))
+                      ("磁板按 %d 块独立拼块（%.2f mm 拼缝）%s" % (len(fer_names_tx) + len(fer_names_rx), float(q.get("gapTile") or 0), "；PI/TIM 按空气等效（未建实体）" if skip_pi_3d else ""))
                       if (fer_names_tx or fer_names_rx) else "磁板按整块，拼缝未建模"))
                     if BP else
                     ("3D %s平面螺旋模型：%s，%d 匝连续圆线（等效铜径 %.2f mm），两端径向引线；L 矩阵 nH→µH；外部引线按 N² 修正；%s。" %
                      (shape_cn, side_cn, N, WIRE_D,
-                      ("磁板按 %d 块独立拼块（%.2f mm 拼缝）%s" % (len(fer_names_tx) + len(fer_names_rx), float(q.get("gapTile") or 0), "；PI 按空气等效（未建实体）" if skip_pi_3d else ""))
+                      ("磁板按 %d 块独立拼块（%.2f mm 拼缝）%s" % (len(fer_names_tx) + len(fer_names_rx), float(q.get("gapTile") or 0), "；PI/TIM 按空气等效（未建实体）" if skip_pi_3d else ""))
                       if (fer_names_tx or fer_names_rx) else "磁板按整块，拼缝未建模")),
         }
     finally:
