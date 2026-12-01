@@ -5542,6 +5542,19 @@ function renderVerdict(){
     const tt=Math.max(Number.isFinite(+d.finT)?+d.finT:-999,Number.isFinite(+d.aluT)?+d.aluT:-999);
     add('A09','散热器/铝板表面',tt.toFixed(1)+' °C','≤70 °C',tt<=70?'PASS':(tt<=80?'WARN':'FAIL'),'解析 · 温升筛查');
   }else add('A09','散热器/铝板表面','—','≤70 °C','NOT_RUN','缺温度');
+  if(f2&&f2.alu_loss_total!=null&&(f2.stranded_loss_tx!=null||f2.stranded_loss_rx!=null)){
+    const alu=+f2.alu_loss_total||0, cu=(+f2.stranded_loss_tx||0)+(+f2.stranded_loss_rx||0);
+    const core=Array.isArray(f2.core_loss_total_range_W)?(+f2.core_loss_total_range_W[0]||0):(+f2.core_loss_total||0);
+    const tot=alu+cu+core;
+    if(tot>0){
+      const rr=100*alu/tot;
+      add('A04','铝板涡流损耗占比',rr.toFixed(1)+' %','≤10 %',rr<=10?'PASS':(rr<=20?'WARN':'FAIL'),'2D Maxwell SolidLoss');
+    }else add('A04','铝板涡流损耗占比','—','≤10 %','NOT_VERIFIED','损耗数据为 0');
+  }else add('A04','铝板涡流损耗占比','未回传','≤10 %','NOT_VERIFIED','需 2D/3D 损耗分解');
+  if(Number.isFinite(+d.B300)){
+    const bb=+d.B300;
+    add('A13','30 cm 磁场',bb.toFixed(0)+' µT','≤27 µT',bb<=27?'PASS':(bb<=30?'WARN':'FAIL'),'解析 · 偶极子 30 cm');
+  }else add('A13','30 cm 磁场','—','≤27 µT','NOT_RUN','缺 EMF 参数');
   /* A02 偏移 */
   const off=Math.hypot(+(d.dx||0),+(d.dy||0)), tilt=+(d.tilt||0);
   add('A02','极限偏移 k',off>0.01||tilt>0.01?('偏移 '+off.toFixed(0)+' mm / '+tilt.toFixed(1)+'°'):'仅额定对中','≥0.25',
@@ -5574,6 +5587,8 @@ function renderVerdict(){
     A05:'增加股数/减小单丝直径/改绞合；复核 Litz 选型。',
     A06:'降铜损/铝损或提高耦合；复核线圈效率。',
     A09:'增大铝板/散热筋/风量；复核接触热阻。',
+    A04:'增厚/加大铝板、优化线圈-铝板距离；补 3D J 图。',
+    A13:'加屏蔽、增大距离或降电流；按 IEC 62233 实测。',
     A07:'加散热筋/风量、减薄 TIM、降损耗；跑 Icepak 复核。',
     A08:'增大铝板/散热面积；降低磁损/铝损。',
     A10:'升母线电压/改调制/减匝数。',

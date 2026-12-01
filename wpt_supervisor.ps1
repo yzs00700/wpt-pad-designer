@@ -22,7 +22,7 @@ while ($true) {
     Write-Log 'bridge down -> start'
     Start-Process -FilePath $py `
       -ArgumentList ('"{0}"' -f (Join-Path $dir 'wpt_bridge.py')) `
-      -WorkingDirectory $dir -WindowStyle Minimized
+      -WorkingDirectory $dir -WindowStyle Hidden
     Start-Sleep -Seconds 8
   }
   Start-Sleep -Seconds 4

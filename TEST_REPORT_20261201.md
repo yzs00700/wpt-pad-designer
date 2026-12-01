@@ -91,10 +91,10 @@
 总判定 **FAIL**，Top 问题第一条为 A10 基波电压不足（2.01×），符合页面既有“系统边界不可实现”的结论。
 未跑仿真时总判定为 **NOT_VERIFIED**，不会出 PASS。
 
-已补入 A05 Rac/Rdc、A06 线圈效率、A09 散热器/铝板表面温度（解析口径）。
-当前 3 kW 工况：A05=2.18 FAIL、A06=90.7% WARN、A09=44.0 °C PASS。
-尚未纳入：A04 铝损占比、A13 ICNIRP；3D Bmax、3D 收敛 Passes/ΔE 未回传，
-按 NOT_VERIFIED/NOT_RUN 显示。
+已补入 A04 铝损占比、A05 Rac/Rdc、A06 线圈效率、A09 散热器/铝板表面温度、A13 30 cm 磁场。
+当前 3 kW 工况：A05=2.18 FAIL、A06=90.7% WARN、A09=44.0 °C PASS、A13=38 µT FAIL；
+A04 无 2D 损耗分解时显示 NOT_VERIFIED。
+尚未纳入：3D Bmax、3D 收敛 Passes/ΔE，按 NOT_VERIFIED 显示。
 
 ## 6. BP 出线 +Z 尝试（未通过，已回退）
 
