@@ -51,5 +51,13 @@
 - AEDT 报 `Failed to create boundary CoilTerminal C_tx_L_0`。
 - 第二层 Q 与 D 的端子/几何干涉；已回退，DDQ 只保留分层预览，DD/BP 3D 恢复已验证路径。
 
+## 4.3 B11 材料库 v1
+- 新增 `materials.json`（13 项）与 `GET /materials.json` 端点。
+- 页面下拉重建为 13 项；PC95 选中显示 `μ3300 · Bs 0.53 T`。
+- 材料说明：`缺 Pv/Steinmetz 曲线 → 铁损 NOT_VERIFIED`。
+- 验收卡新增 B11 行：`缺 Pv/Steinmetz / NOT_VERIFIED`。
+- 0 console error。
+- 未完成：Pv 曲线插值、温度相关 Bs/μ、叠片系数修正；当前 2D/3D 仍用标量 `loss_rel` 初选。
+
 ## 5. 控制台
 - 页面加载、开关磁场、进度条测试、记忆保存/锁定/加载：0 console error。

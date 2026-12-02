@@ -1133,6 +1133,20 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if path == "/materials.json":
+            mf = os.path.join(os.path.dirname(os.path.abspath(__file__)), "materials.json")
+            try:
+                with open(mf, "rb") as fh:
+                    body = fh.read()
+            except Exception:
+                return self._json({"error": "materials.json missing"}, 404)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self._cors()
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path == "/health":
             return self._json({"ok": True, "busy": LOCK.locked() or JOB_ACTIVE,
                                "job_active": JOB_ACTIVE,

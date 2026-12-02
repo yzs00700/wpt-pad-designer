@@ -1071,6 +1071,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           <option value="air">未安装（空气）</option>
         </select>
         <div class="note" id="ferOffNote" style="display:none">未安装磁芯：磁板、拼块与拼缝参数不参与计算，2D/3D 不显示磁板。</div>
+        <div class="note" id="ferMatData" style="margin-top:6px"></div>
       </div>
 
       <div id="ferDimsWrap">
@@ -3566,7 +3567,7 @@ const LITZ_STEPS=[50,75,100,125,150,200,250,300,350,400,450,500,600,700,800,1000
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 
 /* 磁板材料库：mu 相对磁导率 / bs 饱和磁密 T / rho kg·m⁻³ / loss 相对损耗系数 */
-const FER_MAT={
+let FER_MAT={
   pc95:{n:'TDK PC95',mu:3300,bs:0.53,rho:4800,loss:1.00,tip:'85 kHz 大功率首选，损耗最低'},
   pc47:{n:'TDK PC47',mu:4400,bs:0.53,rho:4800,loss:1.15,tip:'磁导率更高，饱和磁密与 PC95 相同'},
   n97 :{n:'Ferroxcube 3C97',mu:3000,bs:0.53,rho:4800,loss:0.92,tip:'100 kHz 以上低损耗'},
@@ -3574,6 +3575,21 @@ const FER_MAT={
   amor:{n:'铁基非晶 1K101',mu:12000,bs:1.50,rho:7180,loss:3.20,tip:'μ 高但高频损耗大，必须薄带叠片+绝缘'},
   air :{n:'未安装（空气）',mu:1,bs:1e9,rho:1.2,loss:1.0,tip:'未安装磁芯/屏蔽，按空气处理'}
 };
+window.WPT_MATERIALS={};
+function applyMaterials(data){
+  const arr=(data&&data.materials)||[];
+  if(!arr.length) return;
+  arr.forEach(x=>{
+    window.WPT_MATERIALS[x.id]=x;
+    FER_MAT[x.id]={n:x.name,mu:x.mu_i_25,bs:x.Bs_25,rho:x.density,loss:x.loss_rel||1,
+      tip:x.tip||'',data_complete:!!x.data_complete,source:x.source||''};
+  });
+  const sel=document.getElementById('ferMat'); if(!sel) return;
+  const cur=sel.value;
+  sel.innerHTML=arr.map(x=>`<option value="${x.id}">${x.name} · μ${x.mu_i_25} · Bs ${x.Bs_25} T</option>`).join('');
+  if(arr.some(x=>x.id===cur)) sel.value=cur;
+  if(typeof update==='function') update();
+}
 /* 铝板材料库：sig 电导率 S/m / k 导热 W·m⁻¹K⁻¹ / rho kg·m⁻³ */
 const ALU_MAT={
   '1060':{n:'1060 纯铝',sig:3.55e7,k:234,rho:2705},
@@ -4675,6 +4691,8 @@ function syncFerUI(){
   const modeSel=$('ferModeSel'); if(modeSel)[...modeSel.children].forEach(b=>{b.classList.toggle('on',b.dataset.v===mode);b.disabled=!on;});
   const shapeSel=$('ferShapeSel'); if(shapeSel)[...shapeSel.children].forEach(b=>{b.classList.toggle('on',b.dataset.v===shape);b.disabled=!on;});
   if($('ferAuto')) $('ferAuto').disabled=!on;
+  const md=$('ferMatData'), fm=window.WPT_MATERIALS&&window.WPT_MATERIALS[$('ferMat').value];
+  if(md) md.textContent=fm?('材料数据：'+fm.source+' · '+(fm.data_complete?'字段完整':'缺 Pv/Steinmetz 曲线 → 铁损 NOT_VERIFIED')):'';
   if($('ferSize')) $('ferSize').disabled=!on||auto;
   if(on){
     $('tfv').textContent=$('tf').value+' mm';
@@ -5776,6 +5794,11 @@ function renderVerdict(){
   const hasEv=!!((f3&&f3.model_objects&&f3.model_objects.length)||(f2&&f2.audit&&f2.audit.case_id));
   add('A15','证据完整',hasEv?'对象/工程清单已回传':'缺','全齐',hasEv?'PASS':'NOT_VERIFIED',
     f3?((f3.audit&&f3.audit.case_id)||''):((f2&&f2.audit&&f2.audit.case_id)||''));
+  const fm=window.WPT_MATERIALS&&window.WPT_MATERIALS[d.ferMat];
+  if(fm&&d.ferOn!==false){
+    add('B11','材料数据',fm.data_complete?'完整':'缺 Pv/Steinmetz','完整',
+      fm.data_complete?'PASS':'NOT_VERIFIED',(fm.source||'')+(fm.data_complete?'':' → 铁损 NOT_VERIFIED'));
+  }
   const hasFail=rows.some(x=>x.status==='FAIL');
   const hasWarn=rows.some(x=>x.status==='WARN');
   const hasMissing=rows.some(x=>x.status==='NOT_RUN'||x.status==='NOT_VERIFIED');
@@ -7570,6 +7593,7 @@ $('cmpModal').addEventListener('click',e=>{ if(e.target.id==='cmpModal') $('cmpM
   if(f.checked&&window.WPTView) WPTView.setField(true);
 })();
 update();
+fetch('/materials.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(d) applyMaterials(d); }).catch(()=>{});
 
 </script>
 </body>

@@ -1,0 +1,137 @@
+{
+  "schema": "wpt-ferrite-v1",
+  "version": "2026-12-02",
+  "note": "初选材料库。data_complete=false 表示缺厂家 Pv/Steinmetz 曲线或温度相关 Bs/μ，铁损与饱和判定必须标 NOT_VERIFIED。",
+  "materials": [
+    {
+      "id": "pc95", "name": "TDK PC95", "vendor": "TDK", "category": "MnZn",
+      "mu_i_25": 3300, "mu_i_100": 3000, "Bs_25": 0.53, "Bs_100": 0.41,
+      "Br": 0.12, "Hc": 12, "Tc": 215,
+      "rho_e": null, "density": 4800, "k_th": 4.0, "cp": 750,
+      "stacking_factor": 1.0, "lam_mm": 0, "freq_opt": [50000, 200000], "t_max_op": 120,
+      "tile_sizes": [100, 150, 200], "loss_rel": 1.00,
+      "steinmetz": null, "pv_curve": null, "data_complete": false,
+      "source": "TDK datasheet (Pv/B-H curves pending)", "tip": "85 kHz 大功率首选，损耗低；Pv 曲线待录入"
+    },
+    {
+      "id": "pc47", "name": "TDK PC47", "vendor": "TDK", "category": "MnZn",
+      "mu_i_25": 4400, "mu_i_100": 4000, "Bs_25": 0.53, "Bs_100": 0.41,
+      "Br": 0.13, "Hc": 14, "Tc": 230,
+      "rho_e": null, "density": 4800, "k_th": 4.0, "cp": 750,
+      "stacking_factor": 1.0, "lam_mm": 0, "freq_opt": [50000, 200000], "t_max_op": 120,
+      "tile_sizes": [100, 150, 200], "loss_rel": 1.15,
+      "steinmetz": null, "pv_curve": null, "data_complete": false,
+      "source": "TDK datasheet (Pv/B-H curves pending)", "tip": "μ 更高，饱和磁密与 PC95 同级；Pv 待录入"
+    },
+    {
+      "id": "n97", "name": "Ferroxcube 3C97", "vendor": "Ferroxcube", "category": "MnZn",
+      "mu_i_25": 3000, "mu_i_100": 2700, "Bs_25": 0.53, "Bs_100": 0.41,
+      "Br": 0.12, "Hc": 11, "Tc": 215,
+      "rho_e": null, "density": 4800, "k_th": 4.0, "cp": 750,
+      "stacking_factor": 1.0, "lam_mm": 0, "freq_opt": [100000, 300000], "t_max_op": 120,
+      "tile_sizes": [100, 150, 200], "loss_rel": 0.92,
+      "steinmetz": null, "pv_curve": null, "data_complete": false,
+      "source": "Ferroxcube datasheet (Pv pending)", "tip": "100 kHz 以上低损耗；Pv 待录入"
+    },
+    {
+      "id": "3c95", "name": "Ferroxcube 3C95", "vendor": "Ferroxcube", "category": "MnZn",
+      "mu_i_25": 3000, "mu_i_100": 2700, "Bs_25": 0.53, "Bs_100": 0.41,
+      "Br": 0.12, "Hc": 11, "Tc": 215,
+      "rho_e": null, "density": 4800, "k_th": 4.0, "cp": 750,
+      "stacking_factor": 1.0, "lam_mm": 0, "freq_opt": [50000, 200000], "t_max_op": 120,
+      "tile_sizes": [100, 150, 200], "loss_rel": 0.86,
+      "steinmetz": null, "pv_curve": null, "data_complete": false,
+      "source": "Ferroxcube datasheet (Pv pending)", "tip": "85 kHz 与 PC95 并列候选；Pv 待录入"
+    },
+    {
+      "id": "3c94", "name": "Ferroxcube 3C94", "vendor": "Ferroxcube", "category": "MnZn",
+      "mu_i_25": 2300, "mu_i_100": 2100, "Bs_25": 0.50, "Bs_100": 0.39,
+      "Br": 0.11, "Hc": 12, "Tc": 220,
+      "rho_e": null, "density": 4800, "k_th": 4.0, "cp": 750,
+      "stacking_factor": 1.0, "lam_mm": 0, "freq_opt": [100000, 300000], "t_max_op": 120,
+      "tile_sizes": [100, 150, 200], "loss_rel": 1.00,
+      "steinmetz": null, "pv_curve": null, "data_complete": false,
+      "source": "Ferroxcube datasheet (Pv pending)", "tip": "100–300 kHz 通用；Pv 待录入"
+    },
+    {
+      "id": "pc200", "name": "TDK PC200", "vendor": "TDK", "category": "MnZn",
+      "mu_i_25": 2500, "mu_i_100": 2300, "Bs_25": 0.53, "Bs_100": 0.42,
+      "Br": 0.12, "Hc": 10, "Tc": 240,
+      "rho_e": null, "density": 4800, "k_th": 4.0, "cp": 750,
+      "stacking_factor": 1.0, "lam_mm": 0, "freq_opt": [100000, 500000], "t_max_op": 140,
+      "tile_sizes": [100, 150, 200], "loss_rel": 0.82,
+      "steinmetz": null, "pv_curve": null, "data_complete": false,
+      "source": "TDK datasheet (Pv pending)", "tip": "高温低损；Pv/温度曲线待录入"
+    },
+    {
+      "id": "smc", "name": "软磁复合材料板 μ250", "vendor": "SMC", "category": "SMC",
+      "mu_i_25": 250, "mu_i_100": 250, "Bs_25": 1.20, "Bs_100": 1.10,
+      "Br": 0.30, "Hc": 250, "Tc": 500,
+      "rho_e": null, "density": 6200, "k_th": 3.0, "cp": 650,
+      "stacking_factor": 1.0, "lam_mm": 0, "freq_opt": [50000, 200000], "t_max_op": 150,
+      "tile_sizes": [100, 150, 200], "loss_rel": 1.60,
+      "steinmetz": null, "pv_curve": null, "data_complete": false,
+      "source": "SMC vendor (Pv pending)", "tip": "μ 低但耐饱和、可压异形；Pv 待录入"
+    },
+    {
+      "id": "smc500", "name": "软磁复合材料板 μ500", "vendor": "SMC", "category": "SMC",
+      "mu_i_25": 500, "mu_i_100": 500, "Bs_25": 1.40, "Bs_100": 1.25,
+      "Br": 0.35, "Hc": 300, "Tc": 500,
+      "rho_e": null, "density": 6200, "k_th": 3.0, "cp": 650,
+      "stacking_factor": 1.0, "lam_mm": 0, "freq_opt": [50000, 150000], "t_max_op": 150,
+      "tile_sizes": [100, 150, 200], "loss_rel": 1.80,
+      "steinmetz": null, "pv_curve": null, "data_complete": false,
+      "source": "SMC vendor (Pv pending)", "tip": "μ500 耐饱和；Pv 待录入"
+    },
+    {
+      "id": "amor", "name": "铁基非晶 1K101", "vendor": "国产", "category": "Amorphous",
+      "mu_i_25": 12000, "mu_i_100": 10000, "Bs_25": 1.50, "Bs_100": 1.40,
+      "Br": 0.20, "Hc": 4, "Tc": 400,
+      "rho_e": null, "density": 7180, "k_th": 10.0, "cp": 500,
+      "stacking_factor": 0.82, "lam_mm": 0.025, "freq_opt": [50000, 100000], "t_max_op": 120,
+      "tile_sizes": [100, 150, 200], "loss_rel": 3.20,
+      "steinmetz": null, "pv_curve": null, "data_complete": false,
+      "source": "厂家带材数据待补", "tip": "μ 高、高频损耗大；整块建模未乘叠片系数"
+    },
+    {
+      "id": "1k107", "name": "纳米晶 1K107", "vendor": "国产", "category": "Nanocrystalline",
+      "mu_i_25": 30000, "mu_i_100": 25000, "Bs_25": 1.20, "Bs_100": 1.10,
+      "Br": 0.15, "Hc": 2, "Tc": 570,
+      "rho_e": null, "density": 7300, "k_th": 10.0, "cp": 500,
+      "stacking_factor": 0.80, "lam_mm": 0.018, "freq_opt": [50000, 150000], "t_max_op": 120,
+      "tile_sizes": [100, 150, 200], "loss_rel": 2.50,
+      "steinmetz": null, "pv_curve": null, "data_complete": false,
+      "source": "厂家带材数据待补", "tip": "μ 极高、叠片系数约 0.8；整块建模未乘叠片系数"
+    },
+    {
+      "id": "4c65", "name": "NiZn 4C65", "vendor": "Ferroxcube", "category": "NiZn",
+      "mu_i_25": 125, "mu_i_100": 125, "Bs_25": 0.35, "Bs_100": 0.30,
+      "Br": 0.10, "Hc": 60, "Tc": 250,
+      "rho_e": null, "density": 4700, "k_th": 3.0, "cp": 700,
+      "stacking_factor": 1.0, "lam_mm": 0, "freq_opt": [300000, 3000000], "t_max_op": 120,
+      "tile_sizes": [100, 150, 200], "loss_rel": 2.20,
+      "steinmetz": null, "pv_curve": null, "data_complete": false,
+      "source": "Ferroxcube datasheet (Pv pending)", "tip": ">300 kHz NiZn；85 kHz 不推荐"
+    },
+    {
+      "id": "n49", "name": "NiZn N49", "vendor": "TDK", "category": "NiZn",
+      "mu_i_25": 150, "mu_i_100": 150, "Bs_25": 0.38, "Bs_100": 0.32,
+      "Br": 0.10, "Hc": 55, "Tc": 260,
+      "rho_e": null, "density": 4700, "k_th": 3.0, "cp": 700,
+      "stacking_factor": 1.0, "lam_mm": 0, "freq_opt": [300000, 3000000], "t_max_op": 120,
+      "tile_sizes": [100, 150, 200], "loss_rel": 2.00,
+      "steinmetz": null, "pv_curve": null, "data_complete": false,
+      "source": "TDK datasheet (Pv pending)", "tip": ">300 kHz NiZn；85 kHz 不推荐"
+    },
+    {
+      "id": "air", "name": "未安装（空气）", "vendor": "—", "category": "Air",
+      "mu_i_25": 1, "mu_i_100": 1, "Bs_25": 1e9, "Bs_100": 1e9,
+      "Br": 0, "Hc": 0, "Tc": 0,
+      "rho_e": 1e-9, "density": 1.2, "k_th": 0.026, "cp": 1005,
+      "stacking_factor": 1.0, "lam_mm": 0, "freq_opt": [0, 1e9], "t_max_op": 999,
+      "tile_sizes": [], "loss_rel": 1.0,
+      "steinmetz": null, "pv_curve": null, "data_complete": true,
+      "source": "air", "tip": "未安装磁芯/屏蔽"
+    }
+  ]
+}
