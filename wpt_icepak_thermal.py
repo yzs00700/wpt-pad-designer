@@ -237,7 +237,7 @@ def solve_case(label, core_total_w):
             pass
 
 def solve_case_full(label, core_total_w):
-    """TX+RX 双侧全模型（对称损耗，HTC 等效对流+辐射）。"""
+    """TX+RX 双侧全模型（分侧铜损；铝/铁损对称分摊）。"""
     tag = time.strftime("%H%M%S")
     project = os.path.join(OUT, "wpt_thermal_full_%s_%s.aedt" % (label, tag))
     ipk = Icepak(version="2025.2", non_graphical=True, new_desktop=True,
@@ -362,7 +362,7 @@ def solve_case_full(label, core_total_w):
             "losses_W": {"coil": coil_tx_w, "coil_tx": coil_tx_w, "coil_rx": coil_rx_w,
                          "ferrite": fer_each, "aluminum": alu_each},
             "project": project,
-            "thermal_note": "TX+RX 双侧全模型（对称损耗）；%s%s" % (
+            "thermal_note": "TX+RX 双侧全模型（分侧铜损，铝/铁对称分摊）；%s%s" % (
                 "显式外表面辐射" if RADIATION else "HTC 等效对流+辐射，未显式辐射",
                 "；接触热阻已折算" if CONTACT_R > 0 else ""),
         }

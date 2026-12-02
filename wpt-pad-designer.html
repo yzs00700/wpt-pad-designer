@@ -5005,16 +5005,19 @@ $('aluMat').addEventListener('change',update);
 let thermalJob=null, thermalTimer=null, thermalSrc='3D';
 function thermalLosses(d, src){
   const f3=state.fem3d, f2=state.fem, srcMap={};
-  let coil, alu, fer;
-  if(f2 && f2.stranded_loss_tx!=null){ coil=f2.stranded_loss_tx; srcMap.coil='2D Litz'; }
+  let coil, coilRx, alu, fer;
+  if(f2 && f2.stranded_loss_tx!=null){ coil=f2.stranded_loss_tx; srcMap.coil='2D Litz TX'; }
   else { coil=d.Pcu||0; srcMap.coil='解析 Pcu'; }
+  if(f2 && f2.stranded_loss_rx!=null){ coilRx=f2.stranded_loss_rx; srcMap.coilRx='2D Litz RX'; }
+  else { coilRx=coil; srcMap.coilRx='TX 对称假设'; }
   if(f3 && f3.alu_loss!=null){ alu=f3.alu_loss; srcMap.alu='3D alu_loss'; }
   else if(f2 && f2.alu_loss_total!=null){ alu=f2.alu_loss_total/2; srcMap.alu='2D 铝损/2'; }
   else { alu=d.Peddy||0; srcMap.alu='解析 Peddy'; }
   if(f2 && Array.isArray(f2.core_loss_total_range_W) && f2.core_loss_total_range_W.length){
     fer=(+f2.core_loss_total_range_W[0]+ +f2.core_loss_total_range_W[1])/4; srcMap.fer='2D 铁损中值/2';
   }else{ fer=(d.Pcore||0)/2; srcMap.fer='解析 Pcore/2'; }
-  return {coil:Math.max(0,+coil||0), alu:Math.max(0,+alu||0), fer:Math.max(0,+fer||0), src:srcMap};
+  return {coil:Math.max(0,+coil||0), coilRx:Math.max(0,+coilRx||0),
+    alu:Math.max(0,+alu||0), fer:Math.max(0,+fer||0), src:srcMap};
 }
 function renderThermal(r, src){
   state.thermal=r; state.thermalSrc=src;
@@ -5033,7 +5036,7 @@ function renderThermal(r, src){
       `<tr><td>铝板最高</td><td>${(+r.aluminum_max_C).toFixed(1)} °C</td><td>单侧半模型铝损 ${(+r.losses_W.aluminum).toFixed(2)} W（${ls.alu||'—'}）</td></tr>`;
   tb.innerHTML=
     `<tr><th>项目</th><th>数值</th><th>说明</th></tr>`+tempRows+
-    `<tr><td>损耗映射</td><td colspan="2">铜损 ${ls.coil||'—'} · 铝损 ${ls.alu||'—'} · 铁损 ${ls.fer||'—'}；${full?'TX/RX 对称损耗全模型':'混合口径，TX+RX 全模型未建'}</td></tr>`+
+    `<tr><td>损耗映射</td><td colspan="2">铜损 ${ls.coil||'—'} / RX ${ls.coilRx||'—'} · 铝损 ${ls.alu||'—'} · 铁损 ${ls.fer||'—'}；${full?'TX/RX 分侧铜损，铝/铁损按对称分摊':'混合口径，TX+RX 全模型未建'}</td></tr>`+
     `<tr><td>环境 / HTC</td><td>${r.ambient_C} °C / ${(+r.effective_htc_W_m2K).toFixed(1)} W/m²K</td><td>对流 ${(+r.htc_convection_W_m2K||+r.effective_htc_W_m2K).toFixed(1)} · 接触热阻 ${(+(r.contact_R_m2K_W||0)).toFixed(4)} m²K/W</td></tr>`+
     `<tr><td>辐射</td><td>${r.radiation?'显式外表面辐射':'HTC 等效'}</td><td>${r.radiation?'发射率 1 / 视角系数 1；与对流 HTC 叠加':'辐射并入 HTC，未显式建模'}</td></tr>`+
     `<tr><td>网格</td><td>${r.mesh_type||3}（1粗 / 2标准 / 3细）</td><td>薄层必须细网格；粗网格会严重高估</td></tr>`+
@@ -5086,7 +5089,7 @@ async function startThermal(d, src){
   const payload={OD:d.OD,ID:d.ID,gap:d.gap,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,
     timD:d.timD,timL:d.timL,tf:d.tf,ta:d.ta,tim:d.tim,timK:d.timK,ins:d.ins,coilH:d.coilH,ferShape:d.ferShape,ferR:d.ferR,
     aluType:d.aluType,finH:d.finH,finW:d.finW,finPitch:d.finP,areaFactor:d.finFactor,baseHtc:10,
-    loss_coil:L.coil,loss_coil_rx:L.coil,loss_alu:L.alu,loss_fer:L.fer,loss_src:L.src,
+    loss_coil:L.coil,loss_coil_rx:L.coilRx,loss_alu:L.alu,loss_fer:L.fer,loss_src:L.src,
     meshType:meshType,fullModel:fullModel?1:0,contactR:+($('contactR')?$('contactR').value:0),
     radiation:radiation?1:0,ambient:d.amb,label:'live_'+src.toLowerCase()};
   setSimLock(true);
