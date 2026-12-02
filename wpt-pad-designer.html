@@ -4522,10 +4522,10 @@ function update(preserveResults){
       row('利兹线Rac/铜损',femWp?'Maxwell原生Litz逐匝双线圈工作点':(state.fem&&state.fem.rac_tx_mohm!=null?'Maxwell原生Litz校准':'解析Dowell，待Maxwell Litz'))+
       row('铝板工作损耗',femWp&&state.fem.alu_loss_total!=null?'Maxwell双线圈总SolidLoss':'待完整工作点Maxwell')+
       row('磁板铁损',femWp&&state.fem.ferrite_bmax_mT!=null?'Maxwell峰值B + TDK PC95曲线范围筛查':'经验Steinmetz · 待Maxwell B场/厂家曲线')+
-      row('温度','热阻/对流解析筛查 · 非Icepak')+
-      row('Icepak状态','简化单侧稳态筛查已跑通（33.5–35.7 °C，半模型损耗）· 非签核')+
+      row('温度','Icepak 可选 TX+RX 全模型/单侧筛查 · 非签核')+
+      row('Icepak状态','TX+RX 全模型已跑通（37.52 °C）；显式辐射+接触热阻 37.06 °C；分侧铜损 37.36/35.32 °C · 非签核')+
       row('EMF','磁偶极筛查 · 非空间场扫描/认证');
-    $('credNote').textContent=(femWp?'Maxwell已使用当前补偿拓扑的TX/RX复数RMS电流与相位并自动二次迭代；磁板峰值B由场计算提取，PC95铁损仍是厂家曲线范围筛查，尚未建立完整B-P温度材料模型。':'当前尚未获得完整TX/RX工作点，损耗仅作校准。')+' Icepak 求解器已修复，独立脚本可跑通简化单侧稳态筛查（低/高损耗 33.5/35.7 °C；TX 单侧，铝板/磁板取半模型损耗，机柜底面等效 HTC 28.3 W/m²K，2 mm 接触空气隙），页面不自动取该结果。该模型未含 RX、外壳/散热筋、辐射与温度相关材料，不能作为热签核；页面温度仍为解析筛查。';
+    $('credNote').textContent=(femWp?'Maxwell已使用当前补偿拓扑的TX/RX复数RMS电流与相位并自动二次迭代；磁板峰值B由场计算提取，PC95铁损仍是厂家曲线范围筛查，尚未建立完整B-P温度材料模型。':'当前尚未获得完整TX/RX工作点，损耗仅作校准。')+' Icepak 默认 TX+RX 双侧全模型，铜损可分侧映射，可选显式外表面辐射与接触热阻折算；仍不含外壳/散热筋实体、温度相关导热系数、接触热阻实测标定与样机温度标定，不能作为热签核。';
   }
 
   const warn=[];
@@ -5098,7 +5098,7 @@ async function startThermal(d, src){
     meshType:meshType,fullModel:fullModel?1:0,contactR:+($('contactR')?$('contactR').value:0),
     radiation:radiation?1:0,ambient:d.amb,label:'live_'+src.toLowerCase()};
   setSimLock(true);
-  simStart('Icepak 温度筛查','单侧半模型 · 细网格 · 机柜底面等效 HTC',0,{abort:true,expectedMs:120000});
+  simStart('Icepak 温度筛查',(fullModel?'TX+RX 全模型':'单侧半模型')+' · 网格 '+meshType+(radiation?' · 显式辐射':''),0,{abort:true,expectedMs:120000});
   const st=$('thermalStat');
   if(st){ st.className='stat busy'; st.textContent='● Icepak 温度筛查提交中…'; }
   try{
