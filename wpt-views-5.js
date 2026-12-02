@@ -251,10 +251,29 @@
     }
   }
 
+  function setField(on) {
+    VIEW.field = !!on;
+    if (on) {
+      if (!VIEW.fieldRAF) {
+        var tick = function (ts) {
+          if (!VIEW.field) { VIEW.fieldRAF = 0; return; }
+          VIEW.fieldPhase = (ts || 0) * 0.001;
+          if (VIEW.cam) drawOverlay(VIEW.cam);
+          VIEW.fieldRAF = requestAnimationFrame(tick);
+        };
+        VIEW.fieldRAF = requestAnimationFrame(tick);
+      }
+    } else {
+      if (VIEW.fieldRAF) { cancelAnimationFrame(VIEW.fieldRAF); VIEW.fieldRAF = 0; }
+      if (VIEW.cam) drawOverlay(VIEW.cam);
+    }
+  }
+
   window.WPTView = {
     update: update,
     setView: setView,
     setFlow: setFlow,
+    setField: setField,
     captureReport: captureReport,
     resize: function () {
       resizeGL();

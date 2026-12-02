@@ -5,6 +5,7 @@
     fitDist: 900, fitOrtho: 260, fitRadius: 200, center: [0, 0, 0], ext: [0, 0, 0], orthoR: 0,
     meshes: [], labels: [], grid: null, tilt: 0, dx: 0, dy: 0,
     flow: false, flowPhase: 0, flowRAF: 0,
+    field: true, fieldPhase: 0, fieldRAF: 0, cam: null,
     gl: null, raf: 0, booted: false
   };
   var TH_KEYS = ['shell', 'coil', 'ins', 'fer', 'tim', 'alu', 'fin'];
@@ -142,24 +143,23 @@
         boxXZ(-hw, hw, biO - hw, biO + stub, yUp0, yUp1);
         boxXZ(-hw, hw, biO - hw, biO + hw, bpY1, yUp0);
       } else {
-        /* DD：每个 D 线圈两根引线都从线圈上侧（-Z，画面远端）平行引出 */
-        var edge = -W * 0.5 - lo;
+        /* DD：每个 D 线圈两根引线都从「本线圈中心」沿同一 +Z 方向平行引出（画面下端），
+           外圈端在 +dD/2 处、内圈端在 +dD/2 - 2·cw 处，两线都落在本 D 的线圈上，不跨过另一个 D。 */
+        var leadCw = Math.max(cw * 0.62, 1.2), u = leadCw * 1.5;
         [-(gapC / 2 + wD / 2), (gapC / 2 + wD / 2)].forEach(function (cx) {
-          [-1, 1].forEach(function (s) {
-            var x = cx + s * wD * 0.28;
-            addPrism(mesh, ensureCCW([[x - cw / 2, -dD / 2], [x + cw / 2, -dD / 2],
-              [x + cw / 2, edge], [x - cw / 2, edge]]), y0, y1, xf);
-          });
+          addPrism(mesh, ensureCCW([[cx - u - leadCw / 2, dD / 2 - leadCw / 2], [cx - u + leadCw / 2, dD / 2 - leadCw / 2],
+            [cx - u + leadCw / 2, dD / 2 - 2 * cw + lo * 0.5], [cx - u - leadCw / 2, dD / 2 - 2 * cw + lo * 0.5]]), y0, y1, xf);
+          addPrism(mesh, ensureCCW([[cx + u - leadCw / 2, dD / 2 - 2 * cw - leadCw / 2], [cx + u + leadCw / 2, dD / 2 - 2 * cw - leadCw / 2],
+            [cx + u + leadCw / 2, dD / 2 - 2 * cw + lo * 0.5], [cx + u - leadCw / 2, dD / 2 - 2 * cw + lo * 0.5]]), y0, y1, xf);
         });
         if (ddType === 'ddq' && qmesh) {
-          /* Q：第二层（蓝），引线从线圈下侧（+Z，画面近端）平行引出 */
-          var qEdge = W * 0.5 + lo;
+          /* Q：第二层（蓝），两根引线从「同侧」平行引出，方向与内缘一致 */
+          var qLead = Math.max(cw * 0.62, 1.2), qu = qLead * 1.5;
           [zQ, -zQ].forEach(function (cz) {
-            [-1, 1].forEach(function (s) {
-              var x = s * wQ * 0.28;
-              addPrism(qmesh, ensureCCW([[x - cw * 0.46, cz + dQ / 2], [x + cw * 0.46, cz + dQ / 2],
-                [x + cw * 0.46, qEdge], [x - cw * 0.46, qEdge]]), qLayer0, qLayer1, xf);
-            });
+            addPrism(qmesh, ensureCCW([[-qu - qLead / 2, cz + dQ / 2 - qLead / 2], [-qu + qLead / 2, cz + dQ / 2 - qLead / 2],
+              [-qu + qLead / 2, cz - dQ / 2], [-qu - qLead / 2, cz - dQ / 2]]), qLayer0, qLayer1, xf);
+            addPrism(qmesh, ensureCCW([[qu - qLead / 2, cz + dQ / 2 - qLead / 2], [qu + qLead / 2, cz + dQ / 2 - qLead / 2],
+              [qu + qLead / 2, cz - dQ / 2], [qu - qLead / 2, cz - dQ / 2]]), qLayer0, qLayer1, xf);
           });
         }
       }

@@ -172,6 +172,22 @@
     }
 
     var out = '';
+    /* 磁场示意：轴截面上的动态虚线磁力线（不是 AEDT 求解场图） */
+    if (window.WPT_FIELD !== false) {
+      var _fside = d.side || 'both', _fcols = [];
+      if (_fside !== 'rx') _fcols.push({ y: zTx, c: '#22d3ee' });
+      if (_fside !== 'tx') _fcols.push({ y: zRx, c: '#b98cff' });
+      _fcols.forEach(function (fc) {
+        for (var k = 0; k < 3; k++) {
+          var rx = (Wcoil / 2 + 8 + k * 7) * sc;
+          var ry = (Math.max(stack, gap * 0.55) * 0.55 + 8 + k * 5) * sc;
+          out += '<ellipse class="fieldline" cx="' + X(0).toFixed(1) + '" cy="' + Y(fc.y).toFixed(1) +
+            '" rx="' + rx.toFixed(1) + '" ry="' + ry.toFixed(1) + '" fill="none" stroke="' + fc.c +
+            '" stroke-width="1" stroke-dasharray="3 6" opacity="' + (0.55 - k * 0.12).toFixed(2) + '"/>';
+        }
+      });
+      if (_fcols.length) out += svgText(W - 8, 13, '磁场示意', 'end', 9, _fcols[0].c);
+    }
     out += '<defs>' +
       '<pattern id="hatchAlu" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
       '<rect x="-10" y="-10" width="26" height="26" fill="' + P.alu + '"/>' +

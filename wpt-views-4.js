@@ -80,8 +80,8 @@
 
   function ensureLightBufs() {
     if (GL.lightBase) return;
-    GL.lightBase = { pb: GL.gl.createBuffer(), nb: GL.gl.createBuffer(), col: [0.10, 0.72, 1.0], alpha: 0.55, mode: 'LINES', count: 0, glass: false };
-    GL.lightHead = { pb: GL.gl.createBuffer(), nb: GL.gl.createBuffer(), col: [0.82, 0.97, 1.0], alpha: 1.0, mode: 'LINES', count: 0, glass: false };
+    GL.lightBase = { pb: GL.gl.createBuffer(), nb: GL.gl.createBuffer(), col: [0.16, 0.80, 1.0], alpha: 0.72, mode: 'LINES', count: 0, glass: false };
+    GL.lightHead = { pb: GL.gl.createBuffer(), nb: GL.gl.createBuffer(), col: [0.90, 0.99, 1.0], alpha: 1.0, mode: 'LINES', count: 0, glass: false };
   }
   function updateLightBuf(buf, arr) {
     var gl = GL.gl;
@@ -105,7 +105,7 @@
     var rIn = Math.max(2, (d.ID || (d.OD || 100) * 0.42) / 2);
     var rOut = Math.max(rIn + 3, (d.OD || 100) / 2);
     var dx = +d.dx || 0, dy = +d.dy || 0;
-    var n = 18, steps = 16;
+    var n = 30, steps = 16;
     function pt(s, t, off) {
       var theta = 2 * Math.PI * s / n + (s % 3) * 0.045;
       var rad = rIn + (rOut - rIn) * (0.18 + 0.72 * ((s * 0.61803398875) % 1));
@@ -128,13 +128,17 @@
           base.push(prev[0], prev[1], prev[2], cur[0], cur[1], cur[2]);
           prev = cur;
         }
-        // 交叉分枝，避免看起来像正弦波
-        if (s % 3 === 0) {
-          var ba = pt(s, 0.42, off), bb = pt((s + 2) % n, 0.58, off);
+        // 交叉分枝，避免看起来像正弦波（加密，形成电弧网格）
+        if (s % 2 === 0) {
+          var ba = pt(s, 0.30, off), bb = pt((s + 3) % n, 0.66, off);
           base.push(ba[0], ba[1], ba[2], bb[0], bb[1], bb[2]);
         }
+        if (s % 5 === 0) {
+          var ca = pt(s, 0.0, off), cb = pt((s + 1) % n, 0.5, off);
+          base.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2]);
+        }
         var th = (phase * 0.22 + s * 0.137) % 1;
-        var t0 = Math.max(0, th - 0.055), t1 = Math.min(1, th + 0.055);
+        var t0 = Math.max(0, th - 0.06), t1 = Math.min(1, th + 0.06);
         if (t1 > t0) {
           var a = pt(s, t0, off), b = pt(s, t1, off);
           head.push(a[0], a[1], a[2], b[0], b[1], b[2]);
@@ -233,6 +237,7 @@
     var gl = GL.gl;
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     var cam = camera();
+    VIEW.cam = cam;
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
     if (GL.grid) { gl.enable(gl.BLEND); drawBuf(GL.grid, cam, GL.grid.alpha, true); gl.disable(gl.BLEND); }
     for (var i = 0; i < GL.buffers.length; i++) if (!GL.buffers[i].glass) drawBuf(GL.buffers[i], cam, null, false);
@@ -307,12 +312,53 @@
     ctx.fillText(text, bx + 6, y + 0.5);
     return pw;
   }
+  function drawField(ctx, cam, d) {
+    if (!VIEW.field || !d) return;
+    var side = d.side || 'both';
+    var cols = [];
+    if (side !== 'rx') cols.push('#22d3ee');
+    if (side !== 'tx') cols.push('#b98cff');
+    var L = (d.shape === 'dd' ? (+d.ddL || d.OD) : ((d.shape === 'sq' || d.shape === 'rect') ? (+d.geomLout || d.OD) : d.OD)) / 2;
+    var W = (d.shape === 'dd' ? (+d.ddW || d.OD) : ((d.shape === 'sq' || d.shape === 'rect') ? (+d.geomWout || d.OD) : d.OD)) / 2;
+    var ph = VIEW.fieldPhase || 0, NL = 6, NS = 54;
+    for (var c = 0; c < cols.length; c++) {
+      ctx.save();
+      ctx.strokeStyle = cols[c]; ctx.lineWidth = 1.2;
+      ctx.shadowColor = cols[c]; ctx.shadowBlur = 12;
+      ctx.setLineDash([6, 11]); ctx.lineDashOffset = -ph * 18 * (c ? -1 : 1);
+      for (var i = 0; i < NL; i++) {
+        var phi = Math.PI * 2 * i / NL + 0.2;
+        var H = Math.max(48, (d.stack || d.coilH || 4) * 2.3) + (i % 3) * 10;
+        ctx.beginPath(); var started = false;
+        for (var j = 0; j <= NS; j++) {
+          var psi = Math.PI * 2 * j / NS, rr = 1 + 0.16 * Math.cos(psi);
+          var s = project([L * 1.2 * rr * Math.cos(phi), H * Math.sin(psi), W * 1.2 * rr * Math.sin(phi)], cam.vp);
+          if (!s) { started = false; continue; }
+          if (!started) { ctx.moveTo(s[0], s[1]); started = true; } else ctx.lineTo(s[0], s[1]);
+        }
+        ctx.globalAlpha = 0.14; ctx.setLineDash([]); ctx.stroke();
+        ctx.globalAlpha = 0.62; ctx.setLineDash([6, 11]); ctx.stroke();
+      }
+      ctx.setLineDash([]); ctx.globalAlpha = 0.95;
+      for (i = 0; i < NL; i++) {
+        var phi2 = Math.PI * 2 * i / NL + 0.2, psi2 = ph * 1.5 + i * 0.9;
+        var H2 = Math.max(58, (d.stack || d.coilH || 4) * 2.6) + (i % 3) * 12;
+        var s2 = project([L * 1.22 * (1 + 0.18 * Math.cos(psi2)) * Math.cos(phi2),
+          H2 * Math.sin(psi2), W * 1.22 * (1 + 0.18 * Math.cos(psi2)) * Math.sin(phi2)], cam.vp);
+        if (s2) { ctx.beginPath(); ctx.arc(s2[0], s2[1], 1.7, 0, Math.PI * 2); ctx.fillStyle = cols[c]; ctx.fill(); }
+      }
+      ctx.restore();
+    }
+    if (cols.length) drawPill(ctx, VIEW.w - 12, 16, '磁场示意', 'right', cols[0], false);
+  }
+
   function drawOverlay(cam) {
     var ov = el('c3dov'), ctx = ov.getContext('2d');
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, VIEW.w, VIEW.h);
     var d = VIEW.d; if (!d) return;
+    drawField(ctx, cam, d);
     var topish = Math.abs(VIEW.pitch) > 1.25;
     var sideish = VIEW.ortho && Math.abs(VIEW.pitch) < 1.0;
     var p = pal();
