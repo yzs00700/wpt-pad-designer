@@ -1,6 +1,6 @@
 # WPT Pad Designer UI 测试记录 · 2026-12-02
 
-> 浏览器实测；本轮未调用 AEDT。
+> 浏览器实测 + AEDT/Icepak 实跑记录；UI 部分不调用 AEDT。
 
 ## 1. 磁场示意叠加
 - 3D 舞台 `#c3dov` + 轴截面 `#xsec` 同时显示动态磁力线。
@@ -92,6 +92,8 @@
   库内 5/12 完整（不含空气），其余仍 NOT_VERIFIED。
   PC200 参数修正为 μ800、Bs 480/410 mT、优选 0.7–4 MHz。
 - 热态 μ 仅做诊断，不改变 25 ℃ 电磁基线。
+- `coreLossPv` 抽查：PC95 100 kHz/0.2 T/100 ℃ = 280 kW/m³，25 ℃ = 350，
+  85 kHz/0.2 T/85 ℃ = 222.7 kW/m³。
 - 全模型分侧铜损：实测 `j3t_121212_4`（TX 5 W / RX 3.5 W，细网格）最高 37.36 ℃；
   TX/RX 线圈 37.36/35.32 ℃，磁板 37.35/35.31，铝板 37.25/35.24；0 console error。
 
@@ -104,3 +106,4 @@
 
 ## 5. 控制台
 - 页面加载、开关磁场、进度条测试、记忆保存/锁定/加载：0 console error。
+- Python 编译检查：`wpt_bridge.py`、`wpt_bridge_3d.py`、`wpt_3d_worker.py`、`wpt_thermal_worker.py`、`wpt_icepak_thermal.py`、`wpt_3d_regression.py`、`wpt_material_check.py` 均退出 0。
