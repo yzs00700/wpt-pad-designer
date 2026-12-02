@@ -43,8 +43,18 @@ def main():
                     errors.append("%s pv_temp temperature not monotonic" % mid)
                 if any(float(v) <= 0 for v in vals):
                     errors.append("%s pv_temp has non-positive Pv" % mid)
-        if m.get("data_complete") and mid != "air" and not pv and not m.get("steinmetz"):
-            errors.append("%s data_complete but no Pv/Steinmetz" % mid)
+        if m.get("data_complete") and mid != "air":
+            if not pv:
+                errors.append("%s data_complete but no pv_temp" % mid)
+            for key in ("mu_i_100", "Bs_100"):
+                if key not in m:
+                    errors.append("%s data_complete but missing %s" % (mid, key))
+        if m.get("Bs_100") is not None and m.get("Bs_25") is not None:
+            if float(m["Bs_100"]) > float(m["Bs_25"]):
+                errors.append("%s Bs_100 > Bs_25" % mid)
+        fopt = m.get("freq_opt")
+        if fopt is not None and (not isinstance(fopt, list) or len(fopt) != 2):
+            errors.append("%s freq_opt must be [fmin, fmax]" % mid)
     if not mats:
         errors.append("materials list is empty")
     complete = [m["id"] for m in mats if m.get("data_complete") and m["id"] != "air"]
