@@ -76,7 +76,7 @@
 - B5 仍 NOT_VERIFIED：TX/RX 对称损耗、样机标定未做。
 
 ## 4.6 显式辐射 / 接触热阻 / 热态材料
-- 新增显式外表面辐射：`ext_surf_rad=True`，发射率 1、视角系数 1、参考温度 25 ℃。
+- 新增显式外表面辐射：`ext_surf_rad=True`，`Steel-oxidised-surface`、视角系数 1、参考温度 25 ℃。
 - 新增接触热阻：`HTC_eff=1/(1/HTC_conv+R_contact)`，默认 0。
 - 实测 `j3t_120409_3`：TX+RX 全模型，5/5/2/1 W，Rcontact=0.001，
   显式辐射，细网格；HTC 27.52 W/m²K，最高 **37.06 °C**；

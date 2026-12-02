@@ -1442,7 +1442,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           <div class="seg" id="thermalRadSel">
             <button data-v="0" class="on">HTC 等效</button><button data-v="1">显式外表面辐射</button>
           </div>
-          <div class="note" style="margin-top:5px">显式辐射：机柜上下表面按发射率 1、视角系数 1 附加辐射；HTC 仍作为对流项。</div>
+          <div class="note" style="margin-top:5px">显式辐射：机柜上下表面按 Steel-oxidised-surface 表面材料、视角系数 1 附加辐射；HTC 仍作为对流项。</div>
         </div>
         <div class="grp" style="margin-top:8px">
           <label class="h3">接触热阻 m²K/W <span id="crv" class="val">0.0000</span></label>
@@ -5038,7 +5038,7 @@ function renderThermal(r, src){
     `<tr><th>项目</th><th>数值</th><th>说明</th></tr>`+tempRows+
     `<tr><td>损耗映射</td><td colspan="2">铜损 ${ls.coil||'—'} / RX ${ls.coilRx||'—'} · 铝损 ${ls.alu||'—'} · 铁损 ${ls.fer||'—'}；${full?'TX/RX 分侧铜损，铝/铁损按对称分摊':'混合口径，TX+RX 全模型未建'}</td></tr>`+
     `<tr><td>环境 / HTC</td><td>${r.ambient_C} °C / ${(+r.effective_htc_W_m2K).toFixed(1)} W/m²K</td><td>对流 ${(+r.htc_convection_W_m2K||+r.effective_htc_W_m2K).toFixed(1)} · 接触热阻 ${(+(r.contact_R_m2K_W||0)).toFixed(4)} m²K/W</td></tr>`+
-    `<tr><td>辐射</td><td>${r.radiation?'显式外表面辐射':'HTC 等效'}</td><td>${r.radiation?'发射率 1 / 视角系数 1；与对流 HTC 叠加':'辐射并入 HTC，未显式建模'}</td></tr>`+
+    `<tr><td>辐射</td><td>${r.radiation?'显式外表面辐射':'HTC 等效'}</td><td>${r.radiation?'Steel-oxidised-surface / 视角系数 1；与对流 HTC 叠加':'辐射并入 HTC，未显式建模'}</td></tr>`+
     `<tr><td>网格</td><td>${r.mesh_type||3}（1粗 / 2标准 / 3细）</td><td>薄层必须细网格；粗网格会严重高估</td></tr>`+
     `<tr><td>模型口径</td><td>${r.thermal_note||modelTxt}</td><td>${full?'TX+RX 全模型；接触热阻为等效折算':'不是 Icepak 全模型热签核'}</td></tr>`+
     `<tr><td>结论口径</td><td>${r.plausible?'合理筛查':'超出合理范围'}</td><td>${full?'全模型筛查；样机标定未完成':'单侧半模型，不是全模型热签核'}</td></tr>`;
