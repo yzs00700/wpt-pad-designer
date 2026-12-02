@@ -54,10 +54,11 @@
 ## 4.3 B11 材料库 v1
 - 新增 `materials.json`（13 项）与 `GET /materials.json` 端点。
 - 页面下拉重建为 13 项；PC95 选中显示 `μ3300 · Bs 0.53 T`。
-- 材料说明：`缺 Pv/Steinmetz 曲线 → 铁损 NOT_VERIFIED`。
-- 验收卡新增 B11 行：`缺 Pv/Steinmetz / NOT_VERIFIED`。
-- 0 console error。
-- 未完成：Pv 曲线插值、温度相关 Bs/μ、叠片系数修正；当前 2D/3D 仍用标量 `loss_rel` 初选。
+- PC95/PC47/3C97/3C95/3C94/PC200/SMC 已带 Steinmetz 近似（k/α/β，100 kHz/0.2 T 锚定）；`coreLossPv()` 优先用 Steinmetz，缺数据回退标量。
+- 材料说明：`Steinmetz 近似，待厂家 Pv 曲线校核 → 铁损 NOT_VERIFIED`。
+- 验收卡 B11：`Steinmetz 近似 / NOT_VERIFIED`。
+- 0 console error；Pcore 正常（PC95 默认工况约 0.14 W）。
+- 未完成：厂家 Pv 曲线插值、温度相关 Bs/μ、叠片系数修正。
 
 ## 4.4 热损耗映射（热闭环第一段）
 - 铜损优先 2D Litz，铝损优先 3D `alu_loss`，铁损优先 2D 中值/2；`loss_src` 回显。

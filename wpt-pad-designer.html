@@ -3590,13 +3590,21 @@ let FER_MAT={
   air :{n:'未安装（空气）',mu:1,bs:1e9,rho:1.2,loss:1.0,tip:'未安装磁芯/屏蔽，按空气处理'}
 };
 window.WPT_MATERIALS={};
+function coreLossPv(FM,f,B_T){
+  const s=FM&&FM.steinmetz;
+  const B=Math.max(B_T||1e-4,1e-4);
+  if(s&&s.k_kW_m3){
+    return (+s.k_kW_m3)*Math.pow(f/1e5,s.alpha||1.6)*Math.pow(B/0.2,s.beta||2.4);
+  }
+  return 300*Math.pow(f/1e5,1.6)*Math.pow(B/0.2,2.4)*(FM&&FM.loss?FM.loss:1);
+}
 function applyMaterials(data){
   const arr=(data&&data.materials)||[];
   if(!arr.length) return;
   arr.forEach(x=>{
     window.WPT_MATERIALS[x.id]=x;
     FER_MAT[x.id]={n:x.name,mu:x.mu_i_25,bs:x.Bs_25,rho:x.density,loss:x.loss_rel||1,
-      tip:x.tip||'',data_complete:!!x.data_complete,source:x.source||''};
+      tip:x.tip||'',data_complete:!!x.data_complete,source:x.source||'',steinmetz:x.steinmetz||null};
   });
   const sel=document.getElementById('ferMat'); if(!sel) return;
   const cur=sel.value;
@@ -3969,7 +3977,7 @@ function computeCore(inp){
   /* 9) 损耗：铜损 + 铝板涡流 + 磁板铁损（Steinmetz 估算，PC95 基准 300 kW/m³ @ 100 kHz / 0.2 T） */
   const ferAreaM2=ferShape==='square'?(DferL*1e-3)*(Dfer*1e-3):Math.PI/4*Math.pow(Dfer*1e-3,2);
   const Vfer=ferOn?ferAreaM2*TF*1e-3:0;
-  const Pcore=ferOn?(300*Math.pow(inp.freq/1e5,1.6)*Math.pow(Math.max(Bmax,1)/200,2.4)*FM.loss*Vfer*1e3):0;
+  const Pcore=ferOn?(coreLossPv(FM,inp.freq,Bmax/1000)*Vfer*1e3):0;
   const Pplate=Pcu+Peddy+Pcore;
   const finH=aluOn&&aluType==='heatsink'?clamp(inp.finH==null?15:+inp.finH,0,40):0;
   const finW=clamp(+inp.finW||4,0.5,10);                   /* 筋宽 mm */
@@ -4706,7 +4714,7 @@ function syncFerUI(){
   const shapeSel=$('ferShapeSel'); if(shapeSel)[...shapeSel.children].forEach(b=>{b.classList.toggle('on',b.dataset.v===shape);b.disabled=!on;});
   if($('ferAuto')) $('ferAuto').disabled=!on;
   const md=$('ferMatData'), fm=window.WPT_MATERIALS&&window.WPT_MATERIALS[$('ferMat').value];
-  if(md) md.textContent=fm?('材料数据：'+fm.source+' · '+(fm.data_complete?'字段完整':'缺 Pv/Steinmetz 曲线 → 铁损 NOT_VERIFIED')):'';
+  if(md) md.textContent=fm?('材料数据：'+fm.source+' · '+(fm.data_complete?'字段完整':(fm.steinmetz?'Steinmetz 近似，待厂家 Pv 曲线校核 → 铁损 NOT_VERIFIED':'缺 Pv/Steinmetz 曲线 → 铁损 NOT_VERIFIED'))):'';
   if($('ferSize')) $('ferSize').disabled=!on||auto;
   if(on){
     $('tfv').textContent=$('tf').value+' mm';
@@ -5832,8 +5840,9 @@ function renderVerdict(){
     f3?((f3.audit&&f3.audit.case_id)||''):((f2&&f2.audit&&f2.audit.case_id)||''));
   const fm=window.WPT_MATERIALS&&window.WPT_MATERIALS[d.ferMat];
   if(fm&&d.ferOn!==false){
-    add('B11','材料数据',fm.data_complete?'完整':'缺 Pv/Steinmetz','完整',
-      fm.data_complete?'PASS':'NOT_VERIFIED',(fm.source||'')+(fm.data_complete?'':' → 铁损 NOT_VERIFIED'));
+    const mtxt=fm.data_complete?'完整':(fm.steinmetz?'Steinmetz 近似':'缺 Pv/Steinmetz');
+    add('B11','材料数据',mtxt,'完整',fm.data_complete?'PASS':'NOT_VERIFIED',
+      (fm.source||'')+(fm.data_complete?'':' → 铁损 NOT_VERIFIED（待厂家 Pv 曲线）'));
   }
   const hasFail=rows.some(x=>x.status==='FAIL');
   const hasWarn=rows.some(x=>x.status==='WARN');
