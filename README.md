@@ -114,7 +114,8 @@ Gitee 空间地址是 [gitee.com/hello-yong](https://gitee.com/hello-yong)（显
 | `wpt_thermal_worker.py` | Icepak 温度筛查子进程（/thermal 后台任务） |
 | `wpt_regression.py` | 解析 vs 2D FEM 基线回归（`--rerun` 可重跑） |
 | `wpt_3d_regression.py` | 3D 圆形/DD/方形/矩形回归（`--check` / `--run`） |
-| `wpt_icepak_thermal.py` | Icepak 单侧半模型热筛查脚本（已跑通，未纳入签核） |
+| `wpt_material_check.py` | B11 `materials.json` 结构/完整度/Pv 曲线检查 |
+| `wpt_icepak_thermal.py` | Icepak TX+RX 全模型/单侧热筛查脚本（已跑通，未纳入签核） |
 | `PROJECT_STATUS.md` | 完成度审计：已验证 / 未充分测试 / 未开发清单 |
 | `TEST_REPORT_20261127.md` | 2026-11-27 功能测试报告（页面 / 2D / 3D / 温度 / 中止 / PDF） |
 | `COIL_MEASURED_ANALYSIS.md` | 两组小直径线圈的 DCR 反推、利兹线候选与设计器偏差 |
