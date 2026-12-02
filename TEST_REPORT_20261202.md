@@ -38,5 +38,10 @@
 - 下拉 `#agentMode` 与按钮 `#agentRun` 均为 `disabled=true`。
 - 不触发任何自动操作。
 
+## 4.1 3D 参数扫描 k 曲线
+- 扫描面板新增 SVG 折线图：k vs N/gap/freq/tf。
+- 3 个测试点：3 个圆点、7 个文本、图表 `display:block`，0 console error。
+- 少于 2 点自动隐藏。
+
 ## 5. 控制台
 - 页面加载、开关磁场、进度条测试、记忆保存/锁定/加载：0 console error。

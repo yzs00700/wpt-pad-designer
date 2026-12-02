@@ -569,6 +569,7 @@ body.simLocked .side .sech:after{opacity:.85}
 .simdone.bad em{color:var(--tx2)}
 @keyframes simdonein{from{opacity:0;transform:translate(18px,-50%)}to{opacity:1;transform:translate(10px,-50%)}}
 .simwave{position:static;width:220px;height:40px;opacity:.95;flex:none}
+#sweep3dChart{width:100%;height:120px;margin-top:8px;display:none;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
 .fieldline{animation:fieldflow 1.8s linear infinite;filter:drop-shadow(0 0 3px rgba(34,211,238,.55))}
 @keyframes fieldflow{to{stroke-dashoffset:-18}}
 .simwave-base{stroke:var(--line);stroke-width:1;fill:none}
@@ -1483,6 +1484,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
             </div>
             <div class="stat" id="sweep3dStat">逐点串行求解，单点约 2–4 分钟</div>
             <table class="tbl multi" id="sweep3dTbl" style="display:none"></table>
+            <svg id="sweep3dChart" style="display:none"></svg>
           </div>
           <div class="stat" id="thermalStat">温度仿真未运行</div>
           <table class="tbl multi" id="thermalTbl"></table>
@@ -5475,8 +5477,8 @@ const sweep3dSleep=ms=>new Promise(r=>setTimeout(r,ms));
 const sweep3dEsc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function sweep3dLabel(p){ return ({N:'N',gap:'gap (mm)',freq:'freq (kHz)',tf:'tf (mm)'})[p]||p; }
 function renderSweep3d(rows){
-  const t=$('sweep3dTbl'); if(!t) return;
-  if(!rows.length){ t.style.display='none'; t.innerHTML=''; return; }
+  const t=$('sweep3dTbl'), ch=$('sweep3dChart'); if(!t) return;
+  if(!rows.length){ t.style.display='none'; t.innerHTML=''; if(ch) ch.style.display='none'; return; }
   const p=$('sweepParam').value;
   let h='<tr><th>'+sweep3dLabel(p)+'</th><th>L (µH)</th><th>M (µH)</th><th>k</th><th>耗时</th></tr>';
   rows.forEach(r=>{
@@ -5488,6 +5490,29 @@ function renderSweep3d(rows){
   });
   t.style.display='table';
   t.innerHTML=h;
+  if(!ch) return;
+  const pts=rows.filter(r=>!r.err&&r.k!=null&&isFinite(+r.k)).map(r=>({v:r.v,k:+r.k}));
+  if(pts.length<2){ ch.style.display='none'; return; }
+  const W=320,H=120,L=36,R=10,T=14,B=24;
+  let mn=Math.min.apply(null,pts.map(x=>x.k)), mx=Math.max.apply(null,pts.map(x=>x.k));
+  if(mx-mn<0.02){ mn-=0.01; mx+=0.01; }
+  const X=i=>L+(W-L-R)*(pts.length<=1?0.5:i/(pts.length-1));
+  const Y=k=>T+(H-T-B)*(1-(k-mn)/(mx-mn));
+  let s='<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="none"/>';
+  for(let g=0;g<3;g++){
+    const y=T+(H-T-B)*g/2;
+    s+='<line x1="'+L+'" y1="'+y.toFixed(1)+'" x2="'+(W-R)+'" y2="'+y.toFixed(1)+'" stroke="rgba(120,180,160,.18)" stroke-width="1"/>';
+  }
+  s+='<text x="4" y="12" fill="#8fe9ff" font-size="9" font-family="ui-monospace,Consolas,monospace">k</text>';
+  s+='<polyline fill="none" stroke="#34d399" stroke-width="2" points="'+pts.map((x,i)=>X(i).toFixed(1)+','+Y(x.k).toFixed(1)).join(' ')+'"/>';
+  pts.forEach((x,i)=>{
+    s+='<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(x.k).toFixed(1)+'" r="3" fill="#22d3ee" stroke="#0b1512" stroke-width="1"/>';
+    s+='<text x="'+X(i).toFixed(1)+'" y="'+(Y(x.k)-7).toFixed(1)+'" text-anchor="middle" fill="#cfe8dd" font-size="8.5" font-family="ui-monospace,Consolas,monospace">'+x.k.toFixed(3)+'</text>';
+    s+='<text x="'+X(i).toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle" fill="#8aa" font-size="8.5" font-family="ui-monospace,Consolas,monospace">'+sweep3dEsc(x.v)+'</text>';
+  });
+  ch.setAttribute('viewBox','0 0 '+W+' '+H);
+  ch.innerHTML=s;
+  ch.style.display='block';
 }
 async function runSweep3d(){
   const d=state.last; if(!d) return;
