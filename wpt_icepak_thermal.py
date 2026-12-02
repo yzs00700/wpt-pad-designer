@@ -35,7 +35,26 @@ LOSSES = {
 AMBIENT_C = 25.0
 BASE_HTC = 10.0
 AREA_FACTOR = 2.83
-HTC = BASE_HTC * AREA_FACTOR  # equivalent fin-area convection coefficient
+CONTACT_R = 0.0       # m2K/W, series resistance at aluminum/cabinet interface
+RADIATION = False     # explicit external-surface radiation on cabinet walls
+HTC_CONV = BASE_HTC * AREA_FACTOR
+HTC = HTC_CONV        # effective HTC after contact resistance
+
+
+def _wall_htc(ipk, face_id, name):
+    """Assign external HTC; optionally add explicit external surface radiation."""
+    kwargs = {
+        "htc": "%gw_per_m2kel" % HTC,
+        "ref_temperature": "%gcel" % AMBIENT_C,
+    }
+    if RADIATION:
+        kwargs.update({
+            "ext_surf_rad": True,
+            "ext_surf_rad_material": "Steel-oxidised-surface",
+            "ext_surf_rad_ref_temp": "%gcel" % AMBIENT_C,
+            "ext_surf_rad_view_factor": "1",
+        })
+    return ipk.assign_stationary_wall_with_htc([face_id], name=name, **kwargs)
 
 def add_material(ipk, name, k, rho, cp):
     if not ipk.materials.exists_material(name):
@@ -94,6 +113,7 @@ def solve_case(label, core_total_w):
         ipk.modeler.model_units = "mm"
         ipk.problem_type = "TemperatureOnly"
         ipk.edit_design_settings(gravity_dir=2, ambient_temperature=AMBIENT_C,
+                                 radiation_temperature=AMBIENT_C,
                                  default_fluid="air", default_solid="Al-Extruded",
                                  skip_intersection_checks=True)
 
@@ -161,9 +181,7 @@ def solve_case(label, core_total_w):
                 pass
         if cabinet_bottom is None:
             raise RuntimeError("未找到机柜底面，无法施加外部 HTC")
-        ipk.assign_stationary_wall_with_htc(
-            [cabinet_bottom.id], htc="%gw_per_m2kel" % HTC,
-            ref_temperature="%gcel" % AMBIENT_C, name="CabinetBottomHTC")
+        _wall_htc(ipk, cabinet_bottom.id, "CabinetBottomHTC")
 
         try:
             ipk.globalMeshSettings(int(MESH_TYPE))
@@ -194,11 +212,16 @@ def solve_case(label, core_total_w):
             return val
         result = {
             "case": label, "ambient_C": AMBIENT_C, "base_htc_W_m2K": BASE_HTC,
-            "area_factor": AREA_FACTOR, "effective_htc_W_m2K": HTC,
+            "area_factor": AREA_FACTOR, "contact_R_m2K_W": CONTACT_R,
+            "radiation": RADIATION, "htc_convection_W_m2K": HTC_CONV,
+            "effective_htc_W_m2K": HTC,
             "losses_W": {"coil": LOSSES["coil_tx_W"], "aluminum": LOSSES["aluminum_both_W"] / 2.0,
                           "ferrite": core_total_w / 2.0},
             "coil_max_C": tmax(coil), "ferrite_max_C": tmax(ferrite),
             "aluminum_max_C": tmax(alu), "project": project, "mesh_type": int(MESH_TYPE),
+            "thermal_note": "单侧半模型；%s%s" % (
+                "显式外表面辐射" if RADIATION else "HTC 等效对流+辐射",
+                "；接触热阻已折算" if CONTACT_R > 0 else ""),
         }
         hottest = max(result["coil_max_C"], result["ferrite_max_C"], result["aluminum_max_C"])
         result["hottest_C"] = hottest
@@ -223,6 +246,7 @@ def solve_case_full(label, core_total_w):
         ipk.modeler.model_units = "mm"
         ipk.problem_type = "TemperatureOnly"
         ipk.edit_design_settings(gravity_dir=2, ambient_temperature=AMBIENT_C,
+                                 radiation_temperature=AMBIENT_C,
                                  default_fluid="air", default_solid="Al-Extruded",
                                  skip_intersection_checks=True)
         alu_mat = add_material(ipk, "WPT_Al1060", 234.0, 2705.0, 900.0)
@@ -298,9 +322,7 @@ def solve_case_full(label, core_total_w):
         if bottom is None or top is None:
             raise RuntimeError("未找到机柜上/下表面，无法施加双侧 HTC")
         for f, nm in ((bottom, "CabinetBottomHTC"), (top, "CabinetTopHTC")):
-            ipk.assign_stationary_wall_with_htc(
-                [f.id], htc="%gw_per_m2kel" % HTC,
-                ref_temperature="%gcel" % AMBIENT_C, name=nm)
+            _wall_htc(ipk, f.id, nm)
 
         try:
             ipk.globalMeshSettings(int(MESH_TYPE))
@@ -328,6 +350,8 @@ def solve_case_full(label, core_total_w):
         result = {
             "case": label, "full_model": True, "ambient_C": AMBIENT_C,
             "base_htc_W_m2K": BASE_HTC, "area_factor": AREA_FACTOR,
+            "contact_R_m2K_W": CONTACT_R, "radiation": RADIATION,
+            "htc_convection_W_m2K": HTC_CONV,
             "effective_htc_W_m2K": HTC, "mesh_type": int(MESH_TYPE),
             "coil_tx_max_C": tx_t, "coil_rx_max_C": rx_t,
             "coil_max_C": max(tx_t, rx_t),
@@ -338,7 +362,9 @@ def solve_case_full(label, core_total_w):
             "losses_W": {"coil": coil_tx_w, "coil_tx": coil_tx_w, "coil_rx": coil_rx_w,
                          "ferrite": fer_each, "aluminum": alu_each},
             "project": project,
-            "thermal_note": "TX+RX 双侧全模型（对称损耗）；HTC 等效对流+辐射，未显式辐射",
+            "thermal_note": "TX+RX 双侧全模型（对称损耗）；%s%s" % (
+                "显式外表面辐射" if RADIATION else "HTC 等效对流+辐射，未显式辐射",
+                "；接触热阻已折算" if CONTACT_R > 0 else ""),
         }
         result["hottest_C"] = max(result["coil_max_C"], result["ferrite_max_C"], result["aluminum_max_C"])
         result["plausible"] = bool(AMBIENT_C - 5 <= result["hottest_C"] <= 200)
@@ -353,7 +379,8 @@ def solve_case_full(label, core_total_w):
 
 def solve_payload(q):
     """Run a single thermal screening case from a page/bridge payload."""
-    global GEOM, LOSSES, AMBIENT_C, BASE_HTC, AREA_FACTOR, HTC, TIM_K, MESH_TYPE
+    global GEOM, LOSSES, AMBIENT_C, BASE_HTC, AREA_FACTOR, CONTACT_R, RADIATION
+    global HTC_CONV, HTC, TIM_K, MESH_TYPE
     raw_shape = str(q.get("ferShape") or "round").lower()
     # Icepak 方形叠层在本机会在求解器启动阶段卡住；用等面积圆等效，
     # 面积与方板一致，热结果只作筛查（3D 电磁仍保留真实方板/R 角）。
@@ -391,7 +418,13 @@ def solve_payload(q):
     BASE_HTC = float(q.get("baseHtc") or 10.0)
     alu_type = str(q.get("aluType") or "heatsink").lower()
     AREA_FACTOR = 1.0 if alu_type == "plate" else float(q.get("areaFactor") or 2.83)
-    HTC = BASE_HTC * AREA_FACTOR
+    CONTACT_R = max(0.0, float(q.get("contactR") or 0.0))
+    RADIATION = str(q.get("radiation", "0")).lower() in ("1", "true", "yes", "on")
+    HTC_CONV = BASE_HTC * AREA_FACTOR
+    # Contact resistance is not a separate solid layer here: fold it into the
+    # series resistance of the external convection path.  This is a screening
+    # approximation and is reported explicitly in the result.
+    HTC = 1.0 / (1.0 / max(HTC_CONV, 1e-6) + CONTACT_R)
     if str(q.get("fullModel", "0")).lower() in ("1", "true", "yes", "on"):
         r = solve_case_full(str(q.get("label") or "core_live"), loss_fer * 2.0)
     else:
@@ -401,7 +434,11 @@ def solve_payload(q):
     r["tim_size_mm"] = round(tim_d, 2)
     r["tim_k_W_mK"] = TIM_K
     if raw_shape == "square":
-        r["thermal_note"] = "方形磁板按等面积圆等效；R 角未建，仅作热筛查"
+        r["thermal_note"] = (r.get("thermal_note") or "") + "；方形磁板按等面积圆等效，R 角未建"
+    r["contact_R_m2K_W"] = CONTACT_R
+    r["radiation"] = RADIATION
+    r["htc_convection_W_m2K"] = HTC_CONV
+    r["effective_htc_W_m2K"] = HTC
     return r
 
 

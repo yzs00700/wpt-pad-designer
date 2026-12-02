@@ -1435,7 +1435,19 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           <div class="seg" id="thermalModelSel">
             <button data-v="half">单侧半模型</button><button data-v="full" class="on">TX+RX 全模型</button>
           </div>
-          <div class="note" style="margin-top:5px">全模型按对称损耗建 TX/RX 双层叠层；仍用 HTC 等效辐射，不冒充显式辐射。</div>
+          <div class="note" style="margin-top:5px">全模型按对称损耗建 TX/RX 双层叠层；辐射可选显式外表面辐射。</div>
+        </div>
+        <div class="grp" style="margin-top:8px">
+          <label class="h3">辐射边界</label>
+          <div class="seg" id="thermalRadSel">
+            <button data-v="0" class="on">HTC 等效</button><button data-v="1">显式外表面辐射</button>
+          </div>
+          <div class="note" style="margin-top:5px">显式辐射：机柜上下表面按发射率 1、视角系数 1 附加辐射；HTC 仍作为对流项。</div>
+        </div>
+        <div class="grp" style="margin-top:8px">
+          <label class="h3">接触热阻 m²K/W <span id="crv" class="val">0.0000</span></label>
+          <input type="range" id="contactR" min="0" max="0.002" step="0.0001" value="0">
+          <div class="note" style="margin-top:5px">铝板/机柜界面附加接触热阻；按外表面 HTC 串联修正，默认 0。</div>
         </div>
       </div>
 
@@ -3590,21 +3602,33 @@ let FER_MAT={
   air :{n:'未安装（空气）',mu:1,bs:1e9,rho:1.2,loss:1.0,tip:'未安装磁芯/屏蔽，按空气处理'}
 };
 window.WPT_MATERIALS={};
-function coreLossPv(FM,f,B_T){
+function coreLossPv(FM,f,B_T,T){
   const s=FM&&FM.steinmetz;
   const B=Math.max(B_T||1e-4,1e-4);
+  let pv;
   if(s&&s.k_kW_m3){
-    return (+s.k_kW_m3)*Math.pow(f/1e5,s.alpha||1.6)*Math.pow(B/0.2,s.beta||2.4);
+    pv=(+s.k_kW_m3)*Math.pow(f/1e5,s.alpha||1.6)*Math.pow(B/0.2,s.beta||2.4);
+  }else{
+    pv=300*Math.pow(f/1e5,1.6)*Math.pow(B/0.2,2.4)*(FM&&FM.loss?FM.loss:1);
   }
-  return 300*Math.pow(f/1e5,1.6)*Math.pow(B/0.2,2.4)*(FM&&FM.loss?FM.loss:1);
+  if(FM&&Array.isArray(FM.pv_temp)&&FM.pv_temp.length>=2){
+    const pts=FM.pv_temp.slice().sort((a,b)=>a[0]-b[0]);
+    const tt=Math.max(pts[0][0],Math.min(pts[pts.length-1][0],T==null?100:T));
+    let a=pts[0],b=pts[pts.length-1];
+    for(let i=0;i<pts.length-1;i++){ if(tt>=pts[i][0]&&tt<=pts[i+1][0]){ a=pts[i]; b=pts[i+1]; break; } }
+    const fT=b[0]===a[0]?1:(a[1]+(b[1]-a[1])*(tt-a[0])/(b[0]-a[0]));
+    const f100=(()=>{ let a2=pts[0],b2=pts[pts.length-1]; for(let i=0;i<pts.length-1;i++){ if(100>=pts[i][0]&&100<=pts[i+1][0]){ a2=pts[i]; b2=pts[i+1]; break; } } return b2[0]===a2[0]?1:(a2[1]+(b2[1]-a2[1])*(100-a2[0])/(b2[0]-a2[0])); })();
+    if(f100>0) pv*=fT/f100;
+  }
+  return pv;
 }
 function applyMaterials(data){
   const arr=(data&&data.materials)||[];
   if(!arr.length) return;
   arr.forEach(x=>{
     window.WPT_MATERIALS[x.id]=x;
-    FER_MAT[x.id]={n:x.name,mu:x.mu_i_25,bs:x.Bs_25,rho:x.density,loss:x.loss_rel||1,
-      tip:x.tip||'',data_complete:!!x.data_complete,source:x.source||'',steinmetz:x.steinmetz||null};
+    FER_MAT[x.id]={n:x.name,mu:x.mu_i_25,mu100:x.mu_i_100,bs:x.Bs_25,bs100:x.Bs_100,rho:x.density,loss:x.loss_rel||1,
+      tip:x.tip||'',data_complete:!!x.data_complete,source:x.source||'',steinmetz:x.steinmetz||null,pv_temp:x.pv_temp||null};
   });
   const sel=document.getElementById('ferMat'); if(!sel) return;
   const cur=sel.value;
@@ -3875,6 +3899,15 @@ function computeCore(inp){
   const mu=ferOn?(ferMode==='mono'?FM.mu:effMu(Math.max(Dfer,DferL),tile,gapTile,FM.mu)):1;
   const F0=ferOn?(1+Math.pow(FM.mu/3000,0.30)):1;          /* 无磁板时无增益 */
   const F=ferOn?(F0*(0.82+0.18*Math.sqrt(mu/FM.mu))):1;    /* 拼缝降级 */
+  /* 热态磁导率：磁板工作温度按环境+60 ℃估算，μ 在 25/100 ℃ 数据间线性插值。
+     只作为热态 L 预估，不改变 25 ℃ 电磁基线，避免与已验证 2D/3D 口径混用。 */
+  const Tamb=inp.amb==null?25:+inp.amb;
+  const THot=clamp(Tamb+60,25,120);
+  const mu100=FM.mu100==null?FM.mu:+FM.mu100;
+  const muHot=ferOn?(FM.mu+(mu100-FM.mu)*clamp((THot-25)/75,0,1)):1;
+  const muEffHot=ferOn?(ferMode==='mono'?muHot:effMu(Math.max(Dfer,DferL),tile,gapTile,muHot)):1;
+  const F0Hot=ferOn?(1+Math.pow(muHot/3000,0.30)):1;
+  const FHot=ferOn?(F0Hot*(0.82+0.18*Math.sqrt(muEffHot/Math.max(muHot,1e-6)))):1;
 
   const coilOD=(shape==='rect'||shape==='sq')?Math.sqrt(geomLout*geomWout):OD;
   const coilID=(shape==='rect'||shape==='sq')?Math.sqrt(geomLin*geomWin):ID;
@@ -3885,6 +3918,7 @@ function computeCore(inp){
   const perimFactor=isRectShape?clamp(meanPerimShape/Math.max(meanPerimCircle,1),1,1.6):1;
   let Lw=wheeler(N,coilOD,coilID,shape,rectAspect)*perimFactor;
   let L=Lw*F;
+  let LHot=Lw*FHot;
 
   /* 4) 耦合系数经验式（由 20/30/50mm 三点拟合）× 偏心衰减 */
   const dx=+inp.dx||0, dy=+inp.dy||0;
@@ -3900,7 +3934,7 @@ function computeCore(inp){
     for(let i=0;i<40;i++){
       const I=Math.sqrt(1.15*P/(w*M));
       if(I<=20) break;
-      N++; Lw=wheeler(N,coilOD,coilID,shape,rectAspect)*perimFactor; L=Lw*F;
+      N++; Lw=wheeler(N,coilOD,coilID,shape,rectAspect)*perimFactor; L=Lw*F; LHot=Lw*FHot;
       k=clamp(kg*kd*fmis(N),0.03,0.92);
       M=k*L;
     }
@@ -3958,7 +3992,7 @@ function computeCore(inp){
 
   /* 7) 磁密与饱和裕度 */
   const Bmax=MU0*N*IdesignRms/(gEff*1e-3)*1e3;             /* mT */
-  const satMargin=FM.bs*1e3/Math.max(Bmax,0.01);
+  const satMargin=(FM.bs100||FM.bs)*1e3/Math.max(Bmax,0.01);
 
   /* 7b) 电磁暴露（EMF）：磁偶极子估算 20/30 cm 处磁密，ICNIRP 85 kHz 公众 27 µT */
   const areaM2=isRectShape?(geomLout*geomWout*1e-6):(Math.PI*Math.pow(OD/2*1e-3,2));
@@ -3977,7 +4011,7 @@ function computeCore(inp){
   /* 9) 损耗：铜损 + 铝板涡流 + 磁板铁损（Steinmetz 估算，PC95 基准 300 kW/m³ @ 100 kHz / 0.2 T） */
   const ferAreaM2=ferShape==='square'?(DferL*1e-3)*(Dfer*1e-3):Math.PI/4*Math.pow(Dfer*1e-3,2);
   const Vfer=ferOn?ferAreaM2*TF*1e-3:0;
-  const Pcore=ferOn?(coreLossPv(FM,inp.freq,Bmax/1000)*Vfer*1e3):0;
+  const Pcore=ferOn?(coreLossPv(FM,inp.freq,Bmax/1000,inp.amb+60)*Vfer*1e3):0;
   const Pplate=Pcu+Peddy+Pcore;
   const finH=aluOn&&aluType==='heatsink'?clamp(inp.finH==null?15:+inp.finH,0,40):0;
   const finW=clamp(+inp.finW||4,0.5,10);                   /* 筋宽 mm */
@@ -4110,8 +4144,8 @@ function computeCore(inp){
     topo,topoC,det,workPoint,RL,topoName:TOPO_NAME[topo],Req,
     vdc,vbat,modIndex,rectType:inp.rectType||'full',chargeMode:inp.chargeMode||'cc',batteryCurrent,RdcLoad,rectRacFactor,IrxBoundary,requiredStrands,requiredCopperArea,minWindow,windowAvailable,systemWindowFeasible,
     vinRequired:det[topo].vin,vinAvailable,voltageMargin,systemCurrent,systemJ,systemFeasible,imaxCoil:maxCoilCurrent,
-    ferName:FM.n,aluName:AM.n,ferTip:FM.tip,ferRho:FM.rho,aluRho:AM.rho,mu0:FM.mu,bs:FM.bs,aluSig:AM.sig,
-    mu,F,L:L*1e6,M:M*1e6,k,geomLout,geomWout,geomLin,geomWin,rectAspect,rectRatioL,perimFactor,Im,Idesign,I_MARGIN,Jtarget,Jactual,Vcoil,Cap,Acu,AcuMin,AcuEng,nStr,nStrAuto,nStrNeed,nStrEng,litzArrayInsufficient,litzD:dStr,litzTwist:twistFactor,litzFill:bundleFill,turnIns:+inp.turnIns||0.2,explicitTurns:!!inp.explicitTurns,leadLen,leadExit,bundleOD,copperEqD,turnPitch,litzFit,Rcu:Rcu*1000,Rdc:Rdc*1000,kRac,dStr,skin,nLayer,
+    ferName:FM.n,aluName:AM.n,ferTip:FM.tip,ferRho:FM.rho,aluRho:AM.rho,mu0:FM.mu,bs:(FM.bs100||FM.bs),aluSig:AM.sig,
+    mu,F,L:L*1e6,M:M*1e6,k,muHot,muEffHot,LHot:LHot*1e6,THot,geomLout,geomWout,geomLin,geomWin,rectAspect,rectRatioL,perimFactor,Im,Idesign,I_MARGIN,Jtarget,Jactual,Vcoil,Cap,Acu,AcuMin,AcuEng,nStr,nStrAuto,nStrNeed,nStrEng,litzArrayInsufficient,litzD:dStr,litzTwist:twistFactor,litzFill:bundleFill,turnIns:+inp.turnIns||0.2,explicitTurns:!!inp.explicitTurns,leadLen,leadExit,bundleOD,copperEqD,turnPitch,litzFit,Rcu:Rcu*1000,Rdc:Rdc*1000,kRac,dStr,skin,nLayer,
     Pcu,Peddy,Pcore,Pplate,Bmax,satMargin,B200,B300,Aalu,Ains,AferArea,AaluArea,Afin,Aeff,finFactor,finH,nFin,finW,finP,etaFin,hEff,pitchK,amb,aluT,finT,coilT,dT,dTfin,Aneed,mDip,areaM2,rAvg,
     cool,fanQ,vAir,Afan,fan:inp.fan||'6015',
     Ploss,etaCoil,etaSys,checks,
@@ -4527,7 +4561,7 @@ function update(preserveResults){
   const ddInfo=DD_INFO[d.ddType]||DD_INFO.dd, topoInfo=TOPO_INFO[d.topo]||TOPO_INFO.ss;
   $('notesBody').innerHTML=
     `<b>线圈结构</b>${shapeName}${d.shape==='dd'?` ${d.ddL}×${d.ddW} mm · ${ddInfo.s}`:(d.shape==='sq'?` □${d.geomLout} / □${d.geomLin.toFixed(1)} mm · 方形按实际外/内边长解析计算，未使用圆形等效。${d.autoInner?' 内窗按 '+d.N+'×(束径+匝隙) 自动生成，中间空心。':''}`:(d.shape==='rect'?` ${d.geomLout}×${d.geomWout} / ${d.geomLin.toFixed(1)}×${d.geomWin.toFixed(1)} mm · 矩形按实际长宽解析计算，未使用圆形等效。${d.autoInner?' 内窗按 '+d.N+'×(束径+匝隙) 自动生成，中间空心。':''}`:(` · 圆形轴对称解析模型。${d.autoInnerC?' 内径按 '+d.N+'×(束径+匝隙) 自动生成 '+d.ID.toFixed(1)+' mm，中间空心。':''}`)))}`+
-    `<b>磁板材料</b>${d.ferName} · μr ${d.mu0} · Bs ${d.bs} T；${d.ferTip}。${d.ferMode==='mono'?'整装单块':`${d.nTileX}×${d.nTileZ} 拼装`}、${d.ferShape==='round'?'圆形':`方形 R${d.ferR.toFixed(1)} mm`}，等效 μr ${d.mu.toFixed(0)}。`+
+    `<b>磁板材料</b>${d.ferName} · μr ${d.mu0} · Bs ${d.bs} T；${d.ferTip}。${d.ferMode==='mono'?'整装单块':`${d.nTileX}×${d.nTileZ} 拼装`}、${d.ferShape==='round'?'圆形':`方形 R${d.ferR.toFixed(1)} mm`}，等效 μr ${d.mu.toFixed(0)}；热态 ${d.THot.toFixed(0)} ℃ 预估 μr ${d.muEffHot.toFixed(0)}、L ${d.LHot.toFixed(1)} µH（仅诊断）。`+
     `<b>铝板 / 散热器</b>${d.aluType==='plate'?'独立铝板':'散热器'} · ${d.aluName} · 电导率 ${(d.aluSig/1e7).toFixed(2)}×10⁷ S/m；平面尺寸 ${d.ferShape==='round'?'Ø'+d.Dalu:d.DaluL+'×'+d.Dalu} mm、底板厚 ${d.ta} mm（影响涡流屏蔽与散热）。`+
     `<b>利兹线候选</b>当前 ${d.nStr}×${d.litzD.toFixed(2)} mm，铜截面 ${d.Acu.toFixed(2)} mm²；按 ${d.Idesign.toFixed(1)} A RMS 设计电流时电流密度 ${d.Jactual.toFixed(2)} A/mm²。该值只是Maxwell扫描起始候选，不是最终推荐；最终比较StrandedLossAC、Rac、绕组窗口和热结果。估算成品外径 ${d.bundleOD.toFixed(2)} mm（2D/3D/示意图统一按此线径绘制）、单匝节距 ${d.turnPitch.toFixed(2)} mm，${d.litzFit?'当前窗口可布置':'当前窗口不足，需多层/并绕或扩大绕组窗口'}。`+
     `<b>引出线</b>每根 ${d.leadLen} mm · ${d.leadExit==='side'?'顶侧出线':'中心后出线'}；长度进入 3D 引线修正，出线方式用于结构/报告。`+
@@ -4714,7 +4748,7 @@ function syncFerUI(){
   const shapeSel=$('ferShapeSel'); if(shapeSel)[...shapeSel.children].forEach(b=>{b.classList.toggle('on',b.dataset.v===shape);b.disabled=!on;});
   if($('ferAuto')) $('ferAuto').disabled=!on;
   const md=$('ferMatData'), fm=window.WPT_MATERIALS&&window.WPT_MATERIALS[$('ferMat').value];
-  if(md) md.textContent=fm?('材料数据：'+fm.source+' · '+(fm.data_complete?'字段完整':(fm.steinmetz?'Steinmetz 近似，待厂家 Pv 曲线校核 → 铁损 NOT_VERIFIED':'缺 Pv/Steinmetz 曲线 → 铁损 NOT_VERIFIED'))):'';
+  if(md) md.textContent=fm?('材料数据：'+fm.source+' · μ '+fm.mu_i_25+'/'+fm.mu_i_100+' · Bs '+fm.Bs_25+'/'+fm.Bs_100+' T（25/100°C） · '+(fm.data_complete?'字段完整':(fm.steinmetz?'Steinmetz 近似，待厂家 Pv 曲线校核 → 铁损 NOT_VERIFIED':'缺 Pv/Steinmetz 曲线 → 铁损 NOT_VERIFIED'))):'';
   if($('ferSize')) $('ferSize').disabled=!on||auto;
   if(on){
     $('tfv').textContent=$('tf').value+' mm';
@@ -4763,6 +4797,10 @@ document.querySelectorAll('#thermalMeshSel button').forEach(b=>b.addEventListene
 document.querySelectorAll('#thermalModelSel button').forEach(b=>b.addEventListener('click',()=>{
   [...$('thermalModelSel').children].forEach(x=>x.classList.toggle('on',x===b));
 }));
+document.querySelectorAll('#thermalRadSel button').forEach(b=>b.addEventListener('click',()=>{
+  [...$('thermalRadSel').children].forEach(x=>x.classList.toggle('on',x===b));
+}));
+if($('contactR')) $('contactR').addEventListener('input',e=>{ $('crv').textContent=(+e.target.value).toFixed(4); });
 (function bindAluToggle(){
   const on=$('aluOn'), sel=$('aluMat'), ta=$('ta'), fh=$('fh');
   function applyState(){
@@ -4995,10 +5033,11 @@ function renderThermal(r, src){
   tb.innerHTML=
     `<tr><th>项目</th><th>数值</th><th>说明</th></tr>`+tempRows+
     `<tr><td>损耗映射</td><td colspan="2">铜损 ${ls.coil||'—'} · 铝损 ${ls.alu||'—'} · 铁损 ${ls.fer||'—'}；${full?'TX/RX 对称损耗全模型':'混合口径，TX+RX 全模型未建'}</td></tr>`+
-    `<tr><td>环境 / HTC</td><td>${r.ambient_C} °C / ${r.effective_htc_W_m2K} W/m²K</td><td>机柜底面${full?'/顶面':''}等效散热</td></tr>`+
+    `<tr><td>环境 / HTC</td><td>${r.ambient_C} °C / ${(+r.effective_htc_W_m2K).toFixed(1)} W/m²K</td><td>对流 ${(+r.htc_convection_W_m2K||+r.effective_htc_W_m2K).toFixed(1)} · 接触热阻 ${(+(r.contact_R_m2K_W||0)).toFixed(4)} m²K/W</td></tr>`+
+    `<tr><td>辐射</td><td>${r.radiation?'显式外表面辐射':'HTC 等效'}</td><td>${r.radiation?'发射率 1 / 视角系数 1；与对流 HTC 叠加':'辐射并入 HTC，未显式建模'}</td></tr>`+
     `<tr><td>网格</td><td>${r.mesh_type||3}（1粗 / 2标准 / 3细）</td><td>薄层必须细网格；粗网格会严重高估</td></tr>`+
-    `<tr><td>模型口径</td><td>${r.thermal_note||modelTxt}</td><td>${full?'TX+RX 全模型；辐射按 HTC 等效':'不是 Icepak 全模型热签核'}</td></tr>`+
-    `<tr><td>结论口径</td><td>${r.plausible?'合理筛查':'超出合理范围'}</td><td>${full?'全模型筛查；辐射/样机标定未完成':'单侧半模型，不是全模型热签核'}</td></tr>`;
+    `<tr><td>模型口径</td><td>${r.thermal_note||modelTxt}</td><td>${full?'TX+RX 全模型；接触热阻为等效折算':'不是 Icepak 全模型热签核'}</td></tr>`+
+    `<tr><td>结论口径</td><td>${r.plausible?'合理筛查':'超出合理范围'}</td><td>${full?'全模型筛查；样机标定未完成':'单侧半模型，不是全模型热签核'}</td></tr>`;
   renderVerdict();
 }
 async function pollThermal(){
@@ -5041,11 +5080,14 @@ async function startThermal(d, src){
   const meshType=mm?+mm.dataset.v:3;
   const md=[...$('thermalModelSel').children].find(b=>b.classList.contains('on'));
   const fullModel=!!(md&&md.dataset.v==='full');
+  const rd=[...$('thermalRadSel').children].find(b=>b.classList.contains('on'));
+  const radiation=!!(rd&&rd.dataset.v==='1');
   const payload={OD:d.OD,ID:d.ID,gap:d.gap,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,
     timD:d.timD,timL:d.timL,tf:d.tf,ta:d.ta,tim:d.tim,timK:d.timK,ins:d.ins,coilH:d.coilH,ferShape:d.ferShape,ferR:d.ferR,
     aluType:d.aluType,finH:d.finH,finW:d.finW,finPitch:d.finP,areaFactor:d.finFactor,baseHtc:10,
     loss_coil:L.coil,loss_coil_rx:L.coil,loss_alu:L.alu,loss_fer:L.fer,loss_src:L.src,
-    meshType:meshType,fullModel:fullModel?1:0,ambient:d.amb,label:'live_'+src.toLowerCase()};
+    meshType:meshType,fullModel:fullModel?1:0,contactR:+($('contactR')?$('contactR').value:0),
+    radiation:radiation?1:0,ambient:d.amb,label:'live_'+src.toLowerCase()};
   setSimLock(true);
   simStart('Icepak 温度筛查','单侧半模型 · 细网格 · 机柜底面等效 HTC',0,{abort:true,expectedMs:120000});
   const st=$('thermalStat');
@@ -5803,7 +5845,9 @@ function renderVerdict(){
     add('A09','散热器/铝板表面',tt.toFixed(1)+' °C','≤70 °C',tt<=70?'PASS':(tt<=80?'WARN':'FAIL'),'解析 · 温升筛查');
   }else add('A09','散热器/铝板表面','—','≤70 °C','NOT_RUN','缺温度');
   if(th) add('B5','热模型范围',th.full_model?'TX+RX 全模型':'单侧半模型','TX+RX/辐射','NOT_VERIFIED',
-    th.full_model?'TX+RX 全模型已建；辐射按 HTC 等效，未显式辐射/温度相关材料':'Icepak 单侧半模型；TX+RX 全模型、辐射与温度相关材料未显式建模');
+    (th.full_model?'TX+RX 全模型已建；':'Icepak 单侧半模型；')+
+    (th.radiation?'显式外表面辐射；':'辐射按 HTC 等效；')+
+    '温度相关材料/接触热阻为等效处理，样机标定未完成');
   if(f2&&f2.alu_loss_total!=null&&(f2.stranded_loss_tx!=null||f2.stranded_loss_rx!=null)){
     const alu=+f2.alu_loss_total||0, cu=(+f2.stranded_loss_tx||0)+(+f2.stranded_loss_rx||0);
     const core=Array.isArray(f2.core_loss_total_range_W)?(+f2.core_loss_total_range_W[0]||0):(+f2.core_loss_total||0);
