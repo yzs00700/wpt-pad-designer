@@ -270,8 +270,8 @@
       "category": "MnZn",
       "mu_i_25": 2300,
       "mu_i_100": 2100,
-      "Bs_25": 0.5,
-      "Bs_100": 0.39,
+      "Bs_25": 0.47,
+      "Bs_100": 0.38,
       "Br": 0.11,
       "Hc": 12,
       "Tc": 220,
@@ -309,8 +309,8 @@
       },
       "pv_curve": null,
       "data_complete": false,
-      "source": "Ferroxcube datasheet (Pv pending) + Steinmetz approx (verify)",
-      "tip": "100–300 kHz 通用；Pv 待录入"
+      "source": "Ferroxcube 3C94 datasheet: mu_i 2300; Bs 470/380 mT; Pv 100kHz/200mT 100C = 350 kW/m3",
+      "tip": "100°C 低损耗；温度曲线未完整录入"
     },
     {
       "id": "pc200",
