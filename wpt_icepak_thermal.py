@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Default circular WPT pad Icepak steady-state thermal screening model.
+"""WPT pad Icepak steady-state thermal screening model.
 
-实验性脚本（未纳入工程签核）：单侧半模型筛查已跑通，HTC 挂在机柜底面，
-铝板与机柜底之间保留 2 mm 空气隙；输出温度只用于趋势与边界合理性检查，
+实验性脚本（未纳入工程签核）：默认 TX+RX 双侧全模型，也保留单侧半模型。
+铜损可分侧映射，铝/铁损按两侧对称分摊；外部 HTC 可叠加显式外表面辐射，
+接触热阻按 HTC 串联等效折算。输出温度只用于趋势与边界合理性检查，
 不能作为设计结论或对外报告的签核值。
 
-This is a conservative solid-conduction + external HTC model, not a full CFD fan/room model.
-It consumes Maxwell loss results and solves low/high ferrite-loss cases.
+This is a solid-conduction + external HTC/radiation model, not a full CFD
+fan/room model. It consumes Maxwell loss results and solves the requested case.
 """
 import json
 import math
