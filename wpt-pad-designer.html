@@ -5685,14 +5685,19 @@ function renderVerdict(){
     add('A01','额定间隙 k','解析 '+((d.k!=null)?(+d.k).toFixed(3):'—'),'≥0.45','NOT_RUN','解析值不计入 FEM 验收');
   }
   /* A03 磁板饱和 */
+  const iop=Math.max(+(d.workPoint&&d.workPoint.iTx)||0,+(d.workPoint&&d.workPoint.iRx)||0);
   if(f3&&f3.bmax&&f3.bmax.bmax_mT!=null&&d.bs){
-    const rr=+f3.bmax.bmax_mT/(+d.bs*1000);
-    add('A03','磁板 Bmax/Bs（1A 矩阵）',rr.toFixed(2)+'（'+(+f3.bmax.bmax_mT).toFixed(1)+' mT）','≤0.60',
-      'NOT_VERIFIED','3D '+f3.bmax.tile+' 体积最大值（含边缘）/ 1A 矩阵；未换算工作点电流与相位');
+    const b1=+f3.bmax.bmax_mT, rr=b1/(+d.bs*1000), bop=iop>0?b1*iop:null;
+    const over=bop!=null&&bop>+d.bs*1000;
+    add('A03','磁板 Bmax/Bs（1A 矩阵）',rr.toFixed(2)+'（'+b1.toFixed(1)+' mT'+(bop!=null?' → 工作点线性 '+bop.toFixed(0)+' mT @'+iop.toFixed(1)+'A':'')+'）','≤0.60',
+      over?'FAIL':'NOT_VERIFIED',
+      '3D '+f3.bmax.tile+' 体积最大值（含边缘）；'+(over?'线性估算已超 Bs，实际必饱和；':'')+'饱和未建模，精确值需非线性 B-H');
   }else if(f2&&f2.ferrite_bmax_mT!=null&&d.bs){
-    const rr=+f2.ferrite_bmax_mT/(+d.bs*1000);
-    add('A03','磁板 Bmax/Bs（1A 矩阵）',rr.toFixed(2)+'（'+(+f2.ferrite_bmax_mT).toFixed(0)+' mT）','≤0.60',
-      'NOT_VERIFIED','2D Maxwell 1A 矩阵；未换算工作点电流与相位');
+    const b1=+f2.ferrite_bmax_mT, rr=b1/(+d.bs*1000), bop=iop>0?b1*iop:null;
+    const over=bop!=null&&bop>+d.bs*1000;
+    add('A03','磁板 Bmax/Bs（1A 矩阵）',rr.toFixed(2)+'（'+b1.toFixed(0)+' mT'+(bop!=null?' → 工作点线性 '+bop.toFixed(0)+' mT':'')+'）','≤0.60',
+      over?'FAIL':'NOT_VERIFIED',
+      '2D Maxwell 1A 矩阵→工作点线性估算；'+(over?'线性估算已超 Bs，实际必饱和；':'')+'饱和未建模');
   }else{
     add('A03','磁板 Bmax/Bs','未回传','≤0.60','NOT_VERIFIED',f3?'3D 结果未含 Bmax 场值':'需 2D/3D Bmax');
   }
@@ -5821,6 +5826,10 @@ function render3d(r){
     ?'<span style="color:#a05a00">偏移 '+offMm.toFixed(1)+' mm / 倾斜 '+tiltDeg.toFixed(1)+'°：3D 未建模，NOT_VERIFIED</span>'
     :'额定对中（dx=dy=0，tilt=0）');
   const mos=Array.isArray(r.model_objects)?r.model_objects:[];
+  const iopB=Math.max(+(d0.workPoint&&d0.workPoint.iTx)||0,+(d0.workPoint&&d0.workPoint.iRx)||0);
+  const bmaxTxt=(r.bmax&&r.bmax.bmax_mT!=null)
+    ?(r.bmax.bmax_mT+' mT @1A'+(iopB>0?' → '+(r.bmax.bmax_mT*iopB).toFixed(0)+' mT @'+iopB.toFixed(1)+'A（线性）':''))
+    :null;
   const ferCount=mos.filter(o=>/^fer_/.test(String(o.name||''))).length;
   const ferRow=ferCount?row('3D 磁板拼块',ferCount+' 块（AEDT 模型树实际对象）'):'';
   const moRow=mos.length
@@ -5853,8 +5862,7 @@ function render3d(r){
       (r.solve_quality.passes==null?'—':r.solve_quality.passes)+'/'+
       (r.solve_quality.max_passes==null?'—':r.solve_quality.max_passes)+' passes · '+
       (r.solve_quality.status||'—')+(r.solve_quality.converged?'（已收敛）':'（需复核）')):'')+
-    (r.bmax&&r.bmax.bmax_mT!=null?row('3D 磁板 Bmax',
-      r.bmax.bmax_mT+' mT · '+r.bmax.tile+' · '+(r.bmax.tiles||'—')+' 块'):'')+
+    (bmaxTxt?row('3D 磁板 Bmax',bmaxTxt+' · '+r.bmax.tile+' · '+(r.bmax.tiles||'—')+' 块'):'')+
     row('3D 口径',r.case||'Maxwell 3D 涡流场')+
     (r.note?`<tr><td colspan="2" style="font-size:11px;color:#667;line-height:1.55">${esc(r.note)}</td></tr>`:'');
   $('stat3d').className='stat on';

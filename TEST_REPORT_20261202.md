@@ -30,8 +30,11 @@
 - BP 36 块拼装：最大 **74.3 mT**（`fer_tx_4_6`），扫描 36 块 **2.2 s**。
 - DD：最大 **2.17 T**（`fer_rx`）；sq 357 mT；circular/rect 约 1.3/1.4 mT。
 - 口径：1 A 矩阵激励、体积最大值（含边缘），**不是工作点/相位下的 Bmax**。
-  A03 只显示参考值，状态为 **NOT_VERIFIED**，不据此判 PASS/FAIL。
-- 已写入 3D 结果 `bmax`，页面/PDF 显示；无 3D 时回退 2D Bmax（同样标 1A 矩阵）。
+- A03 增加工作点线性估算 `B1A × max(iTx,iRx)`：
+  - 估算 > Bs → **FAIL（实际必饱和）**；
+  - 估算 ≤ Bs → **NOT_VERIFIED（饱和未建模）**。
+- 3 kW BP：74.3 mT × 34.7 A = 2579 mT > Bs，A03 判 FAIL。
+- 已写入 3D 结果 `bmax`，页面/PDF 显示；无 3D 时回退 2D Bmax。
 
 ## 4. Agent 框架
 - 左侧辅助工具出现“Agent”一级标题与“预留能力”二级标题。
