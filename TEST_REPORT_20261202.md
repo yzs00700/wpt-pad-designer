@@ -46,5 +46,10 @@
 - 3 个测试点：3 个圆点、7 个文本、图表 `display:block`，0 console error。
 - 少于 2 点自动隐藏。
 
+## 4.2 DDQ 3D 原型（失败，已回退）
+- `j3d_105353_1`：289×275，N=13，DDQ，mono。
+- AEDT 报 `Failed to create boundary CoilTerminal C_tx_L_0`。
+- 第二层 Q 与 D 的端子/几何干涉；已回退，DDQ 只保留分层预览，DD/BP 3D 恢复已验证路径。
+
 ## 5. 控制台
 - 页面加载、开关磁场、进度条测试、记忆保存/锁定/加载：0 console error。
