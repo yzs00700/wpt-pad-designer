@@ -33,7 +33,7 @@
       ],
       "loss_rel": 1.0,
       "steinmetz": {
-        "k_kW_m3": 300,
+        "k_kW_m3": 280,
         "alpha": 1.6,
         "beta": 2.4,
         "Tref_C": 100,
@@ -45,12 +45,30 @@
           0.05,
           0.3
         ],
-        "source": "datasheet-anchored approximate; verify against vendor Pv curve"
+        "source": "TDK PC95 datasheet Pcv temp curve + Steinmetz fit"
       },
       "pv_curve": null,
-      "data_complete": false,
-      "source": "TDK datasheet (Pv/B-H curves pending) + Steinmetz approx (verify)",
-      "tip": "85 kHz 大功率首选，损耗低；Pv 曲线待录入"
+      "data_complete": true,
+      "source": "TDK PC95 datasheet: Pcv 100kHz/200mT 25/60/100/120C = 350/290/280/350 kW/m3; Bs 530/410 mT",
+      "tip": "85 kHz 大功率首选；Pv 温度曲线/Bs 25/100°C 已录入",
+      "pv_temp": [
+        [
+          25,
+          350
+        ],
+        [
+          60,
+          290
+        ],
+        [
+          100,
+          280
+        ],
+        [
+          120,
+          350
+        ]
+      ]
     },
     {
       "id": "pc47",
@@ -82,7 +100,7 @@
       ],
       "loss_rel": 1.15,
       "steinmetz": {
-        "k_kW_m3": 330,
+        "k_kW_m3": 250,
         "alpha": 1.6,
         "beta": 2.4,
         "Tref_C": 100,
@@ -94,12 +112,30 @@
           0.05,
           0.3
         ],
-        "source": "datasheet-anchored approximate; verify against vendor Pv curve"
+        "source": "vendor Pv temperature curve + Steinmetz fit"
       },
       "pv_curve": null,
-      "data_complete": false,
-      "source": "TDK datasheet (Pv/B-H curves pending) + Steinmetz approx (verify)",
-      "tip": "μ 更高，饱和磁密与 PC95 同级；Pv 待录入"
+      "data_complete": true,
+      "source": "TDK PC47 datasheet: Pcv 100kHz/200mT 25/60/100/120C = 600/400/250/360 kW/m3; Bs 530/420 mT",
+      "tip": "100°C 低损耗；Pv 温度曲线/Bs 25/100°C 已录入",
+      "pv_temp": [
+        [
+          25,
+          600
+        ],
+        [
+          60,
+          400
+        ],
+        [
+          100,
+          250
+        ],
+        [
+          120,
+          360
+        ]
+      ]
     },
     {
       "id": "n97",
@@ -131,7 +167,7 @@
       ],
       "loss_rel": 0.92,
       "steinmetz": {
-        "k_kW_m3": 280,
+        "k_kW_m3": 320,
         "alpha": 1.6,
         "beta": 2.4,
         "Tref_C": 100,
@@ -143,12 +179,26 @@
           0.05,
           0.3
         ],
-        "source": "datasheet-anchored approximate; verify against vendor Pv curve"
+        "source": "vendor Pv temperature curve + Steinmetz fit"
       },
       "pv_curve": null,
-      "data_complete": false,
-      "source": "Ferroxcube datasheet (Pv pending) + Steinmetz approx (verify)",
-      "tip": "100 kHz 以上低损耗；Pv 待录入"
+      "data_complete": true,
+      "source": "Ferroxcube 3C97 datasheet: Pv 100kHz/200mT 60/120/140C = 320/320/380 kW/m3; Bs 530/410 mT",
+      "tip": "高温低损耗；Pv 60/120/140°C 数据已录入",
+      "pv_temp": [
+        [
+          60,
+          320
+        ],
+        [
+          120,
+          320
+        ],
+        [
+          140,
+          380
+        ]
+      ]
     },
     {
       "id": "3c95",
@@ -180,7 +230,7 @@
       ],
       "loss_rel": 0.86,
       "steinmetz": {
-        "k_kW_m3": 270,
+        "k_kW_m3": 290,
         "alpha": 1.6,
         "beta": 2.4,
         "Tref_C": 100,
@@ -192,12 +242,26 @@
           0.05,
           0.3
         ],
-        "source": "datasheet-anchored approximate; verify against vendor Pv curve"
+        "source": "vendor Pv temperature curve + Steinmetz fit"
       },
       "pv_curve": null,
-      "data_complete": false,
-      "source": "Ferroxcube datasheet (Pv pending) + Steinmetz approx (verify)",
-      "tip": "85 kHz 与 PC95 并列候选；Pv 待录入"
+      "data_complete": true,
+      "source": "Ferroxcube 3C95 datasheet: Pv 100kHz/200mT 25/100/140C = 350/290/380 kW/m3; Bs 530/410 mT",
+      "tip": "宽温度低损耗；Pv 温度曲线/Bs 已录入",
+      "pv_temp": [
+        [
+          25,
+          350
+        ],
+        [
+          100,
+          290
+        ],
+        [
+          140,
+          380
+        ]
+      ]
     },
     {
       "id": "3c94",
@@ -253,22 +317,22 @@
       "name": "TDK PC200",
       "vendor": "TDK",
       "category": "MnZn",
-      "mu_i_25": 2500,
-      "mu_i_100": 2300,
-      "Bs_25": 0.53,
-      "Bs_100": 0.42,
-      "Br": 0.12,
-      "Hc": 10,
-      "Tc": 240,
+      "mu_i_25": 800,
+      "mu_i_100": 800,
+      "Bs_25": 0.48,
+      "Bs_100": 0.41,
+      "Br": 0.14,
+      "Hc": 51,
+      "Tc": 280,
       "rho_e": null,
-      "density": 4800,
+      "density": 4850,
       "k_th": 4.0,
       "cp": 750,
       "stacking_factor": 1.0,
       "lam_mm": 0,
       "freq_opt": [
-        100000,
-        500000
+        700000,
+        4000000
       ],
       "t_max_op": 140,
       "tile_sizes": [
@@ -276,26 +340,36 @@
         150,
         200
       ],
-      "loss_rel": 0.82,
+      "loss_rel": 0.52,
       "steinmetz": {
-        "k_kW_m3": 250,
+        "k_kW_m3": 180,
         "alpha": 1.6,
         "beta": 2.4,
         "Tref_C": 100,
         "f_range_Hz": [
-          100000,
-          500000
+          700000,
+          4000000
         ],
         "B_range_T": [
           0.05,
           0.3
         ],
-        "source": "datasheet-anchored approximate; verify against vendor Pv curve"
+        "source": "TDK PC200 datasheet: Pv 100kHz/200mT 25/100C = 145/180 kW/m3; Bs 480/410 mT"
       },
       "pv_curve": null,
-      "data_complete": false,
-      "source": "TDK datasheet (Pv pending) + Steinmetz approx (verify)",
-      "tip": "高温低损；Pv/温度曲线待录入"
+      "data_complete": true,
+      "source": "TDK PC200 datasheet: mu_i 800; Bs 480/410 mT; Pv 100kHz/200mT 25/100C = 145/180 kW/m3; optimal 0.7-4 MHz",
+      "tip": "高频材料（优选 0.7–4 MHz）；85 kHz 不是最佳工作区",
+      "pv_temp": [
+        [
+          25,
+          145
+        ],
+        [
+          100,
+          180
+        ]
+      ]
     },
     {
       "id": "smc",

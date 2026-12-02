@@ -4748,7 +4748,8 @@ function syncFerUI(){
   const shapeSel=$('ferShapeSel'); if(shapeSel)[...shapeSel.children].forEach(b=>{b.classList.toggle('on',b.dataset.v===shape);b.disabled=!on;});
   if($('ferAuto')) $('ferAuto').disabled=!on;
   const md=$('ferMatData'), fm=window.WPT_MATERIALS&&window.WPT_MATERIALS[$('ferMat').value];
-  if(md) md.textContent=fm?('材料数据：'+fm.source+' · μ '+fm.mu_i_25+'/'+fm.mu_i_100+' · Bs '+fm.Bs_25+'/'+fm.Bs_100+' T（25/100°C） · '+(fm.data_complete?'字段完整':(fm.steinmetz?'Steinmetz 近似，待厂家 Pv 曲线校核 → 铁损 NOT_VERIFIED':'缺 Pv/Steinmetz 曲线 → 铁损 NOT_VERIFIED'))):'';
+  const allMat=Object.values(window.WPT_MATERIALS||{}).filter(x=>x.id!=='air'), nDone=allMat.filter(x=>x.data_complete).length;
+  if(md) md.textContent=fm?('材料数据：'+fm.source+' · μ '+fm.mu_i_25+'/'+fm.mu_i_100+' · Bs '+fm.Bs_25+'/'+fm.Bs_100+' T（25/100°C） · '+(fm.data_complete?'字段完整':(fm.steinmetz?'Steinmetz 近似，待厂家 Pv 曲线校核 → 铁损 NOT_VERIFIED':'缺 Pv/Steinmetz 曲线 → 铁损 NOT_VERIFIED'))+' · 库内 '+nDone+'/'+allMat.length+' 完整'):'';
   if($('ferSize')) $('ferSize').disabled=!on||auto;
   if(on){
     $('tfv').textContent=$('tf').value+' mm';
