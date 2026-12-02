@@ -5033,7 +5033,7 @@ function renderThermal(r, src){
   st.textContent=(r.plausible===false?'✖ ':'✔ ')+'Icepak 温度筛查完成（'+src+' '+modelTxt+' · 网格 '+(r.mesh_type||3)+'）· 最高 '+
     (+r.hottest_C).toFixed(1)+' °C · 用时 '+(r.seconds||'—')+' s';
   const tempRows=full
-    ? `<tr><td>线圈最高</td><td>TX ${(+r.coil_tx_max_C).toFixed(1)} / RX ${(+r.coil_rx_max_C).toFixed(1)} °C</td><td>铜损 TX ${(+r.losses_W.coil_tx).toFixed(2)} W / RX ${(+r.losses_W.coil_rx).toFixed(2)} W（${ls.coil||'—'}）</td></tr>`+
+    ? `<tr><td>线圈最高</td><td>TX ${(+r.coil_tx_max_C).toFixed(1)} / RX ${(+r.coil_rx_max_C).toFixed(1)} °C</td><td>铜损 TX ${(+r.losses_W.coil_tx).toFixed(2)} W / RX ${(+r.losses_W.coil_rx).toFixed(2)} W（${ls.coil||'—'} / ${ls.coilRx||'—'}）</td></tr>`+
       `<tr><td>磁板最高</td><td>TX ${(+r.ferrite_tx_max_C).toFixed(1)} / RX ${(+r.ferrite_rx_max_C).toFixed(1)} °C</td><td>单侧磁损 ${(+r.losses_W.ferrite).toFixed(2)} W（${ls.fer||'—'}）</td></tr>`+
       `<tr><td>铝板最高</td><td>TX ${(+r.aluminum_tx_max_C).toFixed(1)} / RX ${(+r.aluminum_rx_max_C).toFixed(1)} °C</td><td>单侧铝损 ${(+r.losses_W.aluminum).toFixed(2)} W（${ls.alu||'—'}）</td></tr>`
     : `<tr><td>线圈最高</td><td>${(+r.coil_max_C).toFixed(1)} °C</td><td>TX 单侧线圈损耗 ${(+r.losses_W.coil).toFixed(2)} W（${ls.coil||'—'}）</td></tr>`+
