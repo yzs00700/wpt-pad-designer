@@ -144,6 +144,7 @@ Gitee 空间地址是 [gitee.com/hello-yong](https://gitee.com/hello-yong)（显
 ```powershell
 & "<AEDT Python>" wpt_regression.py
 & "<AEDT Python>" wpt_3d_regression.py --check
+& "<Python>" wpt_material_check.py
 ```
 
 ## 已知限制
