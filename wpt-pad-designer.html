@@ -1430,6 +1430,13 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           </div>
           <div class="note" style="margin-top:5px">粗网格仅诊断；薄层必须细网格，默认细网格。</div>
         </div>
+        <div class="grp" style="margin-top:8px">
+          <label class="h3">热模型范围</label>
+          <div class="seg" id="thermalModelSel">
+            <button data-v="half">单侧半模型</button><button data-v="full" class="on">TX+RX 全模型</button>
+          </div>
+          <div class="note" style="margin-top:5px">全模型按对称损耗建 TX/RX 双层叠层；仍用 HTC 等效辐射，不冒充显式辐射。</div>
+        </div>
       </div>
 
       <div class="simTask" data-task="ana">
@@ -4745,6 +4752,9 @@ document.querySelectorAll('#thermalOptSel button').forEach(b=>b.addEventListener
 document.querySelectorAll('#thermalMeshSel button').forEach(b=>b.addEventListener('click',()=>{
   [...$('thermalMeshSel').children].forEach(x=>x.classList.toggle('on',x===b));
 }));
+document.querySelectorAll('#thermalModelSel button').forEach(b=>b.addEventListener('click',()=>{
+  [...$('thermalModelSel').children].forEach(x=>x.classList.toggle('on',x===b));
+}));
 (function bindAluToggle(){
   const on=$('aluOn'), sel=$('aluMat'), ta=$('ta'), fh=$('fh');
   function applyState(){
@@ -4963,19 +4973,24 @@ function renderThermal(r, src){
   state.thermal=r; state.thermalSrc=src;
   const st=$('thermalStat'), tb=$('thermalTbl'); if(!st||!tb) return;
   st.className='stat '+(r.plausible===false?'err':'on');
-  const ls=r.loss_src||{};
-  st.textContent=(r.plausible===false?'✖ ':'✔ ')+'Icepak 温度筛查完成（'+src+' 单侧半模型 · 网格 '+(r.mesh_type||3)+'）· 最高 '+
+  const ls=r.loss_src||{}, full=!!r.full_model;
+  const modelTxt=full?'TX+RX 双侧全模型':'单侧半模型';
+  st.textContent=(r.plausible===false?'✖ ':'✔ ')+'Icepak 温度筛查完成（'+src+' '+modelTxt+' · 网格 '+(r.mesh_type||3)+'）· 最高 '+
     (+r.hottest_C).toFixed(1)+' °C · 用时 '+(r.seconds||'—')+' s';
+  const tempRows=full
+    ? `<tr><td>线圈最高</td><td>TX ${(+r.coil_tx_max_C).toFixed(1)} / RX ${(+r.coil_rx_max_C).toFixed(1)} °C</td><td>铜损 TX ${(+r.losses_W.coil_tx).toFixed(2)} W / RX ${(+r.losses_W.coil_rx).toFixed(2)} W（${ls.coil||'—'}）</td></tr>`+
+      `<tr><td>磁板最高</td><td>TX ${(+r.ferrite_tx_max_C).toFixed(1)} / RX ${(+r.ferrite_rx_max_C).toFixed(1)} °C</td><td>单侧磁损 ${(+r.losses_W.ferrite).toFixed(2)} W（${ls.fer||'—'}）</td></tr>`+
+      `<tr><td>铝板最高</td><td>TX ${(+r.aluminum_tx_max_C).toFixed(1)} / RX ${(+r.aluminum_rx_max_C).toFixed(1)} °C</td><td>单侧铝损 ${(+r.losses_W.aluminum).toFixed(2)} W（${ls.alu||'—'}）</td></tr>`
+    : `<tr><td>线圈最高</td><td>${(+r.coil_max_C).toFixed(1)} °C</td><td>TX 单侧线圈损耗 ${(+r.losses_W.coil).toFixed(2)} W（${ls.coil||'—'}）</td></tr>`+
+      `<tr><td>磁板最高</td><td>${(+r.ferrite_max_C).toFixed(1)} °C</td><td>单侧半模型磁损 ${(+r.losses_W.ferrite).toFixed(2)} W（${ls.fer||'—'}）</td></tr>`+
+      `<tr><td>铝板最高</td><td>${(+r.aluminum_max_C).toFixed(1)} °C</td><td>单侧半模型铝损 ${(+r.losses_W.aluminum).toFixed(2)} W（${ls.alu||'—'}）</td></tr>`;
   tb.innerHTML=
-    `<tr><th>项目</th><th>数值</th><th>说明</th></tr>`+
-    `<tr><td>线圈最高</td><td>${(+r.coil_max_C).toFixed(1)} °C</td><td>TX 单侧线圈损耗 ${(+r.losses_W.coil).toFixed(2)} W（${ls.coil||'—'}）</td></tr>`+
-    `<tr><td>磁板最高</td><td>${(+r.ferrite_max_C).toFixed(1)} °C</td><td>单侧半模型磁损 ${(+r.losses_W.ferrite).toFixed(2)} W（${ls.fer||'—'}）</td></tr>`+
-    `<tr><td>铝板最高</td><td>${(+r.aluminum_max_C).toFixed(1)} °C</td><td>单侧半模型铝损 ${(+r.losses_W.aluminum).toFixed(2)} W（${ls.alu||'—'}）</td></tr>`+
-    `<tr><td>损耗映射</td><td colspan="2">铜损 ${ls.coil||'—'} · 铝损 ${ls.alu||'—'} · 铁损 ${ls.fer||'—'}；混合口径，TX+RX 全模型未建</td></tr>`+
-    `<tr><td>环境 / HTC</td><td>${r.ambient_C} °C / ${r.effective_htc_W_m2K} W/m²K</td><td>机柜底面等效散热</td></tr>`+
+    `<tr><th>项目</th><th>数值</th><th>说明</th></tr>`+tempRows+
+    `<tr><td>损耗映射</td><td colspan="2">铜损 ${ls.coil||'—'} · 铝损 ${ls.alu||'—'} · 铁损 ${ls.fer||'—'}；${full?'TX/RX 对称损耗全模型':'混合口径，TX+RX 全模型未建'}</td></tr>`+
+    `<tr><td>环境 / HTC</td><td>${r.ambient_C} °C / ${r.effective_htc_W_m2K} W/m²K</td><td>机柜底面${full?'/顶面':''}等效散热</td></tr>`+
     `<tr><td>网格</td><td>${r.mesh_type||3}（1粗 / 2标准 / 3细）</td><td>薄层必须细网格；粗网格会严重高估</td></tr>`+
-    `<tr><td>模型口径</td><td>${r.thermal_note||'单侧半模型'}</td><td>不是 Icepak 全模型热签核</td></tr>`+
-    `<tr><td>结论口径</td><td>${r.plausible?'合理筛查':'超出合理范围'}</td><td>单侧半模型，不是 Icepak 全模型热签核</td></tr>`;
+    `<tr><td>模型口径</td><td>${r.thermal_note||modelTxt}</td><td>${full?'TX+RX 全模型；辐射按 HTC 等效':'不是 Icepak 全模型热签核'}</td></tr>`+
+    `<tr><td>结论口径</td><td>${r.plausible?'合理筛查':'超出合理范围'}</td><td>${full?'全模型筛查；辐射/样机标定未完成':'单侧半模型，不是全模型热签核'}</td></tr>`;
   renderVerdict();
 }
 async function pollThermal(){
@@ -5016,10 +5031,13 @@ async function startThermal(d, src){
   const L=thermalLosses(d,src);
   const mm=[...$('thermalMeshSel').children].find(b=>b.classList.contains('on'));
   const meshType=mm?+mm.dataset.v:3;
-  const payload={OD:d.OD,ID:d.ID,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,
+  const md=[...$('thermalModelSel').children].find(b=>b.classList.contains('on'));
+  const fullModel=!!(md&&md.dataset.v==='full');
+  const payload={OD:d.OD,ID:d.ID,gap:d.gap,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,
     timD:d.timD,timL:d.timL,tf:d.tf,ta:d.ta,tim:d.tim,timK:d.timK,ins:d.ins,coilH:d.coilH,ferShape:d.ferShape,ferR:d.ferR,
     aluType:d.aluType,finH:d.finH,finW:d.finW,finPitch:d.finP,areaFactor:d.finFactor,baseHtc:10,
-    loss_coil:L.coil,loss_alu:L.alu,loss_fer:L.fer,loss_src:L.src,meshType:meshType,ambient:d.amb,label:'live_'+src.toLowerCase()};
+    loss_coil:L.coil,loss_coil_rx:L.coil,loss_alu:L.alu,loss_fer:L.fer,loss_src:L.src,
+    meshType:meshType,fullModel:fullModel?1:0,ambient:d.amb,label:'live_'+src.toLowerCase()};
   setSimLock(true);
   simStart('Icepak 温度筛查','单侧半模型 · 细网格 · 机柜底面等效 HTC',0,{abort:true,expectedMs:120000});
   const st=$('thermalStat');
@@ -5776,8 +5794,8 @@ function renderVerdict(){
     const tt=Math.max(Number.isFinite(+d.finT)?+d.finT:-999,Number.isFinite(+d.aluT)?+d.aluT:-999);
     add('A09','散热器/铝板表面',tt.toFixed(1)+' °C','≤70 °C',tt<=70?'PASS':(tt<=80?'WARN':'FAIL'),'解析 · 温升筛查');
   }else add('A09','散热器/铝板表面','—','≤70 °C','NOT_RUN','缺温度');
-  if(th) add('B5','热模型范围','单侧半模型','TX+RX/辐射','NOT_VERIFIED',
-    'Icepak 单侧半模型；TX+RX 全模型、辐射与温度相关材料未显式建模');
+  if(th) add('B5','热模型范围',th.full_model?'TX+RX 全模型':'单侧半模型','TX+RX/辐射','NOT_VERIFIED',
+    th.full_model?'TX+RX 全模型已建；辐射按 HTC 等效，未显式辐射/温度相关材料':'Icepak 单侧半模型；TX+RX 全模型、辐射与温度相关材料未显式建模');
   if(f2&&f2.alu_loss_total!=null&&(f2.stranded_loss_tx!=null||f2.stranded_loss_rx!=null)){
     const alu=+f2.alu_loss_total||0, cu=(+f2.stranded_loss_tx||0)+(+f2.stranded_loss_rx||0);
     const core=Array.isArray(f2.core_loss_total_range_W)?(+f2.core_loss_total_range_W[0]||0):(+f2.core_loss_total||0);
