@@ -51,7 +51,7 @@
 - AEDT 报 `Failed to create boundary CoilTerminal C_tx_L_0`。
 - 第二层 Q 与 D 的端子/几何干涉；已回退，DDQ 只保留分层预览，DD/BP 3D 恢复已验证路径。
 
-## 4.3 B11 材料库 v1
+## 4.3 B11 材料库 v1（初始记录；最新状态见 4.6）
 - 新增 `materials.json`（13 项）与 `GET /materials.json` 端点。
 - 页面下拉重建为 13 项；PC95 选中显示 `μ3300 · Bs 0.53 T`。
 - PC95/PC47/3C97/3C95/3C94/PC200/SMC 已带 Steinmetz 近似（k/α/β，100 kHz/0.2 T 锚定）；`coreLossPv()` 优先用 Steinmetz，缺数据回退标量。
@@ -66,7 +66,7 @@
   `2D Litz / 3D alu_loss / 2D 铁损中值/2`。
 - B5 行：`单侧半模型 / TX+RX/辐射未建模 → NOT_VERIFIED`。
 - 页面新增热网格选择（1/2/3，默认 3），随 `/thermal` 传入；粗网格仅诊断。
-- 未完成：TX+RX 全模型、显式辐射、温度相关材料、接触热阻、样机标定。
+- 当时未完成：TX+RX 全模型、显式辐射、温度相关材料、接触热阻、样机标定；后续见 4.5/4.6。
 
 ## 4.5 热闭环第二段：TX+RX 全模型
 - `solve_case_full`：TX 铝/TIM/磁板/PI/线圈 + 气隙 + RX 线圈/PI/磁板/TIM/铝；上下 HTC。
