@@ -34,8 +34,8 @@
       "loss_rel": 1.0,
       "steinmetz": {
         "k_kW_m3": 280,
-        "alpha": 1.6,
-        "beta": 2.4,
+        "alpha": 1.4918531,
+        "beta": 2.451211112,
         "Tref_C": 100,
         "f_range_Hz": [
           50000,
@@ -45,7 +45,7 @@
           0.05,
           0.3
         ],
-        "source": "TDK PC95 datasheet Pcv temp curve + Steinmetz fit"
+        "source": "TDK PC95 datasheet Pcv + vendor-fit Steinmetz alpha/beta (100C anchor)"
       },
       "pv_curve": null,
       "data_complete": true,

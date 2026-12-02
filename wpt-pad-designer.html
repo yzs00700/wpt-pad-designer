@@ -4548,6 +4548,11 @@ function update(preserveResults){
   if(d.misDecay>0.25) warn.push(`水平偏心 ${d.delta.toFixed(0)} mm（${(d.delta/d.OD*100).toFixed(0)}% OD）使耦合衰减 ${(d.misDecay*100).toFixed(0)}%，效率与传输功率都会掉。工程上一般要求偏移 ≤15–20% OD，必要时加对中导向或改用 DD/双 D 抗偏移结构。`);
   if(d.tilt>2) warn.push(`接收端倾斜 ${d.tilt.toFixed(1)}° 超出姿态要求：等效间隙由 ${d.gap} mm 增至 ${d.gEff.toFixed(1)} mm，k 与效率同步下降；需增加限位/球铰自适应或降低安装公差。`);
   if(d.finH>0&&d.finP<6) warn.push(`散热筋间距仅 ${d.finP} mm，自然对流边界层重叠，有效换热系数降到 ${d.hEff.toFixed(1)} W/m²K。建议间距 ≥ 8 mm，或改用强制风冷。`);
+  const fmSel=window.WPT_MATERIALS&&window.WPT_MATERIALS[d.ferMat];
+  if(d.ferOn!==false&&fmSel&&Array.isArray(fmSel.freq_opt)&&fmSel.freq_opt.length>=2){
+    const f0=+fmSel.freq_opt[0], f1=+fmSel.freq_opt[1];
+    if(d.freq<f0||d.freq>f1) warn.push(`磁板材料 ${fmSel.name} 优选 ${f0/1000}–${f1/1000} kHz，当前 ${(d.freq/1000).toFixed(0)} kHz 超出范围；Pv/μ 需按厂家曲线降额，B11 数据完整不代表适用。`);
+  }
   if(d.cool==='active'&&d.vAir<1) warn.push(`主动风冷风量 ${d.fanQ.toFixed(0)} m³/h 折算迎风风速仅 ${d.vAir.toFixed(2)} m/s，低于 1 m/s 时强制对流收益有限。建议换更大风量风扇、缩小风道截面或加导风罩。`);
   if(d.cool==='active'&&d.vAir>8) warn.push(`迎风风速 ${d.vAir.toFixed(2)} m/s 偏高，噪声与风扇功耗会明显上升；常规 40–92 mm 风扇建议控制在 1–6 m/s。`);
   if(d.shell<2) warn.push(`外壳厚度仅 ${d.shell.toFixed(1)} mm，结构刚度与爬电距离可能不足；建议 ≥2 mm，若做薄壁加强筋请单独校核。`);
