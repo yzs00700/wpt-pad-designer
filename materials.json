@@ -90,7 +90,7 @@
       "lam_mm": 0,
       "freq_opt": [
         50000,
-        200000
+        300000
       ],
       "t_max_op": 120,
       "tile_sizes": [
@@ -156,8 +156,8 @@
       "stacking_factor": 1.0,
       "lam_mm": 0,
       "freq_opt": [
-        100000,
-        300000
+        50000,
+        500000
       ],
       "t_max_op": 120,
       "tile_sizes": [
@@ -282,8 +282,8 @@
       "stacking_factor": 1.0,
       "lam_mm": 0,
       "freq_opt": [
-        100000,
-        300000
+        25000,
+        200000
       ],
       "t_max_op": 120,
       "tile_sizes": [
