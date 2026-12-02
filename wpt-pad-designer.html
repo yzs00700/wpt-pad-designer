@@ -1423,6 +1423,13 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         </div>
         <input type="checkbox" id="thermalOpt" style="display:none">
         <div class="note" id="thermalOptNote" style="margin-top:6px">已关闭：只做解析 / 2D / 3D 电磁，不自动提交 Icepak。开启后 2D/3D 求解完成会自动串联温度筛查；结果为单侧半模型筛查，不作为热签核。</div>
+        <div class="grp" style="margin-top:8px">
+          <label class="h3">热网格</label>
+          <div class="seg" id="thermalMeshSel">
+            <button data-v="1">粗</button><button data-v="2">标准</button><button data-v="3" class="on">细</button>
+          </div>
+          <div class="note" style="margin-top:5px">粗网格仅诊断；薄层必须细网格，默认细网格。</div>
+        </div>
       </div>
 
       <div class="simTask" data-task="ana">
@@ -4735,6 +4742,9 @@ document.querySelectorAll('#thermalOptSel button').forEach(b=>b.addEventListener
   $('thermalOpt').checked=b.dataset.v==='on';
   syncThermalUI();
 }));
+document.querySelectorAll('#thermalMeshSel button').forEach(b=>b.addEventListener('click',()=>{
+  [...$('thermalMeshSel').children].forEach(x=>x.classList.toggle('on',x===b));
+}));
 (function bindAluToggle(){
   const on=$('aluOn'), sel=$('aluMat'), ta=$('ta'), fh=$('fh');
   function applyState(){
@@ -5004,10 +5014,12 @@ async function startThermal(d, src){
   thermalSrc=src||'3D';
   if(!aedtReady){ const st=$('thermalStat'); if(st){st.className='stat err';st.textContent='桥接/AEDT 未连接，无法运行温度筛查';} return; }
   const L=thermalLosses(d,src);
+  const mm=[...$('thermalMeshSel').children].find(b=>b.classList.contains('on'));
+  const meshType=mm?+mm.dataset.v:3;
   const payload={OD:d.OD,ID:d.ID,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,
     timD:d.timD,timL:d.timL,tf:d.tf,ta:d.ta,tim:d.tim,timK:d.timK,ins:d.ins,coilH:d.coilH,ferShape:d.ferShape,ferR:d.ferR,
     aluType:d.aluType,finH:d.finH,finW:d.finW,finPitch:d.finP,areaFactor:d.finFactor,baseHtc:10,
-    loss_coil:L.coil,loss_alu:L.alu,loss_fer:L.fer,loss_src:L.src,ambient:d.amb,label:'live_'+src.toLowerCase()};
+    loss_coil:L.coil,loss_alu:L.alu,loss_fer:L.fer,loss_src:L.src,meshType:meshType,ambient:d.amb,label:'live_'+src.toLowerCase()};
   setSimLock(true);
   simStart('Icepak 温度筛查','单侧半模型 · 细网格 · 机柜底面等效 HTC',0,{abort:true,expectedMs:120000});
   const st=$('thermalStat');
