@@ -6398,6 +6398,29 @@ function reportHTML(d,fem,fem3d,audit){
   const vcState=$('vcVerdict')?$('vcVerdict').textContent:'NOT_VERIFIED';
   const vcIssue=$('vcIssues')?($('vcIssues').innerText||$('vcIssues').textContent||'').replace(/\s*\n+\s*/g,'；'):'';
   const vcPdf=`<div class="verdict ${vcState==='PASS'?'ok':(vcState==='FAIL'?'bad':'warn')}"><b>验收判定：${esc(vcState)}</b>${vcIssue?'<br>'+esc(vcIssue):''}</div>`;
+  const th=state.thermal||null;
+  const thFull=!!(th&&th.full_model);
+  const thModel=th?(thFull?'TX+RX 双侧全模型':'单侧半模型'):'—';
+  const thSrc=state.thermalSrc||'—';
+  const thLoss=th&&th.losses_W?th.losses_W:{};
+  const thCoil=th?(thFull?`TX ${(+th.coil_tx_max_C).toFixed(1)} / RX ${(+th.coil_rx_max_C).toFixed(1)} °C`:`${(+th.coil_max_C).toFixed(1)} °C`):'—';
+  const thFer=th?(thFull?`TX ${(+th.ferrite_tx_max_C).toFixed(1)} / RX ${(+th.ferrite_rx_max_C).toFixed(1)} °C`:`${(+th.ferrite_max_C).toFixed(1)} °C`):'—';
+  const thAlu=th?(thFull?`TX ${(+th.aluminum_tx_max_C).toFixed(1)} / RX ${(+th.aluminum_rx_max_C).toFixed(1)} °C`:`${(+th.aluminum_max_C).toFixed(1)} °C`):'—';
+  const thLossCoil=thFull?`TX ${(+thLoss.coil_tx).toFixed(2)} / RX ${(+thLoss.coil_rx).toFixed(2)} W`:`${(+thLoss.coil||0).toFixed(2)} W`;
+  const thLossFer=thFull?`${(+thLoss.ferrite||0).toFixed(2)} W/侧`:`${(+thLoss.ferrite||0).toFixed(2)} W`;
+  const thLossAlu=thFull?`${(+thLoss.aluminum||0).toFixed(2)} W/侧`:`${(+thLoss.aluminum||0).toFixed(2)} W`;
+  const p4=(l1,v1,l2,v2)=>`<tr><td class="lb">${l1}</td><td>${v1}</td><td class="lb">${l2}</td><td>${v2}</td></tr>`;
+  const thermalBlock=th?`
+<p class="note"><b>Icepak 温度筛查：</b>${esc(thModel)} · 来源 ${esc(thSrc)} · 网格 ${th.mesh_type||3}。结果为筛查值，不是热签核。</p>
+<table class="pairs">
+${p4('线圈最高',thCoil,'磁板最高',thFer)}
+${p4('铝板最高',thAlu,'最高点',(+th.hottest_C).toFixed(1)+' °C')}
+${p4('铜损',thLossCoil,'磁损',thLossFer)}
+${p4('铝损',thLossAlu,'环境 / HTC',`${th.ambient_C} °C / ${(+th.effective_htc_W_m2K).toFixed(1)} W/m²K`)}
+${p4('接触热阻',(+(th.contact_R_m2K_W||0)).toFixed(4)+' m²K/W','辐射',th.radiation?'显式外表面辐射':'HTC 等效')}
+</table>
+<p class="note">损耗来源：${esc(JSON.stringify(th.loss_src||{}))}。B5/热签核仍为 NOT_VERIFIED：未含外壳/散热筋实体、温度相关导热系数、接触热阻实测标定与样机温度标定。</p>`
+  : '<p class="note">本次未运行 Icepak，报告不含温度场结果；解析温升仅作筛查。</p>';
   const dev=(f,a)=>(f==null||!a)?'—':((100*(f-a)/a>=0?'+':'')+(100*(f-a)/a).toFixed(1)+'%');
   const useFem=!!(fem&&state.view==='fem');
   const vL=useFem?fem.L:d.L, vM=useFem?fem.M:d.M, vK=useFem?fem.k:d.k;
@@ -6411,7 +6434,6 @@ function reportHTML(d,fem,fem3d,audit){
   const ferPlateText=d.ferShape==='square'?`${esc(d.ferName)} ${d.DferL}×${d.Dfer}×${d.tf} mm / ${esc(d.aluName)} ${d.DaluL}×${d.Dalu}×${d.ta} mm`
     :`${esc(d.ferName)} Ø${d.Dfer}×${d.tf} mm / ${esc(d.aluName)} Ø${d.Dalu}×${d.ta} mm`;
   const kpi=(v,u,l)=>`<div class="kpi"><div class="kv">${v}<span>${u}</span></div><div class="kl">${l}</div></div>`;
-  const p4=(l1,v1,l2,v2)=>`<tr><td class="lb">${l1}</td><td>${v1}</td><td class="lb">${l2}</td><td>${v2}</td></tr>`;
   const compRows=d.checks.map(c=>`<tr><td>${esc(c.n)}</td><td class="lim">${esc(c.lim)}</td><td class="mono">${esc(c.v)}</td><td><span class="chip ${c.ok?'pass':'fail'}">${c.ok?'通过':'超限'}</span></td></tr>`).join('');
   const femTable=fem?`
   <table class="cmp"><thead><tr><th>指标</th><th>解析模型</th><th>ANSYS Maxwell 2D</th><th>偏差</th></tr></thead><tbody>
@@ -6659,6 +6681,7 @@ ${vcPdf}
   <li>在 ${d.P} W、${d.gap} mm 间隙、${(d.freq/1000).toFixed(0)} kHz 下，线圈-线圈效率 <b>${d.etaCoil.toFixed(1)}%</b>，系统效率 ${d.etaSys.toFixed(1)}%，两端损耗合计 ${d.Ploss.toFixed(0)} W。</li>
   <li>磁板 ${esc(d.ferName)} ${d.ferMode==='mono'?'整装':'拼装'}（${d.ferShape==='round'?'圆形':'方形'}）等效 μr ${d.mu.toFixed(0)}；气隙磁密 ${d.Bmax.toFixed(1)} mT，饱和裕度 ${d.satMargin.toFixed(1)}×。</li>
   <li>铝板 ${esc(d.aluName)} 厚 ${d.ta} mm + 散热筋 ${d.finH} mm（宽 ${d.finW} / 距 ${d.finP} mm）；${d.amb} °C 环境下铝板表面 ${d.aluT.toFixed(0)} °C、筋表面 ${d.finT.toFixed(0)} °C、线圈约 ${d.coilT.toFixed(0)} °C。</li>
+  ${th?`<li>Icepak ${esc(thModel)}（${esc(thSrc)}，网格 ${th.mesh_type||3}）：最高 <b>${(+th.hottest_C).toFixed(1)} °C</b>；线圈 ${thCoil}，磁板 ${thFer}，铝板 ${thAlu}。${th.radiation?'已含显式外表面辐射。':'辐射按 HTC 等效。'}筛查值，不是热签核。</li>`:''}
   <li>${fem?`ANSYS Maxwell 2D 复核完成：L ${fem.L.toFixed(2)} µH、M ${fem.M.toFixed(2)} µH、k ${fem.k.toFixed(3)}（与解析偏差见第 06 节）。`:'本次未执行 ANSYS 校核，建议定型前补充。'}</li>
 </ul>
 
@@ -6723,6 +6746,7 @@ ${p4('系统效率（含变换器）',d.etaSys.toFixed(1)+' %','需散热面积�
 ${p4(d.finH>0?'总厚度（含散热筋）':'总厚度（独立铝板）',d.stack.toFixed(1)+' mm','','')}
 </table>
 <p class="note">效率口径：η = P / (P + 2×单端损耗)，单端损耗含铜损、铝板涡流与磁板铁损（Steinmetz 估算）；系统效率再乘逆变/整流经验系数 0.95。实际样机受线束、开关损耗影响，通常再低 0.5–1.5 个百分点。</p>
+${thermalBlock}
 
 <h2><span>05</span>设计合规性</h2>
 <table><thead><tr><th>校核项</th><th>限值</th><th>实测</th><th>判定</th></tr></thead>
