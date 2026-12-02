@@ -12,6 +12,9 @@
 """
 import math
 import os
+import re
+import subprocess
+import sys
 import time
 
 from ansys.aedt.core import Maxwell3d
@@ -50,6 +53,71 @@ def _fit_model_view(m):
         m.modeler.oeditor.ZoomToFit()
     except Exception:
         pass
+
+
+def _aedt_exe():
+    p = os.path.dirname(sys.executable)
+    for _ in range(6):
+        p = os.path.dirname(p)
+    exe = os.environ.get("WPT_AEDT_EXE") or os.path.join(p, "ansysedt.exe")
+    return exe if os.path.exists(exe) else None
+
+
+def _bmax_ironpython(project_file, design_name, fer_objects, freq_hz):
+    """用 AEDT IronPython FieldsReporter 扫磁板最大 B（gRPC 的 CalcStack 不可用）。"""
+    if not fer_objects:
+        return {"error": "no ferrite objects"}
+    exe = _aedt_exe()
+    if not exe:
+        return {"error": "ansysedt.exe not found"}
+    script = os.path.join(OUT, "bmax_%s.py" % time.strftime("%H%M%S"))
+    body = (
+        "# -*- coding: utf-8 -*-\n"
+        "import ScriptEnv\n"
+        "ScriptEnv.Initialize(\"Ansoft.ElectronicsDesktop\")\n"
+        "oDesktop.RestoreWindow()\n"
+        "p = oDesktop.OpenProject(%r)\n"
+        "d = p.SetActiveDesign(%r)\n"
+        "m = d.GetModule(\"FieldsReporter\")\n"
+        "best = -1.0\n"
+        "best_name = \"\"\n"
+        "for name in %r:\n"
+        "    try:\n"
+        "        m.CalcStack(\"clear\")\n"
+        "        m.EnterQty(\"B\")\n"
+        "        m.CalcOp(\"Mag\")\n"
+        "        m.EnterVol(name)\n"
+        "        m.CalcOp(\"Maximum\")\n"
+        "        v = m.GetTopEntryValue(\"Setup1 : LastAdaptive\", [\"Freq:=\", %r])\n"
+        "        f = float(v[0])\n"
+        "        if f > best:\n"
+        "            best = f\n"
+        "            best_name = name\n"
+        "    except Exception as e:\n"
+        "        pass\n"
+        "print(\"WPT_BMAX %%.9f %%s\" %% (best, best_name))\n"
+        "p.Close()\n"
+        "oDesktop.QuitApplication()\n"
+    ) % (project_file, design_name, list(fer_objects), "%gHz" % freq_hz)
+    try:
+        with open(script, "w", encoding="utf-8") as f:
+            f.write(body)
+        r = subprocess.run([exe, "-ng", "-runscriptandexit", script],
+                           capture_output=True, text=True, timeout=180)
+        out = (r.stdout or "") + "\n" + (r.stderr or "")
+        m = re.search(r"WPT_BMAX\s+([0-9.eE+-]+)\s+(\S+)", out)
+        if not m:
+            return {"error": "bmax script output missing", "log": out[-300:]}
+        val = float(m.group(1))
+        return {"bmax_T": val, "bmax_mT": round(val * 1000.0, 3),
+                "tile": m.group(2), "tiles": len(fer_objects)}
+    except Exception as e:
+        return {"error": type(e).__name__ + ": " + str(e)[:200]}
+    finally:
+        try:
+            os.remove(script)
+        except Exception:
+            pass
 
 
 def _solve_quality(m, setup_name="Setup1", max_passes=4):
@@ -691,6 +759,15 @@ def build_and_solve_3d(q):
             m.save_project()
         except Exception:
             pass
+        # gRPC 的 field calculator 在 2025 R2 会报 CalcStack；释放桌面后用 IronPython 扫 Bmax
+        _bmax_design = m.design_name
+        _bmax_proj = getattr(m, "project_file", None) or (proj + ".aedt")
+        try:
+            m.release_desktop(close_projects=True)
+        except Exception:
+            pass
+        m = None
+        bmax = _bmax_ironpython(_bmax_proj, _bmax_design, fer_objs, FREQ)
 
         side_cn = {"tx": "TX 单侧", "rx": "RX 单侧", "both": "TX+RX"}[SIDE]
         return {
@@ -699,6 +776,7 @@ def build_and_solve_3d(q):
             "audit": audit,
             "model_objects": model_objects,
             "solve_quality": quality,
+            "bmax": bmax,
             "desktop": desktop,
             "params": {"OD": OD, "ID": ID, "N": N, "gap": GAP, "tf": TF, "ta": TA,
                        "Dfer": DFER, "DferL": DFERL, "Dalu": DALU, "DaluL": DALUL, "timD": TIMD, "timL": TIMDL,
@@ -1221,6 +1299,14 @@ def build_and_solve_rect_3d(q):
             m.save_project()
         except Exception:
             pass
+        _bmax_design = m.design_name
+        _bmax_proj = getattr(m, "project_file", None) or (proj + ".aedt")
+        try:
+            m.release_desktop(close_projects=True)
+        except Exception:
+            pass
+        m = None
+        bmax = _bmax_ironpython(_bmax_proj, _bmax_design, fer_objs, FREQ)
 
         shape_cn = "方形" if shape == "sq" else "矩形"
         side_cn = {"tx": "TX 单侧", "rx": "RX 单侧", "both": "TX+RX"}[SIDE]
@@ -1232,6 +1318,7 @@ def build_and_solve_rect_3d(q):
             "audit": audit,
             "model_objects": model_objects,
             "solve_quality": quality,
+            "bmax": bmax,
             "desktop": desktop,
             "params": {"shape": shape, "geomLout": LOUT, "geomWout": WOUT,
                        "geomLin": LIN, "geomWin": WIN, "N": N, "gap": GAP,
@@ -1693,6 +1780,15 @@ def build_and_solve_dd_3d(q):
             m.save_project()
         except Exception:
             pass
+        # gRPC 的 field calculator 在 2025 R2 会报 CalcStack；释放桌面后用 IronPython 扫 Bmax
+        _bmax_design = m.design_name
+        _bmax_proj = getattr(m, "project_file", None) or (proj + ".aedt")
+        try:
+            m.release_desktop(close_projects=True)
+        except Exception:
+            pass
+        m = None
+        bmax = _bmax_ironpython(_bmax_proj, _bmax_design, fer_objs, FREQ)
 
         side_cn = {"tx": "TX 单侧", "rx": "RX 单侧", "both": "TX+RX"}[SIDE]
         return {
@@ -1701,6 +1797,7 @@ def build_and_solve_dd_3d(q):
             "audit": audit,
             "model_objects": model_objects,
             "solve_quality": quality,
+            "bmax": bmax,
             "desktop": desktop,
             "params": {"shape": "dd", "ddType": dd_type, "ddL": L, "ddW": W,
                        "N": N, "halfL": half_l, "halfR": half_r, "gap": GAP,

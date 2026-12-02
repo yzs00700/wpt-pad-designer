@@ -5660,10 +5660,14 @@ function renderVerdict(){
     add('A01','额定间隙 k','解析 '+((d.k!=null)?(+d.k).toFixed(3):'—'),'≥0.45','NOT_RUN','解析值不计入 FEM 验收');
   }
   /* A03 磁板饱和 */
-  if(f2&&f2.ferrite_bmax_mT!=null&&d.bs){
+  if(f3&&f3.bmax&&f3.bmax.bmax_mT!=null&&d.bs){
+    const rr=+f3.bmax.bmax_mT/(+d.bs*1000);
+    add('A03','磁板 Bmax/Bs（1A 矩阵）',rr.toFixed(2)+'（'+(+f3.bmax.bmax_mT).toFixed(1)+' mT）','≤0.60',
+      'NOT_VERIFIED','3D '+f3.bmax.tile+' 体积最大值（含边缘）/ 1A 矩阵；未换算工作点电流与相位');
+  }else if(f2&&f2.ferrite_bmax_mT!=null&&d.bs){
     const rr=+f2.ferrite_bmax_mT/(+d.bs*1000);
-    add('A03','磁板 Bmax/Bs',rr.toFixed(2)+'（'+(+f2.ferrite_bmax_mT).toFixed(0)+' mT）','≤0.60',
-      rr<=0.6?'PASS':(rr<=0.8?'WARN':'FAIL'),'2D Maxwell Bmax / Bs='+(+d.bs).toFixed(2)+' T');
+    add('A03','磁板 Bmax/Bs（1A 矩阵）',rr.toFixed(2)+'（'+(+f2.ferrite_bmax_mT).toFixed(0)+' mT）','≤0.60',
+      'NOT_VERIFIED','2D Maxwell 1A 矩阵；未换算工作点电流与相位');
   }else{
     add('A03','磁板 Bmax/Bs','未回传','≤0.60','NOT_VERIFIED',f3?'3D 结果未含 Bmax 场值':'需 2D/3D Bmax');
   }
@@ -5824,6 +5828,8 @@ function render3d(r){
       (r.solve_quality.passes==null?'—':r.solve_quality.passes)+'/'+
       (r.solve_quality.max_passes==null?'—':r.solve_quality.max_passes)+' passes · '+
       (r.solve_quality.status||'—')+(r.solve_quality.converged?'（已收敛）':'（需复核）')):'')+
+    (r.bmax&&r.bmax.bmax_mT!=null?row('3D 磁板 Bmax',
+      r.bmax.bmax_mT+' mT · '+r.bmax.tile+' · '+(r.bmax.tiles||'—')+' 块'):'')+
     row('3D 口径',r.case||'Maxwell 3D 涡流场')+
     (r.note?`<tr><td colspan="2" style="font-size:11px;color:#667;line-height:1.55">${esc(r.note)}</td></tr>`:'');
   $('stat3d').className='stat on';
@@ -6133,6 +6139,8 @@ function singleCoilReportHTML(d,fem3d,audit){
   const fem3dNote=(fem3d&&fem3d.note)?`<tr><td>3D 建模说明</td><td>${esc(fem3d.note)}</td></tr>`:'';
   const convRow=(fem3d&&fem3d.solve_quality)
     ?`<tr><td>3D 收敛</td><td>${fem3d.solve_quality.passes==null?'—':fem3d.solve_quality.passes}/${fem3d.solve_quality.max_passes==null?'—':fem3d.solve_quality.max_passes} passes · ${esc(fem3d.solve_quality.status||'')} · ${fem3d.solve_quality.converged?'已收敛':'需复核'}</td></tr>`:'';
+  const bmaxRow=(fem3d&&fem3d.bmax&&fem3d.bmax.bmax_mT!=null)
+    ?`<tr><td>3D 磁板 Bmax</td><td>${fem3d.bmax.bmax_mT} mT · ${esc(fem3d.bmax.tile||'')} · ${fem3d.bmax.tiles||'—'} 块</td></tr>`:'';
   const auditRow=(audit&&audit.mesh_pct!=null)?`<tr><td>2D 严格网格</td><td>${audit.mesh_pct}% · L ${audit.L!=null?(+audit.L).toFixed(2):'—'} µH</td></tr>`:'';
   const geomUnv=Math.hypot(+(d.dx||0),+(d.dy||0))>1e-6||+(d.tilt||0)>1e-6;
   const coverRow=(fem3d&&fem3d.L!=null)?`<tr><td>3D 偏移/倾斜覆盖</td><td>${geomUnv?'未建模 · NOT_VERIFIED（本次 3D 仅额定对中）':'额定对中（dx=dy=0，tilt=0）'}</td></tr>`:'';
@@ -6209,6 +6217,7 @@ ${structSection}
 ${fem3dRow||'<tr><td>3D Maxwell 自感 L</td><td>未运行</td></tr>'}
 ${bpGeomRow}
 ${convRow}
+${bmaxRow}
 ${fem3dNote}
 ${coverRow}
 ${auditRow}
@@ -6344,6 +6353,7 @@ function reportHTML(d,fem,fem3d,audit){
   <tr><td>引线修正</td><td class="num">${fem3d.lead_corr==null?'—':'−'+fem3d.lead_corr.toFixed(2)+' µH'}</td><td>按 N² 近似扣减</td></tr>
   <tr><td>求解耗时</td><td class="num">${fem3d.seconds==null?'—':fem3d.seconds.toFixed(1)+' s'}</td><td>${esc(fem3d.case||'Maxwell 3D')}</td></tr>
   ${fem3d.solve_quality?`<tr><td>收敛</td><td class="num">${fem3d.solve_quality.passes==null?'—':fem3d.solve_quality.passes}/${fem3d.solve_quality.max_passes==null?'—':fem3d.solve_quality.max_passes} passes</td><td>${fem3d.solve_quality.converged?'已收敛':'需复核'} · ${esc(fem3d.solve_quality.status||'')}</td></tr>`:''}
+  ${fem3d.bmax&&fem3d.bmax.bmax_mT!=null?`<tr><td>磁板 Bmax</td><td class="num">${fem3d.bmax.bmax_mT} mT</td><td>${esc(fem3d.bmax.tile||'')} · ${fem3d.bmax.tiles||'—'} 块</td></tr>`:''}
   ${fem3d.params&&fem3d.params.bpPitch?`<tr><td>BP 等节距 / 中心窗</td><td class="num">${fem3d.params.bpPitch} mm · ${fem3d.params.turnsPerCoil} 匝/圈×2</td><td>中心窗 ${fem3d.params.bpCenterL} × ${fem3d.params.bpCenterW} mm</td></tr>`:''}
   <tr><td>偏移/倾斜覆盖</td><td class="num">${(Math.hypot(+(d.dx||0),+(d.dy||0))>1e-6||+(d.tilt||0)>1e-6)?'未建模 · NOT_VERIFIED':'额定对中'}</td><td>当前 3D 仅建 dx=dy=0、tilt=0</td></tr>
   </tbody></table>

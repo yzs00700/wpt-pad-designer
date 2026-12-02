@@ -2,7 +2,7 @@
   "case": "3D Maxwell · 圆形 · TX+RX · 平面螺旋 12 匝绕组 · 85 kHz",
   "side": "both",
   "audit": {
-    "case_id": "3d_circ_130738",
+    "case_id": "3d_circ_095538",
     "base_url": "",
     "artifacts": {},
     "errors": [
@@ -104,7 +104,13 @@
     "max_passes": 4,
     "status": "Normal Completion",
     "converged": true,
-    "elapsed_s": 326.0
+    "elapsed_s": 305.0
+  },
+  "bmax": {
+    "bmax_T": 0.001311826,
+    "bmax_mT": 1.312,
+    "tile": "fer_rx",
+    "tiles": 2
   },
   "desktop": "reused",
   "params": {
@@ -144,8 +150,8 @@
   "M": 49.59,
   "k": 0.7132,
   "alu_loss": 0.0,
-  "seconds": 413.2,
+  "seconds": 409.7,
   "note": "3D 圆形平面螺旋模型：TX+RX，12 匝连续圆线（等效铜径 4.00 mm），两端径向引线；L 矩阵按 nH→µH 归一；外部引线按 N² 修正；磁板按整块圆柱，拼缝见 2D。",
-  "code_sha256": "4fe45bbd4f2d0a02897ee81bc8b63099e19db62985165ec5d4e746a30996402b",
+  "code_sha256": "c94c9299de33ce2840e809b84c0b151809d75f5d60739d92a631e2b360ac02d9",
   "input_sha256": "26b2dd940b2acc3d2fcc007439aacbfccad0863edd90c29158f32643961010e3"
 }

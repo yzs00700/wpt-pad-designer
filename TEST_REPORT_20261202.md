@@ -23,6 +23,16 @@
 - 修改 gap=45 后点击加载，gap 恢复为 **30**。
 - 测试后已清空 `localStorage['wpt.mem.v1']`。
 
+## 3.1 3D Bmax（A03）
+- AEDT gRPC 的 `get_scalar_field_value` 报 `CalcStack`，不可用。
+- 改用 `ansysedt.exe -ng -runscriptandexit` + IronPython `FieldsReporter`：
+  `EnterQty B → CalcOp Mag → EnterVol <fer> → CalcOp Maximum → GetTopEntryValue`。
+- BP 36 块拼装：最大 **74.3 mT**（`fer_tx_4_6`），扫描 36 块 **2.2 s**。
+- DD：最大 **2.17 T**（`fer_rx`）；sq 357 mT；circular/rect 约 1.3/1.4 mT。
+- 口径：1 A 矩阵激励、体积最大值（含边缘），**不是工作点/相位下的 Bmax**。
+  A03 只显示参考值，状态为 **NOT_VERIFIED**，不据此判 PASS/FAIL。
+- 已写入 3D 结果 `bmax`，页面/PDF 显示；无 3D 时回退 2D Bmax（同样标 1A 矩阵）。
+
 ## 4. Agent 框架
 - 左侧辅助工具出现“Agent”一级标题与“预留能力”二级标题。
 - 下拉 `#agentMode` 与按钮 `#agentRun` 均为 `disabled=true`。
