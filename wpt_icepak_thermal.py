@@ -253,6 +253,7 @@ def solve_payload(q):
     AREA_FACTOR = 1.0 if alu_type == "plate" else float(q.get("areaFactor") or 2.83)
     HTC = BASE_HTC * AREA_FACTOR
     r = solve_case(str(q.get("label") or "core_live"), loss_fer * 2.0)
+    r["loss_src"] = q.get("loss_src") or {}
     r["alu_type"] = "plate" if alu_type == "plate" else "heatsink"
     r["tim_size_mm"] = round(tim_d, 2)
     r["tim_k_W_mK"] = TIM_K
