@@ -982,7 +982,10 @@ def _run_thermal_job(jid, q):
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         print("[bridge] thermal worker <- %s" % json.dumps(
             {k: q.get(k) for k in ("OD", "ID", "Dfer", "tf", "ta", "loss_coil",
-                                   "loss_alu", "loss_fer")}, ensure_ascii=False))
+                                   "loss_coil_rx", "loss_alu", "loss_fer",
+                                   "fullModel", "meshType", "contactR", "radiation",
+                                   "loss_src")},
+            ensure_ascii=False))
         p = subprocess.Popen(cmd, cwd=HERE, stdout=log, stderr=subprocess.STDOUT,
                              creationflags=flags)
         with JOB_LOCK:
