@@ -1297,6 +1297,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       <label class="chk"><input type="checkbox" id="dimChk" checked> 尺寸</label>
       <label class="chk"><input type="checkbox" id="xrayChk"> 透视</label>
       <label class="chk"><input type="checkbox" id="fieldChk" checked> 磁场</label>
+      <span id="fieldTag" style="font-size:10.5px;color:#22d3ee;letter-spacing:.3px;white-space:nowrap">磁场示意 · 动态</span>
       <button class="btn mini" id="aedtModelBtn" title="显示本次 AEDT 求解的真实模型截图" style="display:none">AEDT 实模</button>
       <button class="btn mini" id="zenBtn" title="隐藏左右栏，放大视图">⛶ 专注</button>
       <button class="btn mini on" id="leftPaneBtn" title="显示 / 收起左侧参数栏" aria-pressed="true">◧ 左栏</button>
@@ -3171,9 +3172,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
   }
   function drawField(ctx, cam, d) {
     if (!VIEW.field || !d) return;
-    /* 磁力线特效只在仿真进行中显示 */
-    var fx = el('simFx');
-    if (!fx || !fx.classList.contains('on')) return;
+    /* 磁力线为动态示意（非求解结果），由“磁场”开关控制 */
     var side = d.side || 'both';
     var cols = [];
     if (side !== 'rx') cols.push('#22d3ee');
@@ -3657,6 +3656,8 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
 
   function setField(on) {
     VIEW.field = !!on;
+    var tag = document.getElementById('fieldTag');
+    if (tag) tag.style.display = on ? '' : 'none';
     if (on) {
       if (!VIEW.fieldRAF) {
         var tick = function (ts) {
