@@ -2048,7 +2048,10 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       var lowZ = -(dD / 2 + Math.min(16, (d.Dhous - (d.ddW || d.OD)) / 2 + 6));
       /* 螺旋：起点在外缘下沿（-Z 出线侧），由外向内绕到 inD 内窗；T 决定终点落在 x 轴或 -x 轴上 */
       function ringPts(cx, w0, d0, T) {
-        return spiralPts(w0, d0, inD, inD, T, false, -Math.PI / 2).map(function (p) { return [p[0] + cx, p[1]]; });
+        /* w0/d0 传外圈中心线；节距 = 线径 (cw) + 匝间绝缘 (turnGap)，线靠线 */
+        var pw = Math.max(4, w0 - 2 * T * (cw + turnGap));
+        var pd = Math.max(4, d0 - 2 * T * (cw + turnGap));
+        return spiralPts(w0, d0, pw, pd, T, false, -Math.PI / 2).map(function (p) { return [p[0] + cx, p[1]]; });
       }
       function mirrorPts(pts) { return pts.map(function (p) { return [-p[0], p[1]]; }); }
       function riser(m, x, z, yLow, yHigh) {
@@ -2066,7 +2069,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         /* BP：两个独立螺旋，中间留间隙、无公共边；左右镜像 → 左顺时针、右逆时针；
            外端从底部直接出线，内端经跨线桥穿过绕组到底部 */
         var gapBP = Math.max(gapC * 2, L * 0.06), cxB = gapBP / 2 + wD / 2;
-        var bpLP = ringPts(-cxB, wD, dD, Math.max(1, Math.round(halfN)));
+        var bpLP = ringPts(-cxB, wD - cw, dD - cw, Math.max(1, Math.round(halfN)));
         var bpOut = [[bpLP[0][0], lowZ]].concat(bpLP);
         var bpIn = bpLP[bpLP.length - 1];
         var bpBr = [bpIn, [bpIn[0] + 2 * lead, bpIn[1]], [bpIn[0] + 2 * lead, lowZ]];
@@ -2076,7 +2079,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         bridge(mesh, mirrorPts(bpBr), y1, y1 + brH, y0);
       } else {
         /* DD（D 层）：单线连续，两个 D 经中线跨接；左 S 外端出线，右 E 外端出线，均从底部引出 */
-        var dLP = ringPts(-cxD, wD, dD, Math.max(1, halfN - 0.75));
+        var dLP = ringPts(-cxD, wD - cw, dD - cw, Math.max(1, halfN - 0.75));
         var dRP = mirrorPts(dLP);
         addSpiralRibbon(mesh, [[dLP[0][0], lowZ]].concat(dLP), cw, y0, y1, xf);
         addSpiralRibbon(mesh, dRP.slice().reverse().concat([[dRP[0][0], lowZ]]), cw, y0, y1, xf);
@@ -2088,17 +2091,21 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
            前瓣外端经中央开口、外侧走廊下到底部，后瓣直接从底部出线；内端经跨线桥引出 */
         var wQ = L * 0.52, dQ = (W - gapC) / 2, zQ = gapC / 2 + dQ / 2;
         var qh = Math.max(1.2, (y1 - y0) * 0.55), qy0 = y1 + 0.6, qy1 = qy0 + qh, qyB = qy1 + brH;
-        var inQ = Math.max(4, Math.min(wQ, dQ) * 0.16), xcQ = wQ / 2 + lead * 2;
         var qT = Math.max(1, halfN - 0.25);
-        var fP = spiralPts(wQ, dQ, inQ, inQ, qT, false, -Math.PI / 2).map(function (p) { return [p[0], p[1] + zQ]; });
+        /* Q 线径 = 利兹外径 (cw)，节距 = 线径 + 匝间绝缘；w0/d0 为外圈中心线 */
+        var qw0 = wQ - cw, qd0 = dQ - cw;
+        var qw = Math.max(4, qw0 - 2 * qT * (cw + turnGap));
+        var qd = Math.max(4, qd0 - 2 * qT * (cw + turnGap));
+        var xcQ = wQ / 2 + lead * 2;
+        var fP = spiralPts(qw0, qd0, qw, qd, qT, false, -Math.PI / 2).map(function (p) { return [p[0], p[1] + zQ]; });
         var fOut = [[xcQ, lowZ], [xcQ, gapC / 4], [0, gapC / 4]].concat(fP);
         var fIn = fP[fP.length - 1];
-        addSpiralRibbon(qmesh, fOut, cw * 0.92, qy0, qy1, xf);
+        addSpiralRibbon(qmesh, fOut, cw, qy0, qy1, xf);
         bridge(qmesh, [fIn, [-xcQ, fIn[1]], [-xcQ, lowZ]], qy1, qyB, qy0);
-        var bP = spiralPts(wQ, dQ, inQ, inQ, qT, false, -Math.PI / 2).map(function (p) { return [p[0], p[1] - zQ]; });
+        var bP = spiralPts(qw0, qd0, qw, qd, qT, false, -Math.PI / 2).map(function (p) { return [p[0], p[1] - zQ]; });
         var bOut = [[bP[0][0], lowZ]].concat(bP);
         var bIn = bP[bP.length - 1];
-        addSpiralRibbon(qmesh, bOut, cw * 0.92, qy0, qy1, xf);
+        addSpiralRibbon(qmesh, bOut, cw, qy0, qy1, xf);
         bridge(qmesh, [bIn, [bIn[0], lowZ]], qy1, qyB, qy0);
       }
       return;
@@ -2669,7 +2676,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         out += '<line x1="' + X(-fL / 2).toFixed(1) + '" y1="' + Y(zz).toFixed(1) + '" x2="' + X(fL / 2).toFixed(1) + '" y2="' + Y(zz).toFixed(1) + '" stroke="' + P.tile + '" stroke-opacity=".22" stroke-width="0.7" clip-path="url(#clipTX)"/>';
       }
     }
-    var ddType = d.ddType || 'dd', nC = Math.max(2, Math.round(d.N / 2));
+    var ddType = d.ddType || 'dd', nC = Math.max(2, Math.round(d.N / 2)), halfN2 = nC;
     function rectSpiralSvg(w0, d0, cmX, cmY, color, dash, op, innerRatio) {
       var inner = Math.max(4, Math.min(w0, d0) * (innerRatio || 0.16));
       var step = Math.max(1, (Math.min(w0, d0) - inner) / 2 / nC);
@@ -2682,48 +2689,68 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           (dash ? ' stroke-dasharray="' + dash + '"' : ''));
       }
     }
+    /* 连续矩形螺旋（与 3D 预览/ AEDT 同口径）；w0/d0 传外圈中心线，节距=线径+匝间绝缘 */
+    function addSpiralSvg(w0, d0, cmX, cmY, turns, a0, color, dash, op, cw, gap, span) {
+      var pitch = (cw || 2) + (gap == null ? 0.2 : gap);
+      var sp = span == null ? turns : span;
+      var w1 = Math.max(4, w0 - 2 * sp * pitch);
+      var d1 = Math.max(4, d0 - 2 * sp * pitch);
+      var pts = spiralPts(w0, d0, w1, d1, turns, false, a0);
+      var d = 'M' + pts.map(function (p) {
+        return X(cmX + p[0]).toFixed(1) + ',' + Y(cmY + p[1]).toFixed(1);
+      }).join('L');
+      /* 线宽按实际束径换算成像素，匝间只留 turnIns，视觉上线靠线 */
+      var sw = Math.max(0.9, (cw || 2) * sc);
+      out += '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + sw.toFixed(2) + '" stroke-linejoin="round" stroke-opacity="' +
+        (op == null ? 0.95 : op) + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/>';
+    }
     if (isDD) {
       var gapC = Math.max(2, Lc * 0.03);
+      var planWire = Math.max(0.8, +d.bundleOD || +d.copperEqD || 2);
+      var planGap = +d.turnIns > 0 ? +d.turnIns : 0.2;
       if (ddType === 'bp') {
-        /* 与 3D 同参数：等节距、7 匝/圈（按束径+匝间绝缘） */
-        var bpW3 = Math.max(0.8, +d.copperEqD || +d.bundleOD || 4);
-        var bpP3 = Math.max(bpW3 * 1.02, (+d.bundleOD || bpW3) + (+d.turnIns || 0.2));
+        /* 与 3D 同参数：等节距（按束径+匝间绝缘），外圈/内圈两组 */
+        var bpP3 = planWire + planGap;
         var nt3 = (window.bpTurnsFor ? window.bpTurnsFor(d) : nC) || nC;
-        var aO3 = Lc / 2 - bpW3 / 2, bO3 = Wc / 2 - bpW3 / 2;
+        var aO3 = Lc / 2 - planWire / 2, bO3 = Wc / 2 - planWire / 2;
         var aI3 = aO3 - (nt3 - 1) * bpP3, bI3 = bO3 - (nt3 - 1) * bpP3;
         var aiO3 = aI3 - bpP3, biO3 = bI3 - bpP3;
         var aiI3 = aiO3 - (nt3 - 1) * bpP3, biI3 = biO3 - (nt3 - 1) * bpP3;
-        for (var kb = 0; kb < nt3; kb++) {
-          var aoK = aO3 - kb * bpP3, boK = bO3 - kb * bpP3;
-          if (aoK < 5 || boK < 5) break;
-          out += rectSvg(0, 0, 2 * aoK, 2 * boK, Math.min(boK * 0.35, 12),
-            'fill="none" stroke="' + P.coil + '" stroke-width="' + (kb === 0 ? 0.95 : 0.55) +
-            '" stroke-opacity="' + (kb === 0 ? 0.95 : 0.5) + '"');
-        }
-        for (var kc = 0; kc < nt3; kc++) {
-          var aioK = aiO3 - kc * bpP3, bioK = biO3 - kc * bpP3;
-          if (aioK < 5 || bioK < 5) break;
-          out += rectSvg(0, 0, 2 * aioK, 2 * bioK, Math.min(bioK * 0.35, 12),
-            'fill="none" stroke="' + P.coil2 + '" stroke-width="0.55" stroke-opacity="0.65" stroke-dasharray="4 2"');
-        }
+        addSpiralSvg(2 * aO3, 2 * bO3, 0, 0, nt3, -Math.PI / 2, P.coil, null, null, planWire, planGap, nt3 - 1);
+        addSpiralSvg(2 * aiO3, 2 * biO3, 0, 0, nt3, Math.PI / 2, P.coil2, '4 2', 0.65, planWire, planGap, nt3 - 1);
         out += svgText(X(0), Y(0) + 3, 'BP 双极 · 等节距', 'middle', 9, P.coil);
         out += svgArrow(X(-Lc * 0.28), Y(Wc * 0.56), X(Lc * 0.28), Y(Wc * 0.56), P.coil, 1);
         out += svgArrow(X(Lc * 0.28), Y(-Wc * 0.56), X(-Lc * 0.28), Y(-Wc * 0.56), P.coil2, 1);
       } else if (ddType === 'ddq') {
-        var wC = (Lc - gapC) / 2, dC = Wc * 0.52, cxo = gapC / 2 + wC / 2;
-        rectSpiralSvg(wC, dC, cxo, 0, P.coil);
-        rectSpiralSvg(wC, dC, -cxo, 0, P.coil);
+        var wC = (Lc - gapC) / 2, dC = Wc * 0.80, cxo = gapC / 2 + wC / 2;
+        addSpiralSvg(wC - planWire, dC - planWire, -cxo, 0, Math.max(1, halfN2 - 0.75), Math.PI / 2, P.coil, null, null, planWire, planGap);
+        addSpiralSvg(wC - planWire, dC - planWire, cxo, 0, Math.max(1, halfN2 - 0.75), Math.PI / 2, P.coil, null, null, planWire, planGap);
         var wQ = Lc * 0.52, dQ = (Wc - gapC) / 2, czo = gapC / 2 + dQ / 2;
-        rectSpiralSvg(wQ, dQ, 0, czo, P.q, '2 2', 0.8);
-        rectSpiralSvg(wQ, dQ, 0, -czo, P.q, '2 2', 0.8);
+        addSpiralSvg(wQ - planWire, dQ - planWire, 0, czo, Math.max(1, halfN2 - 0.25), -Math.PI / 2, P.q, '2 2', 0.85, planWire, planGap);
+        addSpiralSvg(wQ - planWire, dQ - planWire, 0, -czo, Math.max(1, halfN2 - 0.25), Math.PI / 2, P.q, '2 2', 0.85, planWire, planGap);
+        /* Q 引线：内端经中央开口到外侧走廊，再下到 -Y（与 3D 预览一致） */
+        var qLeadW = planWire;
+        var qLead = Math.max(1.4, Math.min(3.2, (+d.bundleOD || 2) * 0.55));
+        var xqIn = wQ / 2 + qLead * 2.2, xqOut = xqIn + qLead * 2.6;
+        var yPad = -Wc * 0.62;
+        [[czo, xqOut], [-czo, xqIn]].forEach(function (q) {
+          var cy = q[0], xq = q[1];
+          var yIn = cy - (cy > 0 ? 1 : -1) * (dQ / 2 - 2);
+          [-xq, xq].forEach(function (xl) {
+            out += '<polyline points="' + X(0).toFixed(1) + ',' + Y(yIn).toFixed(1) + ' ' +
+              X(xl).toFixed(1) + ',' + Y(yIn).toFixed(1) + ' ' +
+              X(xl).toFixed(1) + ',' + Y(yPad).toFixed(1) + '" fill="none" stroke="' + P.q +
+              '" stroke-width="' + Math.max(0.9, qLeadW * sc).toFixed(2) + '" stroke-linecap="round" stroke-opacity=".9"/>';
+          });
+        });
         out += svgText(X(-cxo), Y(0) + 3, 'D1', 'middle', 9, P.coil);
         out += svgText(X(cxo), Y(0) + 3, 'D2', 'middle', 9, P.coil);
         out += svgText(X(0), Y(czo) + 3, 'Q·2F', 'middle', 9, P.q);
         out += svgText(X(0), Y(-czo) + 3, 'Q·2F', 'middle', 9, P.q);
       } else {
         var wD = (Lc - gapC) / 2, dD = Wc * 0.80, cxd = gapC / 2 + wD / 2;
-        rectSpiralSvg(wD, dD, cxd, 0, P.coil);
-        rectSpiralSvg(wD, dD, -cxd, 0, P.coil);
+        addSpiralSvg(wD - planWire, dD - planWire, -cxd, 0, Math.max(1, halfN2 - 0.75), Math.PI / 2, P.coil, null, null, planWire, planGap);
+        addSpiralSvg(wD - planWire, dD - planWire, cxd, 0, Math.max(1, halfN2 - 0.75), Math.PI / 2, P.coil, null, null, planWire, planGap);
         out += svgText(X(-cxd), Y(0) + 3, 'D1', 'middle', 9, P.coil);
         out += svgText(X(cxd), Y(0) + 3, 'D2', 'middle', 9, P.coil);
         out += svgArrow(X(-Lc * 0.28), Y(Wc * 0.62), X(-Lc * 0.08), Y(Wc * 0.62), P.coil, 1);
@@ -3924,7 +3951,8 @@ function computeCore(inp){
     ddW=(inp.ddManual&&+inp.ddW>0)?clamp(+inp.ddW,60,500):autoOD;
     ddL=(inp.ddManual&&+inp.ddL>0)?clamp(+inp.ddL,100,800):ddW*ddRatio;
     if(ddL<ddW){ const t=ddL; ddL=ddW; ddW=t; }
-    if(ddType==='ddq') ddL=clamp(ddL,ddW*0.85,ddW*1.25);
+    /* DDQ 也允许长宽比到 3:1（例如 495×275 的双 D + 正交 Q），不能锁在 1.25 以内。 */
+    if(ddType==='ddq') ddL=clamp(ddL,ddW*0.85,ddW*3);
     else ddL=clamp(ddL,ddW*1.05,ddW*3);
     ddW=Math.round(ddW); ddL=Math.round(ddL);
   }else{

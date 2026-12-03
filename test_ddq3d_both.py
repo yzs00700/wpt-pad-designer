@@ -15,10 +15,11 @@ q = {
     "gap": 30, "freq": 85000, "tf": 3, "ta": 3,
     "Dfer": 323, "DferL": 543, "Dalu": 313, "DaluL": 533,
     "timD": 313, "timL": 313, "ins": 0.25, "tim": 0.5,
-    "ferMu": 3300, "aluSig": 3.55e7, "coilH": 4, "qGap": 0.5,
+    "ferMu": 3300, "aluSig": 3.55e7, "coilH": 7.54, "qGap": 0.5,
+    "bundleOD": 7.39, "copperEqD": 4.0, "turnIns": 0.2,
     "ferShape": "square", "ferMode": "tiled", "ferOn": 1,
     "aluOn": 1, "timOn": 1, "insOn": 1,
-    "side": "both", "exportImages": 0, "regionMode": "fast", "flipR": 1,
+    "side": "both", "exportImages": 0, "regionMode": "fast", "flipR": 1, "maxPasses": 4,
 }
 r = build_and_solve_ddq_3d(q)
 with open("ddq3d_both_result.json", "w", encoding="utf-8") as f:
