@@ -314,42 +314,63 @@
   }
   function drawField(ctx, cam, d) {
     if (!VIEW.field || !d) return;
+    /* 磁力线特效只在仿真进行中显示 */
+    var fx = el('simFx');
+    if (!fx || !fx.classList.contains('on')) return;
     var side = d.side || 'both';
     var cols = [];
     if (side !== 'rx') cols.push('#22d3ee');
     if (side !== 'tx') cols.push('#b98cff');
     var L = (d.shape === 'dd' ? (+d.ddL || d.OD) : ((d.shape === 'sq' || d.shape === 'rect') ? (+d.geomLout || d.OD) : d.OD)) / 2;
     var W = (d.shape === 'dd' ? (+d.ddW || d.OD) : ((d.shape === 'sq' || d.shape === 'rect') ? (+d.geomWout || d.OD) : d.OD)) / 2;
-    var ph = VIEW.fieldPhase || 0, NL = 6, NS = 54;
-    for (var c = 0; c < cols.length; c++) {
+    var Rc = Math.min(L, W), coilH = Math.max(2, d.coilH || 4);
+    var ph = VIEW.fieldPhase || 0, NL = 8, NS = 64;
+    var sx = L / Rc, sz = W / Rc;   /* 矩形/DD 按长宽做椭圆；圆/方形为 1 */
+    var rOff = Math.max(8, Math.min(14, Rc * 0.10));  /* 中心处相邻两线间距约 8–10mm */
+    /* 过轴的竖直平面内：从线圈中心附近向上鼓出再回落；8 条均分、等大 */
+    function loopPts(yc, baseR, span, phi) {
+      var pts = [];
+      for (var q = 0; q <= NS; q++) {
+        var th = Math.PI * 2 * q / NS, r = rOff + baseR * (1 - Math.cos(th));
+        pts.push([r * Math.cos(phi) * sx, yc + span * Math.sin(th), r * Math.sin(phi) * sz]);
+      }
+      return pts;
+    }
+    var sideList = (side === 'tx') ? ['tx'] : (side === 'rx') ? ['rx'] : ['tx', 'rx'];
+    for (var c = 0; c < sideList.length; c++) {
+      var sd = sideList[c];
+      var yc = (sd === 'tx' ? -1 : 1) * (d.gap / 2);
+      var span = Rc * 1.05 + d.gap * 0.55 + 16;
+      var baseR = Rc * 1.05;
       ctx.save();
-      ctx.strokeStyle = cols[c]; ctx.lineWidth = 1.2;
-      ctx.shadowColor = cols[c]; ctx.shadowBlur = 12;
-      ctx.setLineDash([6, 11]); ctx.lineDashOffset = -ph * 18 * (c ? -1 : 1);
+      ctx.strokeStyle = cols[c]; ctx.lineWidth = 1.3;
+      ctx.shadowColor = cols[c]; ctx.shadowBlur = 10;
       for (var i = 0; i < NL; i++) {
         var phi = Math.PI * 2 * i / NL + 0.2;
-        var H = Math.max(48, (d.stack || d.coilH || 4) * 2.3) + (i % 3) * 10;
-        ctx.beginPath(); var started = false;
-        for (var j = 0; j <= NS; j++) {
-          var psi = Math.PI * 2 * j / NS, rr = 1 + 0.16 * Math.cos(psi);
-          var s = project([L * 1.2 * rr * Math.cos(phi), H * Math.sin(psi), W * 1.2 * rr * Math.sin(phi)], cam.vp);
+        var pts = loopPts(yc, baseR, span, phi), started = false;
+        ctx.setLineDash([5, 9]); ctx.lineDashOffset = -ph * 20 * (c ? -1 : 1);
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        for (var q = 0; q < pts.length; q++) {
+          var s = project(pts[q], cam.vp);
           if (!s) { started = false; continue; }
           if (!started) { ctx.moveTo(s[0], s[1]); started = true; } else ctx.lineTo(s[0], s[1]);
         }
-        ctx.globalAlpha = 0.14; ctx.setLineDash([]); ctx.stroke();
-        ctx.globalAlpha = 0.62; ctx.setLineDash([6, 11]); ctx.stroke();
+        ctx.stroke();
       }
-      ctx.setLineDash([]); ctx.globalAlpha = 0.95;
+      /* 亮点沿磁力线本身跑动（不是线外） */
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
       for (i = 0; i < NL; i++) {
-        var phi2 = Math.PI * 2 * i / NL + 0.2, psi2 = ph * 1.5 + i * 0.9;
-        var H2 = Math.max(58, (d.stack || d.coilH || 4) * 2.6) + (i % 3) * 12;
-        var s2 = project([L * 1.22 * (1 + 0.18 * Math.cos(psi2)) * Math.cos(phi2),
-          H2 * Math.sin(psi2), W * 1.22 * (1 + 0.18 * Math.cos(psi2)) * Math.sin(phi2)], cam.vp);
-        if (s2) { ctx.beginPath(); ctx.arc(s2[0], s2[1], 1.7, 0, Math.PI * 2); ctx.fillStyle = cols[c]; ctx.fill(); }
+        var phi2 = Math.PI * 2 * i / NL + 0.2;
+        var tp = (ph * 0.35 + i * 0.11) % 1;
+        for (var m = 0; m < 3; m++) {
+          var th2 = Math.PI * 2 * ((tp + m / 3) % 1), r2 = rOff + baseR * (1 - Math.cos(th2));
+          var s2 = project([r2 * Math.cos(phi2) * sx, yc + span * Math.sin(th2), r2 * Math.sin(phi2) * sz], cam.vp);
+          if (s2) { ctx.beginPath(); ctx.arc(s2[0], s2[1], 2.0, 0, Math.PI * 2); ctx.fillStyle = cols[c]; ctx.fill(); }
+        }
       }
       ctx.restore();
     }
-    if (cols.length) drawPill(ctx, VIEW.w - 12, 16, '磁场示意', 'right', cols[0], false);
   }
 
   function drawOverlay(cam) {

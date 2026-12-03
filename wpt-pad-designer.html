@@ -45,13 +45,28 @@ body[data-theme="light"]{background:linear-gradient(180deg,#f5f8fc,#e9eff6)}
 body[data-theme="tech"]{background:radial-gradient(ellipse at 18% 0%,rgba(34,211,238,.12),transparent 55%),var(--bg)}
 .app{--lw:clamp(268px,19vw,330px);--rw:clamp(300px,21vw,372px);--lsp:7px;--rsp:7px;
   display:grid;grid-template-columns:var(--lw) var(--lsp) minmax(0,1fr) var(--rsp) var(--rw);
-  height:100vh;height:100dvh;overflow:hidden}
-.side{grid-column:1;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:0 12px 22px;
+  grid-template-rows:auto minmax(0,1fr);
+  height:calc(100vh - 30px);height:calc(100dvh - 30px);overflow:hidden}
+/* 顶部横栏：横跨三栏 */
+.topbar{grid-column:1/-1;grid-row:1;position:relative;display:flex;align-items:center;gap:14px;
+  padding:0 16px;min-height:54px;background:var(--panel);border-bottom:1px solid var(--line);z-index:30;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--brand) 12%,var(--panel)),var(--panel) 34%,var(--panel) 66%,color-mix(in srgb,var(--blue) 10%,var(--panel)))}
+.topbar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,var(--brand) 32%,var(--blue) 68%,transparent);opacity:.65}
+.tb-brand .logomark{filter:drop-shadow(0 0 6px var(--glow))}
+.tb-brand{display:flex;align-items:center;gap:10px;flex:none}
+.tb-brand .logomark{width:28px;height:28px;color:var(--brand)}
+.tb-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.tb-txt b{font-size:15px;font-weight:800;letter-spacing:.3px;color:var(--tx)}
+.tb-txt span{font-size:10px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-mid{flex:1;min-width:0;display:flex;align-items:center;gap:10px;overflow:hidden;color:var(--tx2);font-size:11px}
+.tb-tools{display:flex;align-items:center;gap:10px;flex:none}
+.side{grid-column:1;grid-row:2;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:0 12px 22px;
   scrollbar-gutter:stable;transition:background .22s,border-color .22s}
-.res{grid-column:5;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:10px 12px;
+.res{grid-column:5;grid-row:2;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:10px 12px;
   scrollbar-gutter:stable;transition:background .22s,border-color .22s}
-.main{grid-column:3;--xvh:clamp(300px,34vh,380px);display:flex;flex-direction:column;min-width:0;background:var(--bg)}
-.vsplit{grid-column:2;position:relative;cursor:col-resize;background:var(--panel);
+.main{grid-column:3;grid-row:2;--xvh:clamp(300px,34vh,380px);display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+.vsplit{grid-column:2;grid-row:2;position:relative;cursor:col-resize;background:var(--panel);
   border-left:1px solid var(--line);border-right:1px solid var(--line);touch-action:none;transition:background .14s}
 #splitR{grid-column:4}
 .vsplit:before{content:"";position:absolute;left:50%;top:50%;width:2px;height:44px;transform:translate(-50%,-50%);
@@ -101,8 +116,9 @@ h1:before{display:none}
   color:var(--brand);margin:2px 0 7px}
 .groupHead:before{content:"";width:3px;height:10px;border-radius:2px;background:var(--brand);flex:none}
 .groupHead span{font-size:8px;font-weight:400;color:var(--tx2);letter-spacing:1px}
-.sec{padding:10px 0 4px;border-bottom:1px solid var(--line)}
+.sec{padding:0;border-bottom:1px solid var(--line)}
 .sideGroup .sec:last-child{border-bottom:0}
+.sideGroup .rsec:last-child{border-bottom:0}
 /* 一级/结果标题前的图标（替代方块序号） */
 .secico{width:22px;height:22px;flex:none;display:inline-flex;align-items:center;justify-content:center;
   border-radius:7px;background:var(--hov);border:1px solid var(--hovb);color:var(--brand)}
@@ -115,7 +131,7 @@ body[data-theme="light"] .sech.active,body[data-theme="light"] .rsech.active{bac
 body[data-theme="light"] .sec.active,body[data-theme="light"] .rsec.active{background:rgba(15,40,30,.06)}
 .sech{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:800;letter-spacing:.45px;
   color:var(--tx);position:sticky;top:0;z-index:3;background:var(--panel);
-  padding:7px 0 8px;margin:-3px 0 8px;cursor:pointer;user-select:none;transition:color .16s}
+  padding:7px 0;margin:0;min-height:30px;cursor:pointer;user-select:none;transition:color .16s}
 .sech:hover{color:var(--brand)}
 .sech:before{content:"";display:none}
 .sech:after,.rsech:after{content:"▾";font-size:12px;line-height:18px;text-align:center;color:var(--tx2);
@@ -243,7 +259,7 @@ body[data-theme="light"] .xparamBody{background:rgba(255,255,255,.97);box-shadow
 .auditGrid3d{grid-template-columns:1fr}
 .auditGrid3d .auditImg{aspect-ratio:16/10}
 .mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
-.rsec{margin-bottom:7px}
+.rsec{padding:0;margin:0;border-bottom:1px solid var(--line)}
 .simTask{border:1px solid var(--line);border-radius:8px;margin:8px 0;overflow:hidden;background:var(--panel2)}
 .simTaskHead{display:flex;align-items:center;gap:9px;padding:8px 10px;cursor:pointer;user-select:none;
   font-size:12px;color:var(--tx);background:linear-gradient(90deg,var(--panel2),transparent)}
@@ -259,7 +275,7 @@ body[data-theme="light"] .xparamBody{background:rgba(255,255,255,.97);box-shadow
 .simTaskBody{display:none;padding:9px 10px 10px;border-top:1px solid var(--line);background:var(--panel)}
 .simTask.open .simTaskBody{display:block}
 .rsech{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:800;color:var(--tx);
-  letter-spacing:.3px;margin-bottom:6px;padding:7px 0 7px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;transition:color .16s}
+  letter-spacing:.3px;margin-bottom:0;padding:7px 0;min-height:30px;border-bottom:0;cursor:pointer;user-select:none;transition:color .16s}
 .rsech:hover{color:var(--brand)}
 .rsech:before{content:"";display:none}
 .rsech .tag{margin-left:auto;font-weight:400}
@@ -287,7 +303,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 /* 两列表（名称|值）：名称灰、值亮；小注另起一行弱化 */
 .tbl td.rn{color:var(--tx2)}
 .tbl td:last-child{line-height:1.45}
-.tbl .rn2{display:block;font-size:9.5px;color:var(--tx2);opacity:.72;font-family:inherit;white-space:normal;margin-top:1px}
+.tbl .rn2{display:inline;font-size:9.8px;color:var(--tx2);opacity:.8;font-family:inherit;margin-left:2px;white-space:normal}
 .note{font-size:10.8px;color:var(--tx2);line-height:1.55;position:relative;padding-right:50px;cursor:pointer;
   transition:max-height .22s ease,opacity .18s ease}
 .note:before{content:"备注";position:absolute;right:24px;top:2px;font-size:9px;letter-spacing:.6px;
@@ -532,6 +548,13 @@ body.simLocked .side .sech:after{opacity:.85}
 .simchip{position:absolute;left:50%;top:13px;transform:translateX(-50%);display:flex;align-items:center;gap:7px;
   background:var(--panel2);border:1px solid var(--brand2);color:var(--brand);border-radius:99px;
   padding:5px 12px;font-size:10.5px;box-shadow:0 4px 18px rgba(0,0,0,.14);white-space:nowrap;backdrop-filter:blur(4px)}
+/* 环绕胶囊转动的光环（只转渐变角度，不旋转元素，避免胶囊框跟着转） */
+@property --simang{syntax:'<angle>';initial-value:0deg;inherits:false}
+.simchip::before{content:"";position:absolute;inset:-2px;border-radius:99px;padding:2px;pointer-events:none;
+  background:conic-gradient(from var(--simang),rgba(0,0,0,0) 0deg,rgba(0,0,0,0) 255deg,var(--brand) 335deg,rgba(0,0,0,0) 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;animation:chipsweep 1.3s linear infinite}
+@keyframes chipsweep{to{--simang:360deg}}
 .simchip b{font-weight:600;color:var(--tx)}
 .simchip em{font-style:normal;color:var(--tx2);font-size:9.5px}
 .simelapsed{font:9.5px ui-monospace,Consolas,monospace;color:var(--brand);min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
@@ -547,9 +570,9 @@ body.simLocked .side .sech:after{opacity:.85}
   pointer-events:none;backdrop-filter:blur(4px)}
 .simside{font:700 10px/1 ui-monospace,Consolas,monospace;letter-spacing:.7px;color:var(--brand)}
 .simside.rx{color:var(--blue)}
-.simprogWrap{position:absolute;left:50%;bottom:11px;transform:translateX(-50%);z-index:7;width:min(560px,74%);display:flex;align-items:center;gap:8px;pointer-events:none}
-.simprogWrap span{font:10px ui-monospace,Consolas,monospace;color:#8fe9ff;min-width:34px;text-align:right;text-shadow:0 0 6px rgba(34,211,238,.5)}
-.simprog{position:static;flex:1;height:7px;border-radius:99px;background:rgba(90,160,220,.16);overflow:hidden;box-shadow:inset 0 0 8px rgba(0,0,0,.35)}
+.simprogWrap{position:absolute;left:50%;top:48px;transform:translateX(-50%);z-index:7;width:min(360px,62%);max-width:92%;pointer-events:none}
+.simprogWrap span{display:none}
+.simprog{width:100%;height:6px;border-radius:99px;background:rgba(90,160,220,.24);border:1px solid rgba(120,190,240,.28);overflow:hidden;box-shadow:inset 0 0 8px rgba(0,0,0,.35)}
 .simprog i{display:block;position:relative;height:100%;width:0;background:linear-gradient(90deg,#22d3ee,#34d399,#a78bfa);box-shadow:0 0 14px rgba(34,211,238,.75);transition:width .25s linear;overflow:hidden}
 .simprog i:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.65),transparent);animation:simprogshine 1.2s linear infinite}
 @keyframes simprogshine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
@@ -571,6 +594,7 @@ body.simLocked .side .sech:after{opacity:.85}
 .simwave{position:static;width:220px;height:40px;opacity:.95;flex:none}
 #sweep3dChart{width:100%;height:120px;margin-top:8px;display:none;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
 .fieldline{animation:fieldflow 1.8s linear infinite;filter:drop-shadow(0 0 3px rgba(34,211,238,.55))}
+.xview:not(.simulating) .fieldline{display:none}
 @keyframes fieldflow{to{stroke-dashoffset:-18}}
 .simwave-base{stroke:var(--line);stroke-width:1;fill:none}
 .simwave-line{stroke:var(--brand);stroke-width:1.8;fill:none;stroke-dasharray:260;stroke-dashoffset:260;
@@ -619,31 +643,35 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
   <span id="statusMsg">就绪</span>
   <button id="statusMore" class="btn mini" style="display:none">详情</button>
 </div>
-<script>try{document.body.dataset.theme=localStorage.getItem('wpt.theme')||'dark';}catch(e){document.body.dataset.theme='dark';}</script>
+<script>try{document.body.dataset.theme=localStorage.getItem('wpt.theme.v2')||'light';}catch(e){document.body.dataset.theme='light';}</script>
 <div class="app">
-  <aside class="side">
-    <div class="brand">
-      <h1><svg class="logomark" viewBox="0 0 32 32" aria-hidden="true">
+  <header class="topbar" id="topbar">
+    <div class="tb-brand">
+      <svg class="logomark" viewBox="0 0 32 32" aria-hidden="true">
         <rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".45"/>
         <path d="M16 6.5c-5.2 0-9.5 4.3-9.5 9.5s4.3 9.5 9.5 9.5 9.5-4.3 9.5-9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
         <path d="M16 11c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
         <path d="M17.6 5.5l-5.2 8.3h4.1l-2.1 7.2 6.9-9.4h-4.1l2.4-6.1z" fill="currentColor"/>
-      </svg><span>WPT·Pad</span></h1>
-      <div class="sub">WPT Pad Designer · 无线充电线圈参数化设计器 · v0.3.6</div>
-      <div class="brandtools">
-        <div class="expandtools">
-          <button id="expandAll" type="button" title="展开 / 收起全部">全部展开</button>
-          <button id="expandL1" type="button" title="只展开 / 收起一级标题">一级展开</button>
-          <button id="reloadBtn" type="button" title="刷新页面（仿真进行中会中止任务）">刷新</button>
-        </div>
-        <div class="themes" id="themeSel" role="group" aria-label="主题切换">
-          <button data-theme="dark" class="on" title="黑色主题">黑</button>
-          <button data-theme="light" title="白色主题">白</button>
-          <button data-theme="tech" title="科技感主题">科技</button>
-        </div>
+      </svg>
+      <div class="tb-txt"><b>WPT·Pad</b><span>无线充电线圈参数化设计器 · v0.3.6</span></div>
+    </div>
+    <div class="tb-mid" id="tbMid"></div>
+    <div class="tb-tools">
+      <div class="expandtools">
+        <button id="expandAll" type="button" title="展开 / 收起全部">全部展开</button>
+        <button id="expandL1" type="button" title="只展开 / 收起一级标题">一级展开</button>
+        <button id="reloadBtn" type="button" title="刷新页面（仿真进行中会中止任务）">刷新</button>
+      </div>
+      <div class="themes" id="themeSel" role="group" aria-label="主题切换">
+        <button data-theme="dark" title="黑色主题">黑</button>
+        <button data-theme="light" title="白色主题">白</button>
+        <button data-theme="tech" title="科技感主题">科技</button>
       </div>
     </div>
+  </header>
 
+  <aside class="side">
+    <div class="reshead"><b>设计参数</b><span>DESIGN PARAMETERS</span></div>
     <div class="sideGroup">
     <div class="groupHead">系统设置 <span>SYSTEM SETTINGS</span></div>
     <section class="sec">
@@ -1115,7 +1143,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     </section>
 
     <section class="sec">
-      <div class="sech">热界面材料<label class="secInstall" title="安装热界面材料"><input type="checkbox" id="timOn" checked> 安装</label></div>
+      <div class="sech">导热材料<label class="secInstall" title="安装导热材料"><input type="checkbox" id="timOn" checked> 安装</label></div>
       <div class="subhd"><i></i><span>导热材料</span></div>
       <div class="grp">
         <label>磁板-铝板绝缘导热材料</label>
@@ -1237,24 +1265,24 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       <button class="btn" id="cmpBtn" style="width:100%">参数容差对比</button>
     </section>
     <section class="sec">
-      <div class="sech">数据记忆 <span class="tag" id="memCount" style="margin-left:auto">0</span></div>
+      <div class="sech">数据记忆</div>
       <div class="subhd"><i></i><span>已保存仿真</span></div>
       <button class="btn primary" id="memSaveBtn" style="width:100%" disabled>保存本次仿真参数</button>
       <div class="note" id="memNote" style="margin-top:6px">只保存已经跑过 2D/3D 的参数组；可加载、锁定、删除。锁定项禁止删除。</div>
       <div id="memList"></div>
     </section>
     <section class="sec">
-      <div class="sech">Agent <span class="tag" style="margin-left:auto">框架</span></div>
+      <div class="sech">磁环智算</div>
       <div class="subhd"><i></i><span>预留能力</span></div>
       <div class="note">框架预留：设计评审、自动选型、仿真调度。当前只保留入口，不启用任何自动操作。</div>
       <div class="grp" style="opacity:.55">
-        <label>Agent 模式</label>
+        <label>智算模式</label>
         <select id="agentMode" disabled>
           <option>设计评审（未启用）</option>
           <option>参数寻优（未启用）</option>
           <option>仿真调度（未启用）</option>
         </select>
-        <button class="btn" id="agentRun" style="width:100%;margin-top:8px" disabled>运行 Agent（未启用）</button>
+        <button class="btn" id="agentRun" style="width:100%;margin-top:8px" disabled>运行 磁环智算（未启用）</button>
       </div>
     </section>
     </div>
@@ -1264,7 +1292,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
 
   <main class="main">
     <div class="viewbar">
-      <b id="title3d">3D 模型</b><span id="dimline" style="display:none"></span>
+      <b id="title3d">三维模型</b><span id="dimline" style="display:none"></span>
       <label class="chk"><input type="checkbox" id="annChk" checked> 标注</label>
       <label class="chk"><input type="checkbox" id="dimChk" checked> 尺寸</label>
       <label class="chk"><input type="checkbox" id="xrayChk"> 透视</label>
@@ -1307,14 +1335,6 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           </svg>
           <b>TX → RX 感应充电</b>
         </div>
-        <div class="simwavePanel" aria-hidden="true">
-          <span class="simside tx">TX</span>
-          <svg class="simwave" viewBox="0 0 170 44">
-            <path class="simwave-base" d="M0 28 H170"/>
-            <path class="simwave-line" d="M0 28 C10 28 12 8 20 8 S30 40 38 40 S48 16 56 16 S66 34 74 34 S84 6 92 6 S102 42 110 42 S120 12 128 12 S138 30 146 30 S156 20 170 20"/>
-          </svg>
-          <span class="simside rx">RX</span>
-        </div>
         <div class="simprogWrap" aria-hidden="true"><span id="simProgTxt">0%</span><div class="simprog"><i id="simProgBar"></i></div></div>
       </div>
       <div id="simDone" class="simdone" role="status" aria-live="polite">
@@ -1325,7 +1345,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     <div class="hsplit" id="xsplit" title="拖动调整 3D / 2D 视图高度 · 双击复位"></div>
     <div class="xviews">
       <div class="xview">
-        <div class="xvhead"><b>轴截面 X–Z</b><span>真实比例 · 逐层 · 含拼缝与散热筋</span><em id="xsecScale">—</em></div>
+        <div class="xvhead"><b>轴截面 X–Z</b><em id="xsecScale">—</em></div>
         <svg id="xsec" viewBox="0 0 368 204" preserveAspectRatio="xMidYMid meet"></svg>
         <div class="sim2d" id="sim2d"><b>仿真中 · 轴截面</b><span class="sim2dline"></span></div>
       </div>
@@ -1340,8 +1360,10 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
   <div class="vsplit" id="splitR" title="拖动调整右栏宽度 · 双击复位"></div>
 
   <aside class="res">
-    <div class="reshead"><b>设计结果</b><span>DESIGN SUMMARY</span></div>
+    <div class="reshead"><b>输出结果</b><span>OUTPUT SUMMARY</span></div>
 
+    <div class="sideGroup">
+    <div class="groupHead">验收结论 <span>VERDICT</span></div>
     <div class="rsec" id="verdictSec">
       <div class="rsech">01 · 验收判定 <span id="vcTag" class="tag warn" style="margin-left:auto">未验证</span><span id="compTag" class="tag ok" style="margin-left:6px"></span></div>
       <div class="card" style="display:flex;align-items:center;gap:10px">
@@ -1357,6 +1379,9 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       </details>
     </div>
 
+    </div>
+    <div class="sideGroup">
+    <div class="groupHead">设计结果 <span>DESIGN RESULTS</span></div>
     <div class="rsec">
       <div class="rsech">02 · 结果总览</div>
       <div class="card">
@@ -1400,11 +1425,30 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       <table class="tbl" id="dims"></table>
     </div>
 
+    </div>
+    <div class="sideGroup">
+    <div class="groupHead">定标与仿真 <span>CALIBRATION &amp; SIM</span></div>
     <div class="rsec">
-      <div class="rsech">08 · 基准可信 <span class="tag warn" id="credTag" style="margin-left:auto">解析初选</span></div>
+      <div class="rsech">08 · 基准定标 <span class="tag warn" id="credTag" style="margin-left:auto">解析初选</span></div>
       <div class="subhd"><i></i><span>公开功率等级案例</span></div>
       <table class="tbl" id="benchTbl"></table>
       <div class="note" id="benchNote" style="margin-top:6px"></div>
+      <div class="subhd" style="margin-top:8px"><i></i><span>手动定标</span></div>
+      <div class="note" style="margin:0 0 6px">输入实测 L / M / k / DCR，点“锁定定标”作为基准；再跑 2D/3D 推算，与定标值对比偏差。定标仅作可信度基准，不替代 FEM/样机签核。</div>
+      <div class="grid2">
+        <div class="grp"><label>实测 L µH</label><input type="number" id="calL" step="0.01" placeholder="—"></div>
+        <div class="grp"><label>实测 M µH</label><input type="number" id="calM" step="0.01" placeholder="—"></div>
+      </div>
+      <div class="grid2">
+        <div class="grp"><label>实测 k</label><input type="number" id="calK" step="0.001" placeholder="—"></div>
+        <div class="grp"><label>实测 DCR mΩ</label><input type="number" id="calDcr" step="0.1" placeholder="—"></div>
+      </div>
+      <div class="row" style="margin-top:4px">
+        <button class="btn primary" id="calLockBtn" style="flex:1">锁定定标</button>
+        <span class="tag warn" id="calTag">未锁定</span>
+      </div>
+      <table class="tbl multi" id="calTbl" style="margin-top:6px"></table>
+      <div class="note" id="calNote"></div>
       <div class="subhd" style="margin-top:8px"><i></i><span>自建样品测试标准</span></div>
       <table class="tbl" id="sampleTbl"></table>
       <div class="note" id="sampleNote" style="margin-top:6px"><b>推定统一规格：130×0.10 mm（1.02 mm²）</b>；两支线成品 OD 同为 1.65–1.8 mm。表中 DCR 与 AC/DC 满足 DCR = Rs / AC_DC，不是两个独立测量；若按线圈1的 1.02 mm²，线圈2 DCR 应约 64 mΩ，而实测 51.94 mΩ（−19%），更可能是 AC/DC 模型/夹具/温度差异；最终用四线 DC 或拆线确认。3D 自感偏差 −1.4% / −2.3%。仅作仿真可信度基准，不替代样机签收。</div>
@@ -1423,6 +1467,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         </div>
         <input type="checkbox" id="thermalOpt" style="display:none">
         <div class="note" id="thermalOptNote" style="margin-top:6px">已关闭：只做解析 / 2D / 3D 电磁，不自动提交 Icepak。开启后 2D/3D 求解完成会自动串联温度筛查；结果为单侧半模型筛查，不作为热签核。</div>
+        <div id="thermalSub">
         <div class="grp" style="margin-top:8px">
           <label class="h3">热网格</label>
           <div class="seg" id="thermalMeshSel">
@@ -1448,6 +1493,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           <label class="h3">接触热阻 m²K/W <span id="crv" class="val">0.0000</span></label>
           <input type="range" id="contactR" min="0" max="0.002" step="0.0001" value="0">
           <div class="note" style="margin-top:5px">铝板/机柜界面附加接触热阻；按外表面 HTC 串联修正，默认 0。</div>
+        </div>
         </div>
       </div>
 
@@ -1535,6 +1581,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       </div>
     </div>
 
+    </div>
   </aside>
 </div>
 
@@ -2423,21 +2470,39 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     }
 
     var out = '';
-    /* 磁场示意：轴截面上的动态虚线磁力线（不是 AEDT 求解场图） */
+    /* 磁场示意：轴截面磁力线——左右两个穿过线圈中心（轴）的闭合环，对应参考红线 */
     if (window.WPT_FIELD !== false) {
       var _fside = d.side || 'both', _fcols = [];
       if (_fside !== 'rx') _fcols.push({ y: zTx, c: '#22d3ee' });
       if (_fside !== 'tx') _fcols.push({ y: zRx, c: '#b98cff' });
+      var _cx0 = X(0);
+      /* 按 CAD 参考：每侧 4 个椭圆——不同心（偏心），内侧共用一条边（靠中间缺口），
+         向外等距放大，圆心随放大逐级外移；左右两组被中间缝隙分开、互不相交。 */
+      var _holeR = Math.max(4, (WcoilIn / 2) * sc);
+      var _coilHalf = Math.max(_holeR + 10, (Wcoil / 2) * sc);
+      var _segHalf = Math.max(8, (_coilHalf - _holeR) / 2);
+      var _maxVert = Math.max(14, H / 2 - 6);
+      /* 最内椭圆半宽 = 线圈半段宽 + 2px，保证单侧线圈在最小磁力线内；整体随线圈比例缩放 */
+      var _base = _segHalf + 2;
+      var _step = Math.max(2, _segHalf * 0.10);      /* 外侧间距较小 */
+      var _capW = Math.max(_base, (W / 2 - _holeR - 10) / 2);
+      var _din = Math.max(1, Math.min(0.7 * sc, _holeR / 6));  /* 内侧相邻椭圆小缝 0.5–1mm */
       _fcols.forEach(function (fc) {
-        for (var k = 0; k < 3; k++) {
-          var rx = (Wcoil / 2 + 8 + k * 7) * sc;
-          var ry = (Math.max(stack, gap * 0.55) * 0.55 + 8 + k * 5) * sc;
-          out += '<ellipse class="fieldline" cx="' + X(0).toFixed(1) + '" cy="' + Y(fc.y).toFixed(1) +
-            '" rx="' + rx.toFixed(1) + '" ry="' + ry.toFixed(1) + '" fill="none" stroke="' + fc.c +
-            '" stroke-width="1" stroke-dasharray="3 6" opacity="' + (0.55 - k * 0.12).toFixed(2) + '"/>';
+        var _cy = Y(fc.y);
+        for (var sgn = -1; sgn <= 1; sgn += 2) {
+          for (var k = 0; k < 4; k++) {
+            var rx = Math.min(_base + k * _step, _capW);
+            var ry = Math.min(_maxVert, rx * 1.1);    /* 略高：高≈1.1×宽 */
+            /* 内侧边逐级向中心内移 k×0.7mm → 相邻椭圆内侧留小缝、互不相交 */
+            var xIn = sgn * (_holeR - k * _din);
+            var cx = xIn + sgn * rx;
+            var op = (0.66 - k * 0.09).toFixed(2);
+            out += '<ellipse class="fieldline" cx="' + (_cx0 + cx).toFixed(1) + '" cy="' + _cy.toFixed(1) +
+              '" rx="' + rx.toFixed(1) + '" ry="' + ry.toFixed(1) +
+              '" fill="none" stroke="' + fc.c + '" stroke-width="1.2" stroke-dasharray="4 6" opacity="' + op + '"/>';
+          }
         }
       });
-      if (_fcols.length) out += svgText(W - 8, 13, '磁场示意', 'end', 9, _fcols[0].c);
     }
     out += '<defs>' +
       '<pattern id="hatchAlu" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
@@ -2760,7 +2825,6 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       out += svgText((X(0) + X(dx)) / 2 + 4, (Y(0) + Y(dy)) / 2 - 7, 'δ ' + fmt(Math.hypot(dx, dy), 0) + ' mm', 'start', 9, P.warn);
     }
     out += svgText(X(0), 17, pside === 'tx' ? 'TX 发射板（单侧）' : pside === 'rx' ? 'RX 接收板（单侧）' : pside === 'compare' ? 'TX / RX 对比（TX 实线 / RX 虚线）' : 'TX 发射板（实线） / RX 接收板（虚线）', 'middle', 9, P.tx2);
-    out += svgText(X(0), H - 10, (isDD ? (Lc + '×' + Wc + ' mm · 外壳 ' + padL + '×' + padW) : isRect ? (d.geomLout+'×'+d.geomWout+' / '+d.geomLin.toFixed(1)+'×'+d.geomWin.toFixed(1)+' mm · 矩形平面螺旋 '+Nn+' 匝 · 中间空心') : d.shape==='sq' ? ('方形 外/内 '+d.geomLout+' / '+d.geomLin.toFixed(1)+' mm · 中间空心') : ('线圈 Ø' + d.OD + ' / Ø' + d.ID.toFixed(1) + (d.autoInnerC?' 自动内径':'') + ' · 平面螺旋 ' + Nn + ' 匝')), 'middle', 9, P.tx2);
     out += '<g transform="translate(18,' + (H - 44) + ')"><line x1="0" y1="0" x2="20" y2="0" stroke="#e05d5d" stroke-width="1.2"/><line x1="0" y1="0" x2="0" y2="-20" stroke="#19e08a" stroke-width="1.2"/><text x="24" y="4" fill="#e05d5d" font-size="9">X</text><text x="-3" y="-24" fill="#19e08a" font-size="9">Y</text></g>';
     svg.innerHTML = out;
     var sl = el('xplanScale'); if (sl) sl.textContent = '1 mm ≈ ' + sc.toFixed(2) + ' px';
@@ -3083,42 +3147,63 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
   }
   function drawField(ctx, cam, d) {
     if (!VIEW.field || !d) return;
+    /* 磁力线特效只在仿真进行中显示 */
+    var fx = el('simFx');
+    if (!fx || !fx.classList.contains('on')) return;
     var side = d.side || 'both';
     var cols = [];
     if (side !== 'rx') cols.push('#22d3ee');
     if (side !== 'tx') cols.push('#b98cff');
     var L = (d.shape === 'dd' ? (+d.ddL || d.OD) : ((d.shape === 'sq' || d.shape === 'rect') ? (+d.geomLout || d.OD) : d.OD)) / 2;
     var W = (d.shape === 'dd' ? (+d.ddW || d.OD) : ((d.shape === 'sq' || d.shape === 'rect') ? (+d.geomWout || d.OD) : d.OD)) / 2;
-    var ph = VIEW.fieldPhase || 0, NL = 6, NS = 54;
-    for (var c = 0; c < cols.length; c++) {
+    var Rc = Math.min(L, W), coilH = Math.max(2, d.coilH || 4);
+    var ph = VIEW.fieldPhase || 0, NL = 8, NS = 64;
+    var sx = L / Rc, sz = W / Rc;   /* 矩形/DD 按长宽做椭圆；圆/方形为 1 */
+    var rOff = Math.max(8, Math.min(14, Rc * 0.10));  /* 中心处相邻两线间距约 8–10mm */
+    /* 过轴的竖直平面内：从线圈中心附近向上鼓出再回落；8 条均分、等大 */
+    function loopPts(yc, baseR, span, phi) {
+      var pts = [];
+      for (var q = 0; q <= NS; q++) {
+        var th = Math.PI * 2 * q / NS, r = rOff + baseR * (1 - Math.cos(th));
+        pts.push([r * Math.cos(phi) * sx, yc + span * Math.sin(th), r * Math.sin(phi) * sz]);
+      }
+      return pts;
+    }
+    var sideList = (side === 'tx') ? ['tx'] : (side === 'rx') ? ['rx'] : ['tx', 'rx'];
+    for (var c = 0; c < sideList.length; c++) {
+      var sd = sideList[c];
+      var yc = (sd === 'tx' ? -1 : 1) * (d.gap / 2);
+      var span = Rc * 1.05 + d.gap * 0.55 + 16;
+      var baseR = Rc * 1.05;
       ctx.save();
-      ctx.strokeStyle = cols[c]; ctx.lineWidth = 1.2;
-      ctx.shadowColor = cols[c]; ctx.shadowBlur = 12;
-      ctx.setLineDash([6, 11]); ctx.lineDashOffset = -ph * 18 * (c ? -1 : 1);
+      ctx.strokeStyle = cols[c]; ctx.lineWidth = 1.3;
+      ctx.shadowColor = cols[c]; ctx.shadowBlur = 10;
       for (var i = 0; i < NL; i++) {
         var phi = Math.PI * 2 * i / NL + 0.2;
-        var H = Math.max(48, (d.stack || d.coilH || 4) * 2.3) + (i % 3) * 10;
-        ctx.beginPath(); var started = false;
-        for (var j = 0; j <= NS; j++) {
-          var psi = Math.PI * 2 * j / NS, rr = 1 + 0.16 * Math.cos(psi);
-          var s = project([L * 1.2 * rr * Math.cos(phi), H * Math.sin(psi), W * 1.2 * rr * Math.sin(phi)], cam.vp);
+        var pts = loopPts(yc, baseR, span, phi), started = false;
+        ctx.setLineDash([5, 9]); ctx.lineDashOffset = -ph * 20 * (c ? -1 : 1);
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        for (var q = 0; q < pts.length; q++) {
+          var s = project(pts[q], cam.vp);
           if (!s) { started = false; continue; }
           if (!started) { ctx.moveTo(s[0], s[1]); started = true; } else ctx.lineTo(s[0], s[1]);
         }
-        ctx.globalAlpha = 0.14; ctx.setLineDash([]); ctx.stroke();
-        ctx.globalAlpha = 0.62; ctx.setLineDash([6, 11]); ctx.stroke();
+        ctx.stroke();
       }
-      ctx.setLineDash([]); ctx.globalAlpha = 0.95;
+      /* 亮点沿磁力线本身跑动（不是线外） */
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
       for (i = 0; i < NL; i++) {
-        var phi2 = Math.PI * 2 * i / NL + 0.2, psi2 = ph * 1.5 + i * 0.9;
-        var H2 = Math.max(58, (d.stack || d.coilH || 4) * 2.6) + (i % 3) * 12;
-        var s2 = project([L * 1.22 * (1 + 0.18 * Math.cos(psi2)) * Math.cos(phi2),
-          H2 * Math.sin(psi2), W * 1.22 * (1 + 0.18 * Math.cos(psi2)) * Math.sin(phi2)], cam.vp);
-        if (s2) { ctx.beginPath(); ctx.arc(s2[0], s2[1], 1.7, 0, Math.PI * 2); ctx.fillStyle = cols[c]; ctx.fill(); }
+        var phi2 = Math.PI * 2 * i / NL + 0.2;
+        var tp = (ph * 0.35 + i * 0.11) % 1;
+        for (var m = 0; m < 3; m++) {
+          var th2 = Math.PI * 2 * ((tp + m / 3) % 1), r2 = rOff + baseR * (1 - Math.cos(th2));
+          var s2 = project([r2 * Math.cos(phi2) * sx, yc + span * Math.sin(th2), r2 * Math.sin(phi2) * sz], cam.vp);
+          if (s2) { ctx.beginPath(); ctx.arc(s2[0], s2[1], 2.0, 0, Math.PI * 2); ctx.fillStyle = cols[c]; ctx.fill(); }
+        }
       }
       ctx.restore();
     }
-    if (cols.length) drawPill(ctx, VIEW.w - 12, 16, '磁场示意', 'right', cols[0], false);
   }
 
   function drawOverlay(cam) {
@@ -4281,7 +4366,7 @@ function readInputs(){
     ferMode:state.ferMode||'tiled',ferShape:state.ferShape||'round',
     ferShapeManual:!!state.ferShapeManual,ferAuto:$('ferAuto').checked,ferSize:+$('ferSize').value,ferR:+$('ferR').value};
 }
-const row=(a,b,n)=>`<tr><td class="rn">${a}</td><td><span class="uv">${b}</span>${n?`<span class="rn2">${n}</span>`:''}</td></tr>`;
+const row=(a,b,n)=>`<tr><td class="rn">${a}</td><td><span class="uv">${b}</span>${n?`<span class="rn2">（${n}）</span>`:''}</td></tr>`;
 
 function syncInnerUI(d){
   const rect=d.shape==='rect'||d.shape==='sq';
@@ -4729,6 +4814,7 @@ function syncThermalUI(){
   if($('thermalOptNote')) $('thermalOptNote').textContent=on
     ?'已开启：2D/3D 求解完成会自动提交 Icepak 温度筛查；结果为单侧半模型筛查，不作为热签核。'
     :'已关闭：只做解析 / 2D / 3D 电磁，不自动提交 Icepak。开启后 2D/3D 求解完成会自动串联温度筛查；结果为单侧半模型筛查，不作为热签核。';
+  if($('thermalSub')) $('thermalSub').style.display=on?'':'none';
 }
 function syncFerUI(){
   const on=$('ferOn').checked;
@@ -5124,6 +5210,8 @@ function simStart(label,sub,ms,opt){
   opt=opt||{};
   const fx=document.getElementById('simFx'); if(!fx) return;
   fx.classList.add('on');
+  /* 进度条与状态胶囊等长（等文字/按钮更新后再量宽度） */
+  requestAnimationFrame(()=>{try{const ch=document.querySelector('.simchip'),pw=document.querySelector('.simprogWrap');if(ch&&pw)pw.style.width=ch.offsetWidth+'px';}catch(e){}});
   fx.classList.toggle('flow',!!opt.flow);
   if(window.WPTView&&WPTView.setFlow) WPTView.setFlow(!!opt.flow);
   const l=document.getElementById('simLabel'); if(l) l.textContent=label||'正在仿真计算';
@@ -5783,6 +5871,7 @@ function setStatusBar(msg,dot){
   const d=$('statusDot'); if(d) d.className='sdot '+(dot||'');
 }
 function renderVerdict(){
+  if(typeof syncCal==='function'&&state.last) syncCal(state.last);
   const tb=$('vcTbl'); if(!tb) return;
   const d=state.last||{}, f3=state.fem3d||null, f2=state.fem||null, fem=f3||f2;
   const rows=[];
@@ -6225,6 +6314,39 @@ $('delBtn').addEventListener('click',()=>{
 refreshProjects();
 
 /* ---- 仿真参数记忆（只保存跑过 2D/3D 的参数组） ---- */
+/* ---------- 08 手动定标 ---------- */
+const CAL_KEY='wpt.cal.v1';
+function calLoad(){try{const o=JSON.parse(localStorage.getItem(CAL_KEY)||'{}');return (o&&typeof o==='object')?o:{}}catch(e){return{}}}
+function calSave(o){try{localStorage.setItem(CAL_KEY,JSON.stringify(o))}catch(e){}}
+function syncCal(d){
+  d=d||{};
+  const cal=calLoad();
+  [['calL','l'],['calM','m'],['calK','k'],['calDcr','dcr']].forEach(function(p){
+    const e=$(p[0]); if(!e) return;
+    if(cal.locked){ e.value=(cal[p[1]]==null?'':cal[p[1]]); e.disabled=true; }
+    else e.disabled=false;
+  });
+  const tag=$('calTag'); if(tag){ tag.textContent=cal.locked?'已锁定':'未锁定'; tag.className='tag '+(cal.locked?'ok':'warn'); }
+  const btn=$('calLockBtn'); if(btn) btn.textContent=cal.locked?'解除锁定':'锁定定标';
+  const tb=$('calTbl'); if(!tb) return;
+  if(!cal.locked){ tb.innerHTML=''; if($('calNote')) $('calNote').textContent='未锁定：输入实测值后点“锁定定标”保存为基准。'; return; }
+  const dev=(v,r)=>(v==null||r==null||!isFinite(v)||!isFinite(r)||r===0)?'—':((100*(v-r)/r>=0?'+':'')+(100*(v-r)/r).toFixed(1)+'%');
+  const f2=x=>(x==null||!isFinite(x))?'—':(+x).toFixed(2);
+  tb.innerHTML='<tr><th>量</th><th>定标</th><th>当前解析</th><th>偏差</th></tr>'+
+    '<tr><td>L µH</td><td>'+f2(cal.l)+'</td><td>'+f2(d.L)+'</td><td>'+dev(d.L,cal.l)+'</td></tr>'+
+    '<tr><td>M µH</td><td>'+f2(cal.m)+'</td><td>'+f2(d.M)+'</td><td>'+dev(d.M,cal.m)+'</td></tr>'+
+    '<tr><td>k</td><td>'+(cal.k==null?'—':(+cal.k).toFixed(3))+'</td><td>'+(d.k==null?'—':(+d.k).toFixed(3))+'</td><td>'+dev(d.k,cal.k)+'</td></tr>'+
+    '<tr><td>DCR mΩ</td><td>'+f2(cal.dcr)+'</td><td>'+f2(d.Rdc)+'</td><td>'+dev(d.Rdc,cal.dcr)+'</td></tr>';
+  if($('calNote')) $('calNote').textContent='定标基准已锁定；可继续跑 2D/3D 推算并与定标对比。定标仅作可信度基准，不替代 FEM/样机签核。';
+}
+if($('calLockBtn')) $('calLockBtn').addEventListener('click',function(){
+  const cal=calLoad();
+  if(cal.locked){ cal.locked=false; calSave(cal); syncCal(state.last||{}); return; }
+  const num=id=>{const e=$(id); if(!e) return null; const v=+e.value; return (e.value!==''&&isFinite(v))?v:null;};
+  const o={l:num('calL'),m:num('calM'),k:num('calK'),dcr:num('calDcr'),locked:true};
+  if(o.l==null&&o.m==null&&o.k==null&&o.dcr==null){ alert('请至少输入一项实测定标值（L / M / k / DCR）'); return; }
+  calSave(o); syncCal(state.last||{});
+});
 const MEM='wpt.mem.v1';
 const memAll=()=>{try{const v=JSON.parse(localStorage.getItem(MEM)||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}};
 const memEsc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -6316,7 +6438,7 @@ function singleCoilReportHTML(d,fem3d,audit){
     if(d.ferMode!=='mono'&&d.tile) layerRows.push(`<tr><td>磁板拼块</td><td>拼块 ${d.tile} mm · 拼缝 ${d.gapTile} mm · 共 ${d.nTile} 块</td></tr>`);
   }
   if(d.insOn) layerRows.push(`<tr><td>绝缘层</td><td>厚 ${(+d.ins).toFixed(2)} mm</td></tr>`);
-  if(d.timOn) layerRows.push(`<tr><td>热界面材料 TIM</td><td>厚 ${(+d.tim).toFixed(2)} mm · 尺寸 ${d.timD}×${d.timL} mm</td></tr>`);
+  if(d.timOn) layerRows.push(`<tr><td>导热材料 TIM</td><td>厚 ${(+d.tim).toFixed(2)} mm · 尺寸 ${d.timD}×${d.timL} mm</td></tr>`);
   if(d.aluOn){
     const aShape=d.ferShape==='square'?`${d.DaluL}×${d.Dalu} mm`:`Ø${d.Dalu} mm`;
     layerRows.push(`<tr><td>铝板 / 散热器</td><td>${esc(d.aluName||'')} · ${d.aluType==='heatsink'?'散热器':'独立铝板'} · ${aShape} · 底板厚 ${d.ta} mm</td></tr>`);
@@ -6330,6 +6452,31 @@ function singleCoilReportHTML(d,fem3d,audit){
 ${mos.map(o=>`<tr><td>${esc(o.name)}</td><td>${esc(o.material||'—')}</td><td>${o.dx==null?'—':o.dx+'×'+o.dy+'×'+o.dz}</td></tr>`).join('')}
 </table>
 <p class="note">本清单由 AEDT 求解进程直接读取模型树生成，与导入 Maxwell 3D 的模型一致；工作记录以此为准。</p>`:'';
+  /* 真实仿真图：2D 审计图 + 3D 场图，全部来自本次 job 的 artifacts */
+  const aBase=(audit&&audit.base_url)?API+audit.base_url:'';
+  const aArt=(audit&&audit.artifacts)?audit.artifacts:{};
+  const f3aud=fem3d&&fem3d.audit;
+  const f3Base=f3aud?(API+f3aud.base_url):'';
+  const f3Art=(f3aud&&f3aud.artifacts)?f3aud.artifacts:{};
+  const IMG_LAB={model:'模型几何',B_ferrite_0deg:'磁板 B · 0°',B_ferrite_90deg:'磁板 B · 90°',B_all_0deg:'全模型 B · 等轴测',B_all_front:'全模型 B · 正视图',B_all_side:'全模型 B · 侧视图',B_all_top:'全模型 B · 顶视图'};
+  const isImg=v=>/\.(png|jpe?g|webp|gif)$/i.test(String(v||''));
+  const figRows=(base,art,prefix)=>{
+    const ks=Object.keys(art).filter(k=>isImg(art[k]));
+    if(!ks.length) return '';
+    var s='';
+    for(let i=0;i<ks.length;i+=2){
+      s+='<div class="figrow">';
+      for(let j=i;j<Math.min(i+2,ks.length);j++){const k=ks[j];s+=`<div class="fig"><img src="${base+art[k]}" alt="${esc(k)}"><div class="cap">${prefix} · ${esc(IMG_LAB[k]||k)}</div></div>`;}
+      s+='</div>';
+    }
+    return s;
+  };
+  const fig2D=figRows(aBase,aArt,'2D 严格网格');
+  const fig3D=figRows(f3Base,f3Art,'3D 涡流场');
+  const simFigSection=(fig2D||fig3D)?`<h2>附 · ANSYS 原始仿真图</h2>
+    ${fig3D?'<h3>3D 涡流场</h3>'+fig3D:''}
+    ${fig2D?'<h3>2D 严格网格</h3>'+fig2D:''}
+    <p class="note">以上为本次 AEDT 求解导出的原始模型图/场图，随工程编号归档，供评审核对；对应数值见上表。</p>`:'';
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${esc(name)} · ${sideName}参数</title>
 <style>
  body{font:12px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#1d2a33;margin:26px;background:#fff}
@@ -6341,6 +6488,11 @@ ${mos.map(o=>`<tr><td>${esc(o.name)}</td><td>${esc(o.material||'—')}</td><td>$
  th{background:#f2f7f4;font-weight:600}
  td:first-child{width:42%;color:#4a5a66}
  .note{color:#7a5a10;background:#fff8e8;border-left:3px solid #e0a92f;padding:6px 9px;font-size:11px}
+ .figrow{display:flex;gap:8px;margin:6px 0}
+ .fig{flex:1;min-width:0;border:1px solid #d7e0da;border-radius:5px;padding:4px}
+ .fig img{width:100%;height:auto;display:block}
+ .fig .cap{font-size:10px;color:#667;text-align:center;margin-top:3px}
+ h3{font-size:11.5px;color:#0f6b4f;margin:10px 0 4px}
  .foot{margin-top:18px;color:#889;font-size:10.5px;border-top:1px solid #e2e8e5;padding-top:8px}
  @media print{body{margin:14mm}}
 </style></head><body>
@@ -6378,6 +6530,7 @@ ${auditRow}
 </table>
 ${geomUnv&&fem3d&&fem3d.L!=null?'<p class="note">输入含水平偏移或倾斜，但当前 3D 构建器只建额定对中模型；该项为 NOT_VERIFIED，不得据此判定抗偏移性能。</p>':''}
 ${moSection}
+${simFigSection}
 <div class="foot">本报告只包含左侧实际安装的层与单线圈参数；功率、气隙、系统效率与热参数不在单侧线圈校核范围内。工程定型前请以样机实测为准。</div>
 </body></html>`;
 }
@@ -7335,11 +7488,11 @@ $('cmpModal').addEventListener('click',e=>{ if(e.target.id==='cmpModal') $('cmpM
     if(t!=='light'&&t!=='tech') t='dark';
     document.body.dataset.theme=t;
     btns.forEach(b=>b.classList.toggle('on',b.dataset.theme===t));
-    try{localStorage.setItem('wpt.theme',t)}catch(e){}
+    try{localStorage.setItem('wpt.theme.v2',t)}catch(e){}
     if(window.WPTView&&state.last) WPTView.update(state.last);
   }
   btns.forEach(b=>b.addEventListener('click',()=>apply(b.dataset.theme)));
-  apply(document.body.dataset.theme||'dark');
+  apply(document.body.dataset.theme||'light');
 })();
 
 /* ---- 可拖拽布局：左右栏宽度 / 视图高度 / 侧栏收纳 ---- */
@@ -7527,7 +7680,7 @@ $('cmpModal').addEventListener('click',e=>{ if(e.target.id==='cmpModal') $('cmpM
     '线圈补偿':'<circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
     '绝缘材料':'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h4"/>',
     '磁芯屏蔽':'<path d="M4 8h16M4 16h16M8 8v8M16 8v8"/>',
-    '热界面材料':'<path d="M12 3s5 5 5 9a5 5 0 0 1-10 0c0-4 5-9 5-9z"/>',
+    '导热材料':'<path d="M12 3s5 5 5 9a5 5 0 0 1-10 0c0-4 5-9 5-9z"/>',
     '冷却环境':'<path d="M12 3v18M4 7l16 10M20 7L4 17"/>',
     '工程说明':'<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h6M9 8h3"/>',
     '方案搜索':'<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>',
@@ -7539,7 +7692,9 @@ $('cmpModal').addEventListener('click',e=>{ if(e.target.id==='cmpModal') $('cmpM
     '损耗温升':'<path d="M12 4v10"/><circle cx="12" cy="17" r="3"/><path d="M12 4a2 2 0 0 1 2 2"/>',
     '结构封装':'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4"/>',
     '基准可信':'<path d="M12 3l2.5 5.5L20 10l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-1.5z"/>',
-    'ANSYS':'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 16V9l4 4 4-4v7"/>'
+    'ANSYS':'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 16V9l4 4 4-4v7"/>',
+    '数据记忆':'<ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v14c0 1.7 3.1 3 7 3s7-1.3 7-3V5"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+    '磁环智算':'<rect x="4" y="7" width="16" height="11" rx="2.5"/><circle cx="9" cy="12.5" r="1.2"/><circle cx="15" cy="12.5" r="1.2"/><path d="M12 7V4"/><circle cx="12" cy="3" r="1.1"/>'
   };
   function iconFor(txt){ for(const k in ICON){ if(txt.indexOf(k)>=0) return ICON[k]; } return '<circle cx="12" cy="12" r="6"/>'; }
   document.querySelectorAll('.sec>.sech,.rsec>.rsech').forEach(h=>{

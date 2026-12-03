@@ -172,21 +172,39 @@
     }
 
     var out = '';
-    /* 磁场示意：轴截面上的动态虚线磁力线（不是 AEDT 求解场图） */
+    /* 磁场示意：轴截面磁力线——左右两个穿过线圈中心（轴）的闭合环，对应参考红线 */
     if (window.WPT_FIELD !== false) {
       var _fside = d.side || 'both', _fcols = [];
       if (_fside !== 'rx') _fcols.push({ y: zTx, c: '#22d3ee' });
       if (_fside !== 'tx') _fcols.push({ y: zRx, c: '#b98cff' });
+      var _cx0 = X(0);
+      /* 按 CAD 参考：每侧 4 个椭圆——不同心（偏心），内侧共用一条边（靠中间缺口），
+         向外等距放大，圆心随放大逐级外移；左右两组被中间缝隙分开、互不相交。 */
+      var _holeR = Math.max(4, (WcoilIn / 2) * sc);
+      var _coilHalf = Math.max(_holeR + 10, (Wcoil / 2) * sc);
+      var _segHalf = Math.max(8, (_coilHalf - _holeR) / 2);
+      var _maxVert = Math.max(14, H / 2 - 6);
+      /* 最内椭圆半宽 = 线圈半段宽 + 2px，保证单侧线圈在最小磁力线内；整体随线圈比例缩放 */
+      var _base = _segHalf + 2;
+      var _step = Math.max(2, _segHalf * 0.10);      /* 外侧间距较小 */
+      var _capW = Math.max(_base, (W / 2 - _holeR - 10) / 2);
+      var _din = Math.max(1, Math.min(0.7 * sc, _holeR / 6));  /* 内侧相邻椭圆小缝 0.5–1mm */
       _fcols.forEach(function (fc) {
-        for (var k = 0; k < 3; k++) {
-          var rx = (Wcoil / 2 + 8 + k * 7) * sc;
-          var ry = (Math.max(stack, gap * 0.55) * 0.55 + 8 + k * 5) * sc;
-          out += '<ellipse class="fieldline" cx="' + X(0).toFixed(1) + '" cy="' + Y(fc.y).toFixed(1) +
-            '" rx="' + rx.toFixed(1) + '" ry="' + ry.toFixed(1) + '" fill="none" stroke="' + fc.c +
-            '" stroke-width="1" stroke-dasharray="3 6" opacity="' + (0.55 - k * 0.12).toFixed(2) + '"/>';
+        var _cy = Y(fc.y);
+        for (var sgn = -1; sgn <= 1; sgn += 2) {
+          for (var k = 0; k < 4; k++) {
+            var rx = Math.min(_base + k * _step, _capW);
+            var ry = Math.min(_maxVert, rx * 1.1);    /* 略高：高≈1.1×宽 */
+            /* 内侧边逐级向中心内移 k×0.7mm → 相邻椭圆内侧留小缝、互不相交 */
+            var xIn = sgn * (_holeR - k * _din);
+            var cx = xIn + sgn * rx;
+            var op = (0.66 - k * 0.09).toFixed(2);
+            out += '<ellipse class="fieldline" cx="' + (_cx0 + cx).toFixed(1) + '" cy="' + _cy.toFixed(1) +
+              '" rx="' + rx.toFixed(1) + '" ry="' + ry.toFixed(1) +
+              '" fill="none" stroke="' + fc.c + '" stroke-width="1.2" stroke-dasharray="4 6" opacity="' + op + '"/>';
+          }
         }
       });
-      if (_fcols.length) out += svgText(W - 8, 13, '磁场示意', 'end', 9, _fcols[0].c);
     }
     out += '<defs>' +
       '<pattern id="hatchAlu" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
@@ -509,7 +527,6 @@
       out += svgText((X(0) + X(dx)) / 2 + 4, (Y(0) + Y(dy)) / 2 - 7, 'δ ' + fmt(Math.hypot(dx, dy), 0) + ' mm', 'start', 9, P.warn);
     }
     out += svgText(X(0), 17, pside === 'tx' ? 'TX 发射板（单侧）' : pside === 'rx' ? 'RX 接收板（单侧）' : pside === 'compare' ? 'TX / RX 对比（TX 实线 / RX 虚线）' : 'TX 发射板（实线） / RX 接收板（虚线）', 'middle', 9, P.tx2);
-    out += svgText(X(0), H - 10, (isDD ? (Lc + '×' + Wc + ' mm · 外壳 ' + padL + '×' + padW) : isRect ? (d.geomLout+'×'+d.geomWout+' / '+d.geomLin.toFixed(1)+'×'+d.geomWin.toFixed(1)+' mm · 矩形平面螺旋 '+Nn+' 匝 · 中间空心') : d.shape==='sq' ? ('方形 外/内 '+d.geomLout+' / '+d.geomLin.toFixed(1)+' mm · 中间空心') : ('线圈 Ø' + d.OD + ' / Ø' + d.ID.toFixed(1) + (d.autoInnerC?' 自动内径':'') + ' · 平面螺旋 ' + Nn + ' 匝')), 'middle', 9, P.tx2);
     out += '<g transform="translate(18,' + (H - 44) + ')"><line x1="0" y1="0" x2="20" y2="0" stroke="#e05d5d" stroke-width="1.2"/><line x1="0" y1="0" x2="0" y2="-20" stroke="#19e08a" stroke-width="1.2"/><text x="24" y="4" fill="#e05d5d" font-size="9">X</text><text x="-3" y="-24" fill="#19e08a" font-size="9">Y</text></g>';
     svg.innerHTML = out;
     var sl = el('xplanScale'); if (sl) sl.textContent = '1 mm ≈ ' + sc.toFixed(2) + ' px';
