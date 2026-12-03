@@ -2042,67 +2042,64 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     var aiO = aoI - bpPitch, biO = boI - bpPitch;
     var aiI = aiO - (bpNT - 1) * bpPitch, biI = biO - (bpNT - 1) * bpPitch;
     if (d.shape === 'dd') {
-      if (ddType === 'bp') {
-        /* 与 AEDT 一致：单根连续矩形螺旋，按线径限匝；导线按等效铜径圆截面近似 */
-        var bpYc = (y0 + y1) / 2, bpTh = Math.min(bpWD, Math.max(0.5, y1 - y0));
-        var bpY0 = bpYc - bpTh / 2, bpY1 = bpYc + bpTh / 2;
-        var bpOuter = spiralPts(2 * aoO, 2 * boO, 2 * aoI, 2 * boI, bpNT, false, -Math.PI / 2);
-        addSpiralRibbon(mesh, bpOuter, bpWD, bpY0, bpY1, xf);
-        var bpInner = spiralPts(2 * aiO, 2 * biO, 2 * aiI, 2 * biI, bpNT, false, Math.PI / 2);
-        addSpiralRibbon(mesh, bpInner, bpWD * 0.92, bpY0, bpY1, xf);
-      } else if (ddType === 'ddq') {
-        var wC = (L - gapC) / 2, dC = W * 0.52;
-        rectSpiral(mesh, wC, dC, halfN, cw, (gapC / 2 + wC / 2), 0, y0, y1, xf);
-        rectSpiral(mesh, wC, dC, halfN, cw, -(gapC / 2 + wC / 2), 0, y0, y1, xf);
-        if (qmesh) {
-          var wQ = L * 0.52, dQ = (W - gapC) / 2, zQ = (gapC / 2 + dQ / 2);
-          var qh = Math.max(1.2, (y1 - y0) * 0.55);
-          var qLayer0 = y1 + 0.6, qLayer1 = qLayer0 + qh;
-          rectSpiral(qmesh, wQ, dQ, halfN, cw * 0.92, 0, zQ, qLayer0, qLayer1, xf);
-          rectSpiral(qmesh, wQ, dQ, halfN, cw * 0.92, 0, -zQ, qLayer0, qLayer1, xf);
-        }
-      } else {
-        var wD = (L - gapC) / 2, dD = W * 0.80;
-        rectSpiral(mesh, wD, dD, halfN, cw, (gapC / 2 + wD / 2), 0, y0, y1, xf);
-        rectSpiral(mesh, wD, dD, halfN, cw, -(gapC / 2 + wD / 2), 0, y0, y1, xf);
+      var wD = (L - gapC) / 2, dD = W * 0.80, cxD = gapC / 2 + wD / 2;
+      var inD = Math.max(4, Math.min(wD, dD) * 0.16);
+      var lead = Math.max(cw * 0.62, 1.2), riserW = Math.max(cw, 1.2), brH = Math.max(cw * 1.2, 1.2);
+      var lowZ = -(dD / 2 + Math.min(16, (d.Dhous - (d.ddW || d.OD)) / 2 + 6));
+      /* 螺旋：起点在外缘下沿（-Z 出线侧），由外向内绕到 inD 内窗；T 决定终点落在 x 轴或 -x 轴上 */
+      function ringPts(cx, w0, d0, T) {
+        return spiralPts(w0, d0, inD, inD, T, false, -Math.PI / 2).map(function (p) { return [p[0] + cx, p[1]]; });
       }
-      var lo = Math.min(16, (d.Dhous - (d.ddW || d.OD)) / 2 + 6);
+      function mirrorPts(pts) { return pts.map(function (p) { return [-p[0], p[1]]; }); }
+      function riser(m, x, z, yLow, yHigh) {
+        var h = riserW / 2;
+        addPrism(m, ensureCCW([[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]]), yLow, yHigh, xf);
+      }
+      /* 跨线桥：架在绕组上方，两端用竖直立柱落回绕组层 */
+      function bridge(m, pts, ya, yb, yLow) {
+        addSpiralRibbon(m, pts, cw, ya, yb, xf);
+        riser(m, pts[0][0], pts[0][1], yLow, yb);
+        riser(m, pts[pts.length - 1][0], pts[pts.length - 1][1], yLow, yb);
+      }
+
       if (ddType === 'bp') {
-        /* 上一版布局：外圈端部在 -Y，内圈两端在 +Y；只把外圈外端改成 +Z 竖直出线。 */
-        var hw = bpWD / 2, stub = bpWD * 2.0;
-        function boxXZ(x0, x1, z0, z1, ya, yb) {
-          addPrism(mesh, ensureCCW([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]), ya, yb, xf);
-        }
-        /* 已跑通版本：外圈外端在 -Y 平出，内端在下方回线；内圈两端 +Y 抬高出线 */
-        boxXZ(-hw, hw, -boO - stub, -boO + hw, bpY0, bpY1);
-        var yDn1 = bpY0 - Math.max(0.5, bpWD * 0.35), yDn0 = yDn1 - bpWD * 0.9;
-        boxXZ(-hw, hw, -boI - stub, -boI + hw, yDn0, yDn1);
-        boxXZ(-hw, hw, -boI - hw, -boI + hw, yDn1, bpY0);
-        var yUp0 = bpY1 + Math.max(0.5, bpWD * 0.35), yUp1 = yUp0 + bpWD * 0.9;
-        boxXZ(-hw, hw, biI - hw, biI + stub, yUp0, yUp1);
-        boxXZ(-hw, hw, biI - hw, biI + hw, bpY1, yUp0);
-        boxXZ(-hw, hw, biO - hw, biO + stub, yUp0, yUp1);
-        boxXZ(-hw, hw, biO - hw, biO + hw, bpY1, yUp0);
+        /* BP：两个独立螺旋，中间留间隙、无公共边；左右镜像 → 左顺时针、右逆时针；
+           外端从底部直接出线，内端经跨线桥穿过绕组到底部 */
+        var gapBP = Math.max(gapC * 2, L * 0.06), cxB = gapBP / 2 + wD / 2;
+        var bpLP = ringPts(-cxB, wD, dD, Math.max(1, Math.round(halfN)));
+        var bpOut = [[bpLP[0][0], lowZ]].concat(bpLP);
+        var bpIn = bpLP[bpLP.length - 1];
+        var bpBr = [bpIn, [bpIn[0] + 2 * lead, bpIn[1]], [bpIn[0] + 2 * lead, lowZ]];
+        addSpiralRibbon(mesh, bpOut, cw, y0, y1, xf);
+        bridge(mesh, bpBr, y1, y1 + brH, y0);
+        addSpiralRibbon(mesh, mirrorPts(bpOut), cw, y0, y1, xf);
+        bridge(mesh, mirrorPts(bpBr), y1, y1 + brH, y0);
       } else {
-        /* DD：每个 D 线圈两根引线都从「本线圈中心」沿同一 +Z 方向平行引出（画面下端），
-           外圈端在 +dD/2 处、内圈端在 +dD/2 - 2·cw 处，两线都落在本 D 的线圈上，不跨过另一个 D。 */
-        var leadCw = Math.max(cw * 0.62, 1.2), u = leadCw * 1.5;
-        [-(gapC / 2 + wD / 2), (gapC / 2 + wD / 2)].forEach(function (cx) {
-          addPrism(mesh, ensureCCW([[cx - u - leadCw / 2, dD / 2 - leadCw / 2], [cx - u + leadCw / 2, dD / 2 - leadCw / 2],
-            [cx - u + leadCw / 2, dD / 2 - 2 * cw + lo * 0.5], [cx - u - leadCw / 2, dD / 2 - 2 * cw + lo * 0.5]]), y0, y1, xf);
-          addPrism(mesh, ensureCCW([[cx + u - leadCw / 2, dD / 2 - 2 * cw - leadCw / 2], [cx + u + leadCw / 2, dD / 2 - 2 * cw - leadCw / 2],
-            [cx + u + leadCw / 2, dD / 2 - 2 * cw + lo * 0.5], [cx + u - leadCw / 2, dD / 2 - 2 * cw + lo * 0.5]]), y0, y1, xf);
-        });
-        if (ddType === 'ddq' && qmesh) {
-          /* Q：第二层（蓝），两根引线从「同侧」平行引出，方向与内缘一致 */
-          var qLead = Math.max(cw * 0.62, 1.2), qu = qLead * 1.5;
-          [zQ, -zQ].forEach(function (cz) {
-            addPrism(qmesh, ensureCCW([[-qu - qLead / 2, cz + dQ / 2 - qLead / 2], [-qu + qLead / 2, cz + dQ / 2 - qLead / 2],
-              [-qu + qLead / 2, cz - dQ / 2], [-qu - qLead / 2, cz - dQ / 2]]), qLayer0, qLayer1, xf);
-            addPrism(qmesh, ensureCCW([[qu - qLead / 2, cz + dQ / 2 - qLead / 2], [qu + qLead / 2, cz + dQ / 2 - qLead / 2],
-              [qu + qLead / 2, cz - dQ / 2], [qu - qLead / 2, cz - dQ / 2]]), qLayer0, qLayer1, xf);
-          });
-        }
+        /* DD（D 层）：单线连续，两个 D 经中线跨接；左 S 外端出线，右 E 外端出线，均从底部引出 */
+        var dLP = ringPts(-cxD, wD, dD, Math.max(1, halfN - 0.75));
+        var dRP = mirrorPts(dLP);
+        addSpiralRibbon(mesh, [[dLP[0][0], lowZ]].concat(dLP), cw, y0, y1, xf);
+        addSpiralRibbon(mesh, dRP.slice().reverse().concat([[dRP[0][0], lowZ]]), cw, y0, y1, xf);
+        bridge(mesh, [dLP[dLP.length - 1], dRP[dRP.length - 1]], y1, y1 + brH, y0);
+      }
+
+      if (ddType === 'ddq' && qmesh) {
+        /* DDQ：Q 为上层正交绕组，前后两瓣各自独立（前瓣缺口朝中心、后瓣朝外）；
+           前瓣外端经中央开口、外侧走廊下到底部，后瓣直接从底部出线；内端经跨线桥引出 */
+        var wQ = L * 0.52, dQ = (W - gapC) / 2, zQ = gapC / 2 + dQ / 2;
+        var qh = Math.max(1.2, (y1 - y0) * 0.55), qy0 = y1 + 0.6, qy1 = qy0 + qh, qyB = qy1 + brH;
+        var inQ = Math.max(4, Math.min(wQ, dQ) * 0.16), xcQ = wQ / 2 + lead * 2;
+        var qT = Math.max(1, halfN - 0.25);
+        var fP = spiralPts(wQ, dQ, inQ, inQ, qT, false, -Math.PI / 2).map(function (p) { return [p[0], p[1] + zQ]; });
+        var fOut = [[xcQ, lowZ], [xcQ, gapC / 4], [0, gapC / 4]].concat(fP);
+        var fIn = fP[fP.length - 1];
+        addSpiralRibbon(qmesh, fOut, cw * 0.92, qy0, qy1, xf);
+        bridge(qmesh, [fIn, [-xcQ, fIn[1]], [-xcQ, lowZ]], qy1, qyB, qy0);
+        var bP = spiralPts(wQ, dQ, inQ, inQ, qT, false, -Math.PI / 2).map(function (p) { return [p[0], p[1] - zQ]; });
+        var bOut = [[bP[0][0], lowZ]].concat(bP);
+        var bIn = bP[bP.length - 1];
+        addSpiralRibbon(qmesh, bOut, cw * 0.92, qy0, qy1, xf);
+        bridge(qmesh, [bIn, [bIn[0], lowZ]], qy1, qyB, qy0);
       }
       return;
     }
@@ -5642,6 +5639,14 @@ async function startSolve3d(){
   const supported=d.shape==='circ'||d.shape==='sq'||d.shape==='rect'||(d.shape==='dd'&&((d.ddType||'dd')==='dd'||(d.ddType||'')==='bp'||(d.ddType||'')==='ddq'));
   if(!supported){
     st.className='stat'; st.textContent='该结构暂无 3D 模型；不把 2D 结果冒充 3D';
+    return;
+  }
+  if(((d.ddType||'')==='ddq'||(d.ddType||'')==='bp')&&d.shape!=='dd'){
+    st.className='stat'; st.textContent='DDQ/BP 3D 需要先选 DD 外形（当前外形不是 DD），本次未提交';
+    return;
+  }
+  if((d.ddType||'')==='ddq'&&(+d.ddL<350)){
+    st.className='stat'; st.textContent='DDQ 3D 长边需 ≥350 mm（当前 '+d.ddL+' mm）：中央开口不足，请放大长边后重试';
     return;
   }
   job3d='posting'; job3dT0=Date.now(); job3dFails=0;
