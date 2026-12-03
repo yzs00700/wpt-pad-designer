@@ -71,6 +71,22 @@ def _rrect_loop_gap(cx, cy, w, d, r, gy, gap_side):
     return _dedupe(p)
 
 
+def _spiral_pts(ao, bo, ai, bi, turns, a0, steps=None):
+    """连续超椭圆螺旋中心线（外→内），与 BP/2D 预览同口径。"""
+    steps = steps or max(180, int(turns * 56))
+    pts = []
+    for i in range(steps + 1):
+        t = i / float(steps)
+        ang = a0 + 2.0 * math.pi * turns * t
+        a = ao - (ao - ai) * t
+        b = bo - (bo - bi) * t
+        co, si = math.cos(ang), math.sin(ang)
+        x = math.copysign(abs(co) ** 0.38, co) * a
+        y = math.copysign(abs(si) ** 0.38, si) * b
+        pts.append([x, y])
+    return pts
+
+
 def build_and_solve_ddq_3d(q):
     t0 = time.time()
     FER_SHAPE = str(q.get("ferShape", "square")).lower()
@@ -112,9 +128,14 @@ def build_and_solve_ddq_3d(q):
     COIL_H = float(q.get("coilH", 4))
     LEAD_D = float(q.get("lead_mm") or 0.0)
     WIRE_D = max(0.8, min(20.0, float(q.get("copperEqD") or q.get("bundleOD") or 4.0)))
+    BUNDLE_OD = max(WIRE_D, float(q.get("bundleOD") or WIRE_D))
+    TURN_INS = max(0.0, float(q.get("turnIns", 0.2)))
+    PITCH = max(WIRE_D * 1.02, BUNDLE_OD + TURN_INS)
+    COIL_MODE = str(q.get("coilMode", "spiral") or "spiral").lower()
     QGAP = max(0.5, float(q.get("qGap") or 0.5))
     FLIP_R = str(q.get("flipR", "1")).lower() not in ("0", "false", "no")
     ONE_LOBE = str(q.get("oneLobe", "0")).lower() not in ("0", "false", "no")
+    ONE_Q = str(q.get("oneQ", "0")).lower() not in ("0", "false", "no")
     NO_Q = str(q.get("noQ", "0")).lower() not in ("0", "false", "no")
     LEAD_SHORT = str(q.get("leadShort", "0")).lower() not in ("0", "false", "no")
     COND_MUL = max(0.01, float(q.get("condMul", 1)))
@@ -124,7 +145,7 @@ def build_and_solve_ddq_3d(q):
     dd = W * 0.80
     half_l = max(1, N // 2)
     half_r = max(1, N - half_l)
-    pack = min(wd * 0.42, dd * 0.42, max(6.0, max(half_l, half_r) * 5.0))
+    pack = min(wd * 0.42, dd * 0.42, max(6.0, max(half_l, half_r) * PITCH + WIRE_D))
     wc = max(12.0, wd - pack)
     dc = max(12.0, dd - pack)
     cx = gap_c / 2.0 + wd / 2.0
@@ -146,8 +167,8 @@ def build_and_solve_ddq_3d(q):
     if q_run + lead_w / 2.0 >= gap_c / 2.0 - 0.5:
         raise RuntimeError("DDQ 中央开口不足：gap_c=%.2f q_run=%.2f" % (gap_c, q_run))
     # 前后两瓣的四根引线走两条互不重叠的外侧走廊
-    xq_in = wq / 2.0 + lead_w * 1.5
-    xq_out = xq_in + lead_w * 1.8
+    xq_in = wq / 2.0 + WIRE_D * 1.5
+    xq_out = xq_in + WIRE_D * 1.8
 
     # D 引线从 +Y 引出；Q 引线从 -Y 引出
     rb = max(max(L, W) / 2.0 + 10.0,
@@ -296,28 +317,38 @@ def build_and_solve_ddq_3d(q):
                 pass
 
         def make_d_loop(tagc, cx0, z):
-            """D 跑道：缺口在 +Y；两根引线从缺口两端平行引出到 y=+rb。"""
-            gap_loop = float(q.get("gapLoop") or 0) or max(6.0, min(dc * 0.14, pack * 0.65))
-            gy = gap_loop / 2.0
-            r = max(3.0, min(wc, dc) * 0.30)
-            pts2 = _rrect_loop_gap(cx0, 0.0, wc, dc, r, gy, "T")
-            pts = [[p[0], p[1], z] for p in pts2]
-            arc = mdl.create_polyline(pts, xsection_type="Rectangle",
-                                      xsection_width="%gmm" % pack,
-                                      xsection_height="%gmm" % COIL_H,
-                                      xsection_orient="Z", name=tagc + "_arc",
-                                      material="copper")
-            yT = dc / 2.0
-            y_start = yT - pack / 2.0
-            y_end = (y_start + 25.0) if LEAD_SHORT else rb
-            leads = []
-            for sx in (-1.0, 1.0):
-                x = cx0 + sx * gy
-                leads.append(box(tagc + ("_lead_p" if sx > 0 else "_lead_m"),
-                                 x - lead_w / 2.0, x + lead_w / 2.0,
-                                 y_start, y_end,
-                                 z - COIL_H / 2.0, z + COIL_H / 2.0, "copper"))
-            u = mdl.unite([arc.name] + [b.name for b in leads])
+            """真实多匝跑道螺旋（线径 WIRE_D）：外端+内端都从 +Y 引出。
+
+            内端：孔内下到 y_via → 竖直过孔到 z_up → 抬高回流到 y=+rb。
+            z_up 取在 Q 层顶面之上，避免与 Q 层/引线相碰；D 层本身仍按 6/6 匝。
+            """
+            turns = half_l if tagc.endswith("_L") else half_r
+            ao = wd / 2.0 - WIRE_D / 2.0
+            bo = dd / 2.0 - WIRE_D / 2.0
+            ai = max(WIRE_D / 2.0 + 0.5, wd / 2.0 - pack + WIRE_D / 2.0)
+            bi = max(WIRE_D / 2.0 + 0.5, dd / 2.0 - pack + WIRE_D / 2.0)
+            pts2 = _spiral_pts(ao, bo, ai, bi, turns, math.pi / 2.0)
+            pts = [[cx0 + p[0], p[1], z] for p in pts2]
+            spiral = mdl.create_polyline(
+                pts, xsection_type="Circle", xsection_width="%gmm" % WIRE_D,
+                xsection_num_seg=8, name=tagc + "_spiral", material="copper")
+            out_lead = box(tagc + "_lead_out",
+                           cx0 - WIRE_D / 2.0, cx0 + WIRE_D / 2.0,
+                           bo, rb, z - WIRE_D / 2.0, z + WIRE_D / 2.0, "copper")
+            y_via = -min(12.0, max(3.0, bi * 0.25))
+            z_q = z + COIL_H + QGAP
+            z_up = z_q + COIL_H / 2.0 + WIRE_D * 1.1
+            in_lead = box(tagc + "_lead_in",
+                          cx0 - WIRE_D / 2.0, cx0 + WIRE_D / 2.0,
+                          y_via, bi, z - WIRE_D / 2.0, z + WIRE_D / 2.0, "copper")
+            via = box(tagc + "_via",
+                      cx0 - WIRE_D / 2.0, cx0 + WIRE_D / 2.0,
+                      y_via - WIRE_D / 2.0, y_via + WIRE_D / 2.0,
+                      z - WIRE_D / 2.0, z_up + WIRE_D / 2.0, "copper")
+            ret = box(tagc + "_return",
+                      cx0 - WIRE_D / 2.0, cx0 + WIRE_D / 2.0,
+                      y_via, rb, z_up - WIRE_D / 2.0, z_up + WIRE_D / 2.0, "copper")
+            u = mdl.unite([spiral.name, out_lead.name, in_lead.name, via.name, ret.name])
             nm = u[0] if isinstance(u, (list, tuple)) else u
             obj = mdl.objects[nm] if isinstance(nm, str) else nm
             try:
@@ -328,54 +359,59 @@ def build_and_solve_ddq_3d(q):
             for f in obj.faces:
                 try:
                     cc = f.center
-                    if abs(cc[1] - y_end) < 1.0 and abs(abs(cc[0] - cx0) - gy) < 1.5:
+                    if abs(cc[1] - rb) < 1.0 and abs(cc[0] - cx0) < WIRE_D:
                         faces.append((f.id, cc))
                 except Exception:
                     pass
             if len(faces) != 2:
-                raise RuntimeError("%s 端子面识别失败：%d（期望 2，y=+%.1f）" % (tagc, len(faces), y_end))
-            faces.sort(key=lambda t: t[1][0])
-            # 路径逆时针；电流取顺时针，故左端 Negative / 右端 Positive
+                raise RuntimeError("%s 端子面识别失败：%d（期望 2，y=+%.1f）" % (tagc, len(faces), rb))
+            faces.sort(key=lambda t: t[1][2])
+            # 外端（低 z）为 Negative，内端抬高回流（高 z）为 Positive
             pols = ["Negative", "Positive"]
             if FLIP_R and tagc.endswith("_R"):
                 pols = ["Positive", "Negative"]
             return obj, [(faces[0][0], pols[0]), (faces[1][0], pols[1])]
 
         def make_q_loop(tagc, cy, gap_side, z, x_corr):
-            """Q 跑道：缺口朝中心；两根引线经中央开口转到外侧走廊，再下到 y=-rb。"""
-            pts2 = _rrect_loop_gap(0.0, cy, wqc, dqc, rq, gq, gap_side)
-            pts = [[p[0], p[1], z] for p in pts2]
-            arc = mdl.create_polyline(pts, xsection_type="Rectangle",
-                                      xsection_width="%gmm" % pack,
-                                      xsection_height="%gmm" % COIL_H,
-                                      xsection_orient="Z", name=tagc + "_arc",
-                                      material="copper")
-            if gap_side == "B":
-                gap_y = cy - dqc / 2.0
-                y_start = gap_y + pack / 2.0
-                y_run = q_run
-            else:
-                gap_y = cy + dqc / 2.0
-                y_start = gap_y - pack / 2.0
-                y_run = -q_run
+            """真实多匝 Q 螺旋：外端经中央开口转外侧走廊下到 -rb；内端竖直过孔到 Q 上方，再转另一侧走廊下到 -rb。"""
+            turns = half_l if gap_side == "B" else half_r
+            ao = wq / 2.0 - WIRE_D / 2.0
+            bo = dq / 2.0 - WIRE_D / 2.0
+            ai = max(WIRE_D / 2.0 + 0.5, wq / 2.0 - pack + WIRE_D / 2.0)
+            bi = max(WIRE_D / 2.0 + 0.5, dq / 2.0 - pack + WIRE_D / 2.0)
+            a0 = -math.pi / 2.0 if gap_side == "B" else math.pi / 2.0
+            s = -1.0 if gap_side == "B" else 1.0
+            pts2 = _spiral_pts(ao, bo, ai, bi, turns, a0)
+            pts = [[p[0], cy + p[1], z] for p in pts2]
+            spiral = mdl.create_polyline(
+                pts, xsection_type="Circle", xsection_width="%gmm" % WIRE_D,
+                xsection_num_seg=8, name=tagc + "_spiral", material="copper")
+            y_out = cy + s * bo
+            y_in = cy + s * bi
+            y_mid = -s * max(2.0, WIRE_D * 1.25)
+            x_out = -s * x_corr
+            x_in = s * x_corr
+            z_up = z + COIL_H / 2.0 + WIRE_D * 1.1 + WIRE_D + 1.5
             boxes = []
-            for sx in (-1.0, 1.0):
-                sfx = "_p" if sx > 0 else "_m"
-                xg = sx * gq
-                xc = sx * x_corr
-                boxes.append(box(tagc + "_v1" + sfx,
-                                 xg - lead_w / 2.0, xg + lead_w / 2.0,
-                                 min(y_start, y_run), max(y_start, y_run),
-                                 z - COIL_H / 2.0, z + COIL_H / 2.0, "copper"))
-                boxes.append(box(tagc + "_h" + sfx,
-                                 min(xg, xc), max(xg, xc),
-                                 y_run - lead_w / 2.0, y_run + lead_w / 2.0,
-                                 z - COIL_H / 2.0, z + COIL_H / 2.0, "copper"))
-                boxes.append(box(tagc + "_v2" + sfx,
-                                 xc - lead_w / 2.0, xc + lead_w / 2.0,
-                                 -rb, y_run,
-                                 z - COIL_H / 2.0, z + COIL_H / 2.0, "copper"))
-            u = mdl.unite([arc.name] + [b.name for b in boxes])
+            boxes.append(box(tagc + "_out_v0", -WIRE_D / 2.0, WIRE_D / 2.0,
+                             min(y_out, y_mid), max(y_out, y_mid),
+                             z - WIRE_D / 2.0, z + WIRE_D / 2.0, "copper"))
+            boxes.append(box(tagc + "_out_h", min(0.0, x_out), max(0.0, x_out),
+                             y_mid - WIRE_D / 2.0, y_mid + WIRE_D / 2.0,
+                             z - WIRE_D / 2.0, z + WIRE_D / 2.0, "copper"))
+            boxes.append(box(tagc + "_out_v1", x_out - WIRE_D / 2.0, x_out + WIRE_D / 2.0,
+                             -rb, y_mid,
+                             z - WIRE_D / 2.0, z + WIRE_D / 2.0, "copper"))
+            boxes.append(box(tagc + "_in_via", -WIRE_D / 2.0, WIRE_D / 2.0,
+                             y_in - WIRE_D / 2.0, y_in + WIRE_D / 2.0,
+                             z - WIRE_D / 2.0, z_up + WIRE_D / 2.0, "copper"))
+            boxes.append(box(tagc + "_in_h", min(0.0, x_in), max(0.0, x_in),
+                             y_in - WIRE_D / 2.0, y_in + WIRE_D / 2.0,
+                             z_up - WIRE_D / 2.0, z_up + WIRE_D / 2.0, "copper"))
+            boxes.append(box(tagc + "_in_v1", x_in - WIRE_D / 2.0, x_in + WIRE_D / 2.0,
+                             -rb, y_in,
+                             z_up - WIRE_D / 2.0, z_up + WIRE_D / 2.0, "copper"))
+            u = mdl.unite([spiral.name] + [b.name for b in boxes])
             nm = u[0] if isinstance(u, (list, tuple)) else u
             obj = mdl.objects[nm] if isinstance(nm, str) else nm
             try:
@@ -386,17 +422,14 @@ def build_and_solve_ddq_3d(q):
             for f in obj.faces:
                 try:
                     cc = f.center
-                    if abs(cc[1] + rb) < 1.0 and abs(abs(cc[0]) - x_corr) < 1.5:
+                    if abs(cc[1] + rb) < 1.0 and abs(abs(cc[0]) - x_corr) < WIRE_D:
                         faces.append((f.id, cc))
                 except Exception:
                     pass
             if len(faces) != 2:
                 raise RuntimeError("%s 端子面识别失败：%d（期望 2，y=-%.1f）" % (tagc, len(faces), rb))
-            faces.sort(key=lambda t: t[1][0])
-            # T 路径逆时针、B 路径顺时针；两种都取顺时针电流
-            pols = ["Positive", "Negative"] if gap_side == "B" else ["Negative", "Positive"]
-            if FLIP_R and gap_side == "B":
-                pols = [pols[1], pols[0]]
+            faces.sort(key=lambda t: t[1][2])
+            pols = ["Negative", "Positive"]
             return obj, [(faces[0][0], pols[0]), (faces[1][0], pols[1])]
 
         by_w = {}
@@ -415,18 +448,20 @@ def build_and_solve_ddq_3d(q):
                 coil_objs.append(obj.name)
                 for j, (fid, pol) in enumerate(faces):
                     cname = "C_%s_%d" % (tagc, j)
-                    m.assign_coil(assignment=[fid], conductors_number=max(1, int(round(turns * COND_MUL))),
+                    m.assign_coil(assignment=[fid], conductors_number=1 if COIL_MODE == "spiral" else max(1, int(round(turns * COND_MUL))),
                                   polarity=pol, name=cname)
                     by_w.setdefault("W_d_%s" % pad, []).append(cname)
             # Q：前后两个跑道；前瓣缺口朝下，后瓣缺口朝上
             if not NO_Q:
                 for side, cy, gap_side, x_corr in (("F", zq, "B", xq_out), ("B", -zq, "T", xq_in)):
+                    if ONE_Q and side == "B":
+                        continue
                     tagc = "Q_%s_%s" % (pad, side)
                     obj, faces = make_q_loop(tagc, cy, gap_side, zql, x_corr)
                     coil_objs.append(obj.name)
                     for j, (fid, pol) in enumerate(faces):
                         cname = "C_%s_%d" % (tagc, j)
-                        m.assign_coil(assignment=[fid], conductors_number=half_l if side == "F" else half_r,
+                        m.assign_coil(assignment=[fid], conductors_number=1 if COIL_MODE == "spiral" else (half_l if side == "F" else half_r),
                                       polarity=pol, name=cname)
                         by_w.setdefault("W_q_%s" % pad, []).append(cname)
 
@@ -434,6 +469,17 @@ def build_and_solve_ddq_3d(q):
             m.assign_winding(assignment=None, winding_type="Current", is_solid=False,
                              current=1, name=wn)
             m.add_winding_coils(wn, coils)
+
+        # Q 的 4 mm 线/3.59 mm 净距在全局 8% 网格下会失真（单瓣 2.56 vs 两瓣 11.84），
+        # 给 Q 线圈本体加局部长度网格；D 层已验证稳定，不额外加。
+        if COIL_MODE == "spiral" and not NO_Q:
+            q_mesh_objs = [str(o) for o in coil_objs if str(o).startswith("Q_")]
+            if q_mesh_objs:
+                try:
+                    m.mesh.assign_length_mesh(assignment=q_mesh_objs,
+                                              maximum_length=2.5, name="mesh_q_coil")
+                except Exception:
+                    pass
 
         src_names = sorted(by_w.keys())
         m.assign_matrix(MatrixACMagnetic(
@@ -520,7 +566,7 @@ def build_and_solve_ddq_3d(q):
                          (xq_out - gq) + (q_run + rb)) * 1e-3
         lead_L_d = 0.4 * (math.log(max(lead_w, 0.5) / req) + 0.25) * lead_len_d
         lead_L_q = 0.4 * (math.log(max(lead_w, 0.5) / req) + 0.25) * lead_len_q
-        lead_corr_d = 0.5 * N * N * lead_L_d
+        lead_corr_d = 0.0 if COIL_MODE == "spiral" else (0.5 * N * N * lead_L_d)
         lead_corr_q = 0.5 * N * N * lead_L_q
         Ld_c = {k: (v - lead_corr_d if v else v) for k, v in Ld.items()}
         Lq_c = {k: (v - lead_corr_q if v else v) for k, v in Lq.items()}
