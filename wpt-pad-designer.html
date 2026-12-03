@@ -885,7 +885,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
                 <div class="ddPickText">结构：两个环交错叠放、反向串联，互感抵消<br>磁场：双极，漏磁小<br>优点：省铜、屏蔽好、漏磁低<br>缺点：耦合略低于 DD，功率稍小</div>
               </div>
             </div>
-            <div class="ddPickNote">3D 为结构示意；DD 与 BP 已接入 Maxwell 3D；DDQ 尚未接入 3D。</div>
+            <div class="ddPickNote">3D 为结构示意；DD、DDQ 与 BP 均已接入 Maxwell 3D。DDQ 为 D 下层 + Q 上层两层实体，不把 2D 结果冒充 3D。</div>
             <button class="btn mini ddZoom" id="ddZoom" style="margin-top:7px">⤢ 放大查看选型示意图</button>
           </div>
         </details>
@@ -1534,7 +1534,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
             <button data-v="accurate">精确（更慢·更收敛）</button>
           </div>
           <div class="stat" id="bareHint" style="display:none">当前未安装外壳/绝缘/磁板/TIM/铝板 → 自动按裸线圈建模</div>
-          <div class="stat" id="stat3d">3D 真模型：圆形/方形/矩形/DD/BP 已支持；DDQ 待开发</div>
+          <div class="stat" id="stat3d">3D 真模型：圆形/方形/矩形/DD/DDQ/BP 已支持</div>
           <table class="tbl multi" id="fem3d"></table>
           <div id="fem3dGallery" style="display:none;margin-top:8px">
             <div class="grid2 auditGrid3d" id="fem3dImages"></div>
@@ -1568,7 +1568,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
             <span class="note" id="thermalNote" style="margin:0">电磁图由 3D 求解自动导出；Icepak 温度 PNG 可在此导入，随结果一起查看。</span>
           </div>
           <div class="grid2" id="thermalImages"></div>
-          <div class="note" style="margin-top:8px">3D 求解会回填 L / M / k 并写入 PDF；单次约 1–3 分钟，可中止等待。DDQ 的 Q/内外环 3D 尚未接入（BP 已支持），不冒充 3D 结果。3D 截图/场图需要 AEDT 图形模式，无图形会话时只返回 L/M/k。</div>
+          <div class="note" style="margin-top:8px">3D 求解会回填 L / M / k 并写入 PDF；单次约 1–3 分钟，可中止等待。DDQ 的 D/Q 两层已接入 3D（D 下层、Q 上层），不把 2D 结果冒充 3D。3D 截图/场图需要 AEDT 图形模式，无图形会话时只返回 L/M/k。</div>
         </div>
       </div>
 
@@ -5547,18 +5547,18 @@ function update3dBtn(){
   if(sb){ sb.textContent=aedtReady?'AEDT 2025 R2 · 就绪':'AEDT 未连接'; sb.className='tag '+(aedtReady?'ok':'warn'); }
   if(sdot) sdot.className='sdot '+(aedtReady?'ok':'');
   const d=state.last;
-  const supported=!!d&&(d.shape==='circ'||d.shape==='sq'||d.shape==='rect'||(d.shape==='dd'&&((d.ddType||'dd')==='dd'||(d.ddType||'')==='bp')));
+  const supported=!!d&&(d.shape==='circ'||d.shape==='sq'||d.shape==='rect'||(d.shape==='dd'&&((d.ddType||'dd')==='dd'||(d.ddType||'')==='bp'||(d.ddType||'')==='ddq')));
   b.disabled=!aedtReady||!supported||!!job3d||!!solveCtrl;
   if(!d){ b.textContent='▣ 3D 校核（当前结构）'; return; }
-  const sn=d.shape==='dd'?(d.ddType==='bp'?'BP 双极':'DD 双 D'):d.shape==='sq'?'方形':d.shape==='rect'?'矩形':'圆形';
+  const sn=d.shape==='dd'?(d.ddType==='bp'?'BP 双极':(d.ddType==='ddq'?'DDQ 两层':'DD 双 D')):d.shape==='sq'?'方形':d.shape==='rect'?'矩形':'圆形';
   const sd=(d.side||'both')==='tx'?'TX 单侧':(d.side==='rx'?'RX 单侧':((d.side==='compare')?'TX/RX 对比':'TX+RX'));
-  b.textContent=!supported?'▣ 3D 校核暂不支持 DDQ'
+  b.textContent=!supported?'▣ 3D 校核（当前结构暂不支持）'
     :(!aedtReady?'▣ 3D 校核 · 桥接未连接'
     :'▣ 3D 校核（'+sn+' · '+sd+'）');
   if(st && !job3d && !st.classList.contains('busy') && !st.classList.contains('err') && !st.classList.contains('on')){
-    if(!supported) st.textContent='DDQ 的 Q/内外环 3D 尚未接入；不把 2D 结果冒充 3D';
+    if(!supported) st.textContent='该结构暂无 3D 模型；不把 2D 结果冒充 3D';
     else if(!aedtReady) st.textContent='3D 需要 wpt_bridge.py + AEDT；当前仅解析/2D';
-    else if(!state.fem3d) st.textContent='3D 真模型（圆形/方形/矩形/DD/BP）：单次约 1–2 分钟，后台运行，可中止等待';
+    else if(!state.fem3d) st.textContent='3D 真模型（圆形/方形/矩形/DD/DDQ/BP）：单次约 1–3 分钟，后台运行，可中止等待';
   }
 }
 function setSolve2DDisabled(on){
@@ -5639,9 +5639,9 @@ function build3dPayload(d,ov){
 async function startSolve3d(){
   const d=state.last, st=$('stat3d');
   if(!d||job3d) return;
-  const supported=d.shape==='circ'||d.shape==='sq'||d.shape==='rect'||(d.shape==='dd'&&((d.ddType||'dd')==='dd'||(d.ddType||'')==='bp'));
+  const supported=d.shape==='circ'||d.shape==='sq'||d.shape==='rect'||(d.shape==='dd'&&((d.ddType||'dd')==='dd'||(d.ddType||'')==='bp'||(d.ddType||'')==='ddq'));
   if(!supported){
-    st.className='stat'; st.textContent='该结构暂无 3D 模型：DDQ 的 Q/内外环 3D 仍在开发（BP 已支持）';
+    st.className='stat'; st.textContent='该结构暂无 3D 模型；不把 2D 结果冒充 3D';
     return;
   }
   job3d='posting'; job3dT0=Date.now(); job3dFails=0;
@@ -6025,6 +6025,15 @@ function render3d(r){
   const side=r.side||(r.params&&r.params.side)||'both';
   const pair=side==='both';
   const isBP=!!(r.params&&r.params.bp);
+  const isDDQ=!!(r.params&&r.params.ddq);
+  const qL=side==='rx'?r.L_Q_rx:r.L_Q_tx;
+  const qM=side==='rx'?r.M_DQ_rx:r.M_DQ_tx;
+  const qK=side==='rx'?r.k_DQ_rx:r.k_DQ_tx;
+  const qShow=(tx,rx,dd)=>{
+    if(pair&&rx!=null) return 'TX '+(tx==null?'—':(+tx).toFixed(dd))+' / RX '+(+rx).toFixed(dd);
+    const v=side==='rx'?rx:tx;
+    return v==null?'—':(+v).toFixed(dd);
+  };
   const showMK=pair||isBP;
   const sideCn=side==='tx'?'TX 单侧':side==='rx'?'RX 单侧':'TX+RX';
   const leadCorr=r.lead_corr!=null?+r.lead_corr:(r.lead_L!=null&&state.last?r.lead_L*state.last.N*state.last.N:null);
@@ -6049,13 +6058,16 @@ function render3d(r){
       `</div></details></td></tr>`
     : '';
   $('fem3d').innerHTML=
-    row('3D 自感 L',f(r.L)+' µH')+
+    row(isDDQ?'3D 自感 L_D':'3D 自感 L',f(r.L)+' µH')+
+    (isDDQ?row('3D 自感 L_Q',qShow(r.L_Q_tx,r.L_Q_rx,2)+' µH'):'')+
+    (isDDQ?row('D/Q 互感 M_DQ',qShow(r.M_DQ_tx,r.M_DQ_rx,2)+' µH'):'')+
+    (isDDQ?row('D/Q 耦合 k_DQ',qShow(r.k_DQ_tx,r.k_DQ_rx,3)):'')+
     (isBP?row('BP 外圈 L1',r.params.L1==null?'—':(+r.params.L1).toFixed(2)+' µH')+
           row('BP 内圈 L2',r.params.L2==null?'—':(+r.params.L2).toFixed(2)+' µH'):'')+
     (showMK
-      ? row(isBP?'BP 互感 M':'3D 互感 M',f(r.M)+' µH')+row(isBP?'BP 耦合 k':'3D 耦合 k',r.k==null?'—':(+r.k).toFixed(3))
-      : row('3D 互感 M','—（单侧模型）')+row('3D 耦合 k','—（单侧模型）'))+
-    row('3D 模型范围',isBP?'BP · TX 单侧（外圈 + 内圈反向）':sideCn)+
+      ? row(isDDQ?'D-D 互感 M_DD':(isBP?'BP 互感 M':'3D 互感 M'),f(r.M)+' µH')+row(isDDQ?'D-D 耦合 k_DD':(isBP?'BP 耦合 k':'3D 耦合 k'),r.k==null?'—':(+r.k).toFixed(3))
+      : row(isDDQ?'D-D 互感 M_DD':'3D 互感 M','—（单侧模型）')+row(isDDQ?'D-D 耦合 k_DD':'3D 耦合 k','—（单侧模型）'))+
+    row('3D 模型范围',isBP?'BP · TX 单侧（外圈 + 内圈反向）':(isDDQ?sideCn+' · D 下层（引线 +Y）/ Q 上层（引线 -Y）':sideCn))+
     ferRow+
     coverRow+
     moRow+
@@ -6066,7 +6078,9 @@ function render3d(r){
       ?row('BP 节距',r.params.bpPitch+' mm · 等节距')+
        row('BP 中心窗',r.params.bpCenterL+' × '+r.params.bpCenterW+' mm（几何自然得到）')
       :'')+
-    row('3D 引线修正',leadCorr==null?'—':'−'+leadCorr.toFixed(2)+' µH')+
+    row('3D 引线修正',isDDQ&&r.lead_corr_q!=null
+      ?'D −'+(+r.lead_corr).toFixed(2)+' / Q −'+(+r.lead_corr_q).toFixed(2)+' µH'
+      :(leadCorr==null?'—':'−'+leadCorr.toFixed(2)+' µH'))+
     row('3D 求解时间',f(r.seconds)+' s')+
     (r.solve_quality?row('3D 收敛',
       (r.solve_quality.passes==null?'—':r.solve_quality.passes)+'/'+
@@ -6093,7 +6107,7 @@ function render3d(r){
     if(au&&au.errors&&au.errors.length) $('stat3d').textContent+=' · 图像导出失败：'+au.errors[0];
   }
   showAedtModel(au, true);
-  setStatusBar('3D 完成 · L '+f(r.L)+' µH · '+(r.side==='both'?'TX+RX':(r.side==='rx'?'RX':'TX')),'ok');
+  setStatusBar('3D 完成 · L_D '+f(r.L)+' µH'+(isDDQ?' · L_Q '+qShow(r.L_Q_tx,r.L_Q_rx,2)+' µH':'')+' · '+(r.side==='both'?'TX+RX':(r.side==='rx'?'RX':'TX')),'ok');
   const mb=$('memSaveBtn'); if(mb) mb.disabled=false;
   renderVerdict();
 }
@@ -6409,7 +6423,14 @@ function singleCoilReportHTML(d,fem3d,audit){
   const wire=`${d.nStr} 股 × Ø${(+d.litzD).toFixed(3)} mm（成品束径 ${(+d.bundleOD).toFixed(2)} mm）`;
   const racc=(d.Rcu||0);
   const Q=(d.freq&&d.L&&racc>0)?(2*Math.PI*d.freq*(d.L*1e-6)/(racc*1e-3)):null;
-  const fem3dRow=(fem3d&&fem3d.L!=null)?`<tr><td>3D Maxwell 自感 L</td><td>${(+fem3d.L).toFixed(2)} µH</td></tr>`:'';
+  const f3ddq=!!(fem3d&&fem3d.params&&fem3d.params.ddq);
+  const f3q=f3ddq?((d.side==='rx')?fem3d.L_Q_rx:fem3d.L_Q_tx):null;
+  const f3mq=f3ddq?((d.side==='rx')?fem3d.M_DQ_rx:fem3d.M_DQ_tx):null;
+  const f3kq=f3ddq?((d.side==='rx')?fem3d.k_DQ_rx:fem3d.k_DQ_tx):null;
+  const fem3dRow=(fem3d&&fem3d.L!=null)?`<tr><td>3D Maxwell 自感 ${f3ddq?'L_D':'L'}</td><td>${(+fem3d.L).toFixed(2)} µH</td></tr>`:'';
+  const fem3dDdqRows=f3ddq?`<tr><td>3D Maxwell 自感 L_Q</td><td>${f3q==null?'—':(+f3q).toFixed(2)+' µH'}</td></tr>
+<tr><td>D/Q 互感 M_DQ</td><td>${f3mq==null?'—':(+f3mq).toFixed(2)+' µH'}</td></tr>
+<tr><td>D/Q 耦合 k_DQ</td><td>${f3kq==null?'—':(+f3kq).toFixed(3)}</td></tr>`:'';
   const bpGeomRow=(fem3d&&fem3d.params&&fem3d.params.bpPitch)
     ?`<tr><td>BP 等节距 / 中心窗</td><td>${fem3d.params.bpPitch} mm · ${fem3d.params.turnsPerCoil} 匝/圈 × 2 · 中心窗 ${fem3d.params.bpCenterL} × ${fem3d.params.bpCenterW} mm</td></tr>`:'';
   const fem3dNote=(fem3d&&fem3d.note)?`<tr><td>3D 建模说明</td><td>${esc(fem3d.note)}</td></tr>`:'';
@@ -6521,6 +6542,7 @@ ${structSection}
 <h2>${layerRows.length?4:3}. 仿真校核</h2>
 <table>
 ${fem3dRow||'<tr><td>3D Maxwell 自感 L</td><td>未运行</td></tr>'}
+${fem3dDdqRows}
 ${bpGeomRow}
 ${convRow}
 ${bmaxRow}
@@ -6551,6 +6573,10 @@ function reportHTML(d,fem,fem3d,audit){
   const vcState=$('vcVerdict')?$('vcVerdict').textContent:'NOT_VERIFIED';
   const vcIssue=$('vcIssues')?($('vcIssues').innerText||$('vcIssues').textContent||'').replace(/\s*\n+\s*/g,'；'):'';
   const vcPdf=`<div class="verdict ${vcState==='PASS'?'ok':(vcState==='FAIL'?'bad':'warn')}"><b>验收判定：${esc(vcState)}</b>${vcIssue?'<br>'+esc(vcIssue):''}</div>`;
+  const f3ddq=!!(fem3d&&fem3d.params&&fem3d.params.ddq);
+  const f3q=f3ddq?((d.side==='rx')?fem3d.L_Q_rx:fem3d.L_Q_tx):null;
+  const f3mq=f3ddq?((d.side==='rx')?fem3d.M_DQ_rx:fem3d.M_DQ_tx):null;
+  const f3kq=f3ddq?((d.side==='rx')?fem3d.k_DQ_rx:fem3d.k_DQ_tx):null;
   const th=state.thermal||null;
   const thFull=!!(th&&th.full_model);
   const thModel=th?(thFull?'TX+RX 双侧全模型':'单侧半模型'):'—';
@@ -6676,10 +6702,13 @@ ${p4('接触热阻',(+(th.contact_R_m2K_W||0)).toFixed(4)+' m²K/W','辐射',th.
   <tr><td>局部效率估算范围</td><td class="num">${coreRange.length?etaAuditLo.toFixed(2)+'–'+etaAuditHi.toFixed(2)+' %':'—'}</td><td>不含逆变器/整流器和热反馈</td></tr>
   </tbody></table>${auditSection}`:`<p>尚无Maxwell严格网格结果。解析值仅作为方案初选，不能代替签核。</p>`}
   ${fem3d?`<h2>2b. Maxwell 3D 校核</h2><table><thead><tr><th>指标</th><th>3D 结果</th><th>口径</th></tr></thead><tbody>
-  <tr><td>自感 L</td><td class="num">${fem3d.L==null?'—':fem3d.L.toFixed(2)+' µH'}</td><td>L 矩阵（nH→µH）</td></tr>
-  <tr><td>互感 M</td><td class="num">${fem3d.M==null?'—':fem3d.M.toFixed(2)+' µH'}</td><td>L 矩阵</td></tr>
-  <tr><td>耦合 k</td><td class="num">${fem3d.k==null?'—':fem3d.k.toFixed(3)}</td><td>M/L（已扣外部引线）</td></tr>
-  <tr><td>引线修正</td><td class="num">${fem3d.lead_corr==null?'—':'−'+fem3d.lead_corr.toFixed(2)+' µH'}</td><td>按 N² 近似扣减</td></tr>
+  <tr><td>自感 ${f3ddq?'L_D':'L'}</td><td class="num">${fem3d.L==null?'—':fem3d.L.toFixed(2)+' µH'}</td><td>L 矩阵（nH→µH）</td></tr>
+  ${f3ddq?`<tr><td>Q 层自感 L_Q</td><td class="num">${fem3d.L_Q_tx==null&&fem3d.L_Q_rx==null?'—':(fem3d.L_Q_tx==null?'':'TX '+fem3d.L_Q_tx.toFixed(2))+(fem3d.L_Q_rx==null?'':' / RX '+fem3d.L_Q_rx.toFixed(2))+' µH'}</td><td>L 矩阵</td></tr>
+  <tr><td>D/Q 互感 M_DQ</td><td class="num">${fem3d.M_DQ_tx==null&&fem3d.M_DQ_rx==null?'—':(fem3d.M_DQ_tx==null?'':'TX '+fem3d.M_DQ_tx.toFixed(2))+(fem3d.M_DQ_rx==null?'':' / RX '+fem3d.M_DQ_rx.toFixed(2))+' µH'}</td><td>L 矩阵</td></tr>
+  <tr><td>D/Q 耦合 k_DQ</td><td class="num">${fem3d.k_DQ_tx==null&&fem3d.k_DQ_rx==null?'—':(fem3d.k_DQ_tx==null?'':'TX '+fem3d.k_DQ_tx.toFixed(3))+(fem3d.k_DQ_rx==null?'':' / RX '+fem3d.k_DQ_rx.toFixed(3))}</td><td>M_DQ/√(L_D·L_Q)</td></tr>`:''}
+  <tr><td>互感 ${f3ddq?'M_DD':'M'}</td><td class="num">${fem3d.M==null?'—':fem3d.M.toFixed(2)+' µH'}</td><td>L 矩阵</td></tr>
+  <tr><td>耦合 ${f3ddq?'k_DD':'k'}</td><td class="num">${fem3d.k==null?'—':fem3d.k.toFixed(3)}</td><td>M/L（已扣外部引线）</td></tr>
+  <tr><td>引线修正</td><td class="num">${fem3d.lead_corr==null?'—':'−'+fem3d.lead_corr.toFixed(2)+' µH'}${f3ddq&&fem3d.lead_corr_q!=null?' / Q −'+fem3d.lead_corr_q.toFixed(2)+' µH':''}</td><td>按 N² 近似扣减</td></tr>
   <tr><td>求解耗时</td><td class="num">${fem3d.seconds==null?'—':fem3d.seconds.toFixed(1)+' s'}</td><td>${esc(fem3d.case||'Maxwell 3D')}</td></tr>
   ${fem3d.solve_quality?`<tr><td>收敛</td><td class="num">${fem3d.solve_quality.passes==null?'—':fem3d.solve_quality.passes}/${fem3d.solve_quality.max_passes==null?'—':fem3d.solve_quality.max_passes} passes</td><td>${fem3d.solve_quality.converged?'已收敛':'需复核'} · ${esc(fem3d.solve_quality.status||'')}</td></tr>`:''}
   ${fem3d.bmax&&fem3d.bmax.bmax_mT!=null?`<tr><td>磁板 Bmax</td><td class="num">${fem3d.bmax.bmax_mT} mT</td><td>${esc(fem3d.bmax.tile||'')} · ${fem3d.bmax.tiles||'—'} 块</td></tr>`:''}
@@ -6702,10 +6731,13 @@ ${p4('接触热阻',(+(th.contact_R_m2K_W||0)).toFixed(4)+' m²K/W','辐射',th.
 
   const fem3dTable=fem3d?`
   <table class="cmp" style="margin-top:4mm"><thead><tr><th>3D 指标</th><th>数值</th></tr></thead><tbody>
-  <tr><td>3D 自感 L</td><td>${fem3d.L==null?'—':fem3d.L.toFixed(2)+' µH'}</td></tr>
-  <tr><td>3D 互感 M</td><td>${fem3d.M==null?'—':fem3d.M.toFixed(2)+' µH'}</td></tr>
-  <tr><td>3D 耦合系数 k</td><td>${fem3d.k==null?'—':fem3d.k.toFixed(3)}</td></tr>
-  <tr><td>3D 引线修正</td><td>${fem3d.lead_corr==null?'—':'−'+fem3d.lead_corr.toFixed(2)+' µH'}</td></tr>
+  <tr><td>3D 自感 ${f3ddq?'L_D':'L'}</td><td>${fem3d.L==null?'—':fem3d.L.toFixed(2)+' µH'}</td></tr>
+  ${f3ddq?`<tr><td>3D 自感 L_Q</td><td>${fem3d.L_Q_tx==null&&fem3d.L_Q_rx==null?'—':(fem3d.L_Q_tx==null?'':'TX '+fem3d.L_Q_tx.toFixed(2))+(fem3d.L_Q_rx==null?'':' / RX '+fem3d.L_Q_rx.toFixed(2))+' µH'}</td></tr>
+  <tr><td>3D 互感 M_DQ</td><td>${fem3d.M_DQ_tx==null&&fem3d.M_DQ_rx==null?'—':(fem3d.M_DQ_tx==null?'':'TX '+fem3d.M_DQ_tx.toFixed(2))+(fem3d.M_DQ_rx==null?'':' / RX '+fem3d.M_DQ_rx.toFixed(2))+' µH'}</td></tr>
+  <tr><td>3D 耦合 k_DQ</td><td>${fem3d.k_DQ_tx==null&&fem3d.k_DQ_rx==null?'—':(fem3d.k_DQ_tx==null?'':'TX '+fem3d.k_DQ_tx.toFixed(3))+(fem3d.k_DQ_rx==null?'':' / RX '+fem3d.k_DQ_rx.toFixed(3))}</td></tr>`:''}
+  <tr><td>3D 互感 ${f3ddq?'M_DD':'M'}</td><td>${fem3d.M==null?'—':fem3d.M.toFixed(2)+' µH'}</td></tr>
+  <tr><td>3D 耦合系数 ${f3ddq?'k_DD':'k'}</td><td>${fem3d.k==null?'—':fem3d.k.toFixed(3)}</td></tr>
+  <tr><td>3D 引线修正</td><td>${fem3d.lead_corr==null?'—':'−'+fem3d.lead_corr.toFixed(2)+' µH'}${f3ddq&&fem3d.lead_corr_q!=null?' / Q −'+fem3d.lead_corr_q.toFixed(2)+' µH':''}</td></tr>
   <tr><td>3D 求解时间</td><td>${fem3d.seconds==null?'—':fem3d.seconds.toFixed(1)+' s'}</td></tr>
   </tbody></table>
   <p class="note">3D 模型：${esc(fem3d.case||'Maxwell 3D')}；${esc(fem3d.note||'')}</p>`:'';

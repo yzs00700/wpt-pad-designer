@@ -5,8 +5,8 @@
 外部端子 + 矩阵 + 85 kHz 涡流场。
 
 注意：
-  * 已支持 shape='circ' 与 shape='dd' 且 ddType='dd'；DDQ/BP 的 Q/内外环
-    3D 模型仍在开发，不能把 2D 结果冒充 3D。
+  * 已支持 circ、dd（DD/DDQ）与 BP 矩形；DDQ 走独立模块
+    wpt_bridge_3d_ddq.py，不能把 2D 结果冒充 3D。
   * 线圈为“等效 N 匝实体绕组”，不是逐匝螺旋。
   * 外部引线会引入电感，返回 raw 与近似修正后的 coil 值。
 """
@@ -379,13 +379,17 @@ def build_and_solve_3d(q):
     t0 = time.time()
     shape = str(q.get("shape", "circ"))
     if shape == "dd":
-        if str(q.get("ddType") or "").lower() == "bp":
+        _ddt = str(q.get("ddType") or "").lower()
+        if _ddt == "bp":
             return build_and_solve_rect_3d(q)
+        if _ddt == "ddq":
+            from wpt_bridge_3d_ddq import build_and_solve_ddq_3d
+            return build_and_solve_ddq_3d(q)
         return build_and_solve_dd_3d(q)
     if shape in ("sq", "rect"):
         return build_and_solve_rect_3d(q)
     if shape != "circ":
-        raise ValueError("3D Maxwell 目前只支持圆形、方形、矩形与 DD；DDQ/BP 多线圈 3D 正在开发")
+        raise ValueError("3D Maxwell 支持圆形、方形、矩形、DD、DDQ 与 BP；其他结构暂无 3D 模型")
 
     SIDE = str(q.get("side", "both") or "both").lower()
     if SIDE == "compare":
@@ -1423,6 +1427,11 @@ def build_and_solve_dd_3d(q):
     if SIDE not in ("tx", "rx", "both"):
         SIDE = "both"
     PAIR = SIDE == "both"
+    ONE_RING = str(q.get("oneRing", "0")).lower() not in ("0", "false", "no")
+    # AEDT 把同一 D 环的两个 CoilTerminal 当成两组串联线圈（1 导体/端子=2 匝）；
+    # 设计 N=12 为两环共 12 匝，故每环 6 匝 → 每端子 3 匝。DDQ 单瓣经实测按 1 组线圈计，
+    # 不改；此处只修 DD 环，避免 DD 3D 电感被放大 4 倍。
+    COND_MUL = max(0.01, float(q.get("condMul", 0.5)))
 
     L = float(q.get("ddL") or 400)
     W = float(q.get("ddW") or 220)
@@ -1653,7 +1662,8 @@ def build_and_solve_dd_3d(q):
         if SIDE in ("rx", "both"):
             pad_z.append(("rx", ((z_rx if PAIR else 0.0) + COIL_H / 2.0)))
         for pad, z in pad_z:
-            for side, cx0, turns in (("L", -cx, half_l), ("R", cx, half_r)):
+            d_rings = (("L", -cx, half_l),) if ONE_RING else (("L", -cx, half_l), ("R", cx, half_r))
+            for side, cx0, turns in d_rings:
                 tagc = "%s_%s" % (pad, side)
                 obj, faces = make_loop(tagc, cx0, side, z)
                 coil_objs.append(obj.name)
@@ -1662,7 +1672,7 @@ def build_and_solve_dd_3d(q):
                 pol = ["Negative", "Positive"] if side == "L" else ["Positive", "Negative"]
                 for j, (fid, cc, nn) in enumerate(faces):
                     cname = "C_%s_%s_%d" % (pad, side, j)
-                    m.assign_coil(assignment=[fid], conductors_number=turns,
+                    m.assign_coil(assignment=[fid], conductors_number=max(1, int(round(turns * COND_MUL))),
                                   polarity=pol[j], name=cname)
                     by_pad[pad].append(cname)
             m.assign_winding(assignment=None, winding_type="Current", is_solid=False,
@@ -1817,7 +1827,9 @@ def build_and_solve_dd_3d(q):
             "k": round(kc, 4) if kc else None,
             "alu_loss": round(alu_loss, 2) if alu_loss is not None else None,
             "seconds": round(time.time() - t0, 1),
-            "note": "3D DD 双 D 按同向串联（每 D %d/%d 匝）；%s；L 矩阵 nH→µH；外部引线按 0.5·N² 近似修正；磁板/铝板按整块%s，拼缝未建模；DDQ/BP 3D 仍在开发。" % (half_l, half_r, side_cn, "矩形" if FER_SHAPE == "square" else "圆形"),
+            "note": "3D DD 双 D 按同向串联（每环 %d/%d 匝；AEDT 将同一环两端子按两组串联计，故每端子 %d 匝）；%s；L 矩阵 nH→µH；外部引线按 0.5·N² 近似修正；磁板/铝板按整块%s，拼缝未建模。" % (
+                half_l, half_r, max(1, int(round(half_l * COND_MUL))), side_cn,
+                "矩形" if FER_SHAPE == "square" else "圆形"),
         }
     finally:
         try:

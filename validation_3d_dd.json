@@ -2,7 +2,7 @@
   "case": "3D Maxwell · DD · TX+RX · 双 D 同向串联 · 85 kHz",
   "side": "both",
   "audit": {
-    "case_id": "3d_dd_121648",
+    "case_id": "3d_dd_095802",
     "base_url": "",
     "artifacts": {},
     "errors": [
@@ -120,11 +120,11 @@
     "max_passes": 4,
     "status": "Normal Completion",
     "converged": null,
-    "elapsed_s": 34.0
+    "elapsed_s": 21.0
   },
   "bmax": {
-    "bmax_T": 2.169209403,
-    "bmax_mT": 2169.209,
+    "bmax_T": 1.084604702,
+    "bmax_mT": 1084.605,
     "tile": "fer_rx",
     "tiles": 2
   },
@@ -160,17 +160,17 @@
     "loopD": 190.0,
     "side": "both"
   },
-  "L_raw": 250.75,
-  "M_raw": 88.69,
+  "L_raw": 62.69,
+  "M_raw": 22.17,
   "k_raw": 0.3537,
   "lead_L": 0.0398,
   "lead_corr": 2.86,
-  "L": 247.88,
-  "M": 88.69,
-  "k": 0.3578,
-  "alu_loss": 0.04,
-  "seconds": 72.4,
-  "note": "3D DD 双 D 按同向串联（每 D 6/6 匝）；TX+RX；L 矩阵 nH→µH；外部引线按 0.5·N² 近似修正；磁板/铝板按整块矩形，拼缝未建模；DDQ/BP 3D 仍在开发。",
-  "code_sha256": "7c10983ed5a51b8741509682e0ba505ec7107fcbe621f025a857352de93a6ba8",
+  "L": 59.82,
+  "M": 22.17,
+  "k": 0.3707,
+  "alu_loss": 0.01,
+  "seconds": 74.2,
+  "note": "3D DD 双 D 按同向串联（每环 6/6 匝；AEDT 将同一环两端子按两组串联计，故每端子 3 匝）；TX+RX；L 矩阵 nH→µH；外部引线按 0.5·N² 近似修正；磁板/铝板按整块矩形，拼缝未建模。",
+  "code_sha256": "d18e1cbf1ee53e8b148f55cf4e17d2c24e609107d4c0b28f70cd5987d41211da",
   "input_sha256": "d6fa5352c8a16fcfcb6b2560d40caa5cb46c2680d9b4dc20899f06fa38ff360f"
 }
