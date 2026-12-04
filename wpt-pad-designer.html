@@ -3804,17 +3804,49 @@ function coreLossPv(FM,f,B_T,T){
   }
   return pv;
 }
+const FER_CAT_LABEL={MnZn:'铁氧体 MnZn',NiZn:'铁氧体 NiZn',Nanocrystalline:'纳米晶',Amorphous:'非晶',SMC:'金属粉芯 / SMC',Air:'未安装（空气）'};
+const FER_CAT_ORDER=['MnZn','NiZn','Nanocrystalline','Amorphous','SMC','Air'];
+function ferPv85(x){
+  if(!x) return null;
+  if(x.steinmetz&&x.steinmetz.k_kW_m3) return coreLossPv(x,85000,0.2,100);
+  if(Array.isArray(x.pv_temp)&&x.pv_temp.length){ /* 只有 100 kHz/0.2 T 温度点，不能外推到 85 kHz */ return null; }
+  return null;
+}
+function ferMatInfoHTML(x){
+  if(!x) return '';
+  const pv=ferPv85(x);
+  const pvTxt=pv==null?'缺 Pv 曲线':(pv.toFixed(0)+' kW/m³'+(x.data_complete?'':'（Steinmetz 近似）'));
+  const status=x.data_complete?'<span class="tag ok">数据完整</span>':(x.steinmetz?'<span class="tag warn">Steinmetz 近似</span>':'<span class="tag warn">铁损 NOT_VERIFIED</span>');
+  return `<div style="line-height:1.55"><b>${x.name}</b> ${status}<br>`+
+    `μi ${x.mu_i_25==null?'—':x.mu_i_25}/${x.mu_i_100==null?'—':x.mu_i_100}（25/100°C） · Bs ${x.Bs_25==null?'—':x.Bs_25}/${x.Bs_100==null?'—':x.Bs_100} T<br>`+
+    `85 kHz·0.2 T 损耗：${pvTxt}<br>`+
+    `类别：${FER_CAT_LABEL[x.category]||x.category||'—'} · 库版本：${(window.WPT_MATERIALS_VERSION||'—')}<br>`+
+    `来源：${x.source||'—'}<br>`+
+    `国产等价：未录入/未验证（不自动替换，需厂家数据确认）</div>`;
+}
 function applyMaterials(data){
   const arr=(data&&data.materials)||[];
   if(!arr.length) return;
+  window.WPT_MATERIALS_VERSION=(data&&data.version)||'';
   arr.forEach(x=>{
     window.WPT_MATERIALS[x.id]=x;
     FER_MAT[x.id]={n:x.name,mu:x.mu_i_25,mu100:x.mu_i_100,bs:x.Bs_25,bs100:x.Bs_100,rho:x.density,loss:x.loss_rel||1,
-      tip:x.tip||'',data_complete:!!x.data_complete,source:x.source||'',steinmetz:x.steinmetz||null,pv_temp:x.pv_temp||null};
+      tip:x.tip||'',data_complete:!!x.data_complete,source:x.source||'',steinmetz:x.steinmetz||null,pv_temp:x.pv_temp||null,
+      category:x.category||'',version:(data&&data.version)||''};
   });
   const sel=document.getElementById('ferMat'); if(!sel) return;
   const cur=sel.value;
-  sel.innerHTML=arr.map(x=>`<option value="${x.id}">${x.name} · μ${x.mu_i_25} · Bs ${x.Bs_25} T</option>`).join('');
+  const groups={};
+  arr.forEach(x=>{ const c=x.category||'其他'; (groups[c]=groups[c]||[]).push(x); });
+  const cats=FER_CAT_ORDER.filter(c=>groups[c]).concat(Object.keys(groups).filter(c=>FER_CAT_ORDER.indexOf(c)<0));
+  sel.innerHTML=cats.map(cat=>{
+    const opts=groups[cat].map(x=>{
+      const pv=ferPv85(x);
+      const pvTag=pv==null?' · Pv85 缺':(' · Pv85≈'+pv.toFixed(0)+' kW/m³');
+      return `<option value="${x.id}">${x.name} · μ${x.mu_i_25==null?'—':x.mu_i_25} · Bs100 ${x.Bs_100==null?'—':x.Bs_100} T${pvTag}</option>`;
+    }).join('');
+    return `<optgroup label="${FER_CAT_LABEL[cat]||cat}">${opts}</optgroup>`;
+  }).join('');
   if(arr.some(x=>x.id===cur)) sel.value=cur;
   if(typeof update==='function') update();
 }
@@ -4953,7 +4985,7 @@ function syncFerUI(){
   if($('ferAuto')) $('ferAuto').disabled=!on;
   const md=$('ferMatData'), fm=window.WPT_MATERIALS&&window.WPT_MATERIALS[$('ferMat').value];
   const allMat=Object.values(window.WPT_MATERIALS||{}).filter(x=>x.id!=='air'), nDone=allMat.filter(x=>x.data_complete).length;
-  if(md) md.textContent=fm?('材料数据：'+fm.source+' · μ '+fm.mu_i_25+'/'+fm.mu_i_100+' · Bs '+fm.Bs_25+'/'+fm.Bs_100+' T（25/100°C） · '+(fm.data_complete?'字段完整':(fm.steinmetz?'Steinmetz 近似，待厂家 Pv 曲线校核 → 铁损 NOT_VERIFIED':'缺 Pv/Steinmetz 曲线 → 铁损 NOT_VERIFIED'))+' · 库内 '+nDone+'/'+allMat.length+' 完整'):'';
+  if(md) md.innerHTML=fm?(ferMatInfoHTML(fm)+'<div style="margin-top:4px;color:var(--tx2)">库内完整 '+nDone+'/'+allMat.length+' 个牌号（不含空气）</div>'):'';
   if($('ferSize')) $('ferSize').disabled=!on||auto;
   if(on){
     $('tfv').textContent=$('tf').value+' mm';
@@ -7042,6 +7074,9 @@ function reportHTML(d,fem,fem3d,audit){
   const thLossFer=thFull?`${(+thLoss.ferrite||0).toFixed(2)} W/侧`:`${(+thLoss.ferrite||0).toFixed(2)} W`;
   const thLossAlu=thFull?`${(+thLoss.aluminum||0).toFixed(2)} W/侧`:`${(+thLoss.aluminum||0).toFixed(2)} W`;
   const p4=(l1,v1,l2,v2)=>`<tr><td class="lb">${l1}</td><td>${v1}</td><td class="lb">${l2}</td><td>${v2}</td></tr>`;
+  const fmRep=window.WPT_MATERIALS&&window.WPT_MATERIALS[d.ferMat];
+  const fmPv=ferPv85(fmRep);
+  const matSourceBlock=fmRep?`<p class="note"><b>磁板材料数据：</b>${esc(fmRep.name)} · μi ${fmRep.mu_i_25==null?'—':fmRep.mu_i_25}/${fmRep.mu_i_100==null?'—':fmRep.mu_i_100}（25/100°C） · Bs ${fmRep.Bs_25==null?'—':fmRep.Bs_25}/${fmRep.Bs_100==null?'—':fmRep.Bs_100} T · 85 kHz/0.2 T 损耗 ${fmPv==null?'缺 Pv 曲线':fmPv.toFixed(0)+' kW/m³'+(fmRep.data_complete?'':'（Steinmetz 近似）')} · 来源：${esc(fmRep.source||'—')} · 库版本 ${esc(window.WPT_MATERIALS_VERSION||'—')} · 国产等价未录入/未验证。</p>`:'';
   const calPts=thermalCalPoints();
   const calStatusTxt=thermalCalStatus().text;
   const calBlock=calPts.length?`
@@ -7335,6 +7370,7 @@ ${vcPdf}
   ${th?`<li>Icepak ${esc(thModel)}（${esc(thSrc)}，网格 ${th.mesh_type||3}）：最高 <b>${(+th.hottest_C).toFixed(1)} °C</b>；线圈 ${thCoil}，磁板 ${thFer}，铝板 ${thAlu}。${th.radiation?'已含显式外表面辐射。':'辐射按 HTC 等效。'}筛查值，不是热签核。</li>`:''}
   <li>${fem?`ANSYS Maxwell 2D 复核完成：L ${fem.L.toFixed(2)} µH、M ${fem.M.toFixed(2)} µH、k ${fem.k.toFixed(3)}（与解析偏差见第 06 节）。`:'本次未执行 ANSYS 校核，建议定型前补充。'}</li>
 </ul>
+${matSourceBlock}
 
 <h2><span>02</span>设计输入与线圈参数</h2>
 <table class="pairs">
