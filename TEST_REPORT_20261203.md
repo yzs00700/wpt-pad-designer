@@ -613,3 +613,31 @@ CI PASS: contract + interface + stored 2D FEM regression
 - 叠加按部件最高温度着色，不能显示部件内部温度梯度；真实梯度看 Icepak 温度场图。
 - 散热器没有独立温度测点，当前与铝板同温显示。
 - 该效果不参与任何验收判定，只作可视化。
+
+## 21. 2026-12-04：参考设计收录（WEVJ DD/DDQ 论文）
+
+已把以下论文作为公开参考设计加入 UI/PDF 的 `ENGINEERING_BENCHMARKS` 表：
+
+- **标题**：Design and Performance Analysis of Misalignment Tolerant Charging Coils for Wireless Electric Vehicle Charging Systems
+- **作者**：Eiman ElGhanam, Mohamed Hassan, Ahmed Osman, Hanin Kabalan
+- **出处**：World Electric Vehicle Journal 2021, 12(3), 89
+- **DOI**：`10.3390/wevj12030089`
+- **链接**：`https://www.mdpi.com/2032-6653/12/3/89`
+
+收录的参数：
+
+| 项 | 数值 |
+|---|---|
+| 功率/频率 | 25 kW 级 / 85 kHz（SAE 79–90 kHz） |
+| 线圈 | DD 800×600 mm²，13 匝 |
+| 线径 / 匝距 | 4 mm 线径，边到边 6 mm |
+| 横向偏移 | ±200 mm |
+| 铁氧体 | 900×700×16 mm，9 条 900×37.5 mm，μr≈3000 |
+| 铝屏蔽 | 1000×800×1.8 mm，1050A，σ≈33.9 MS/m |
+| 结论 | 论文比较矩形 / DD / DDQ；DDQ 在副边增加正交线圈可改善横向偏移容忍度；样机 L 与 FEM 平均误差约 15%，ESR 因手工绕线约为仿真 10 倍 |
+
+**用途与限制**：
+
+- 只作为 DD/DDQ 公开参考设计，用于检查本工具的几何/偏移量级和 DDQ 抗偏移方向，不作为本项目的签核数据。
+- 当前 DD/DDQ/BP 开发暂停；该条目只进入参考表，不恢复 DD 入口或自动替换当前圆形/矩形设计。
+- 论文的 25 kW/±200 mm 工况与本项目 3 kW/30 mm 不同，不能直接套用其 L/M/k 或温升。
