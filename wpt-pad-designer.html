@@ -180,6 +180,12 @@ input[readonly]{opacity:.72;cursor:default;background:var(--panel3);border-style
 .btn.mini.on{color:var(--brand);border-color:var(--brand2);background:var(--glow)}
 .reshead{display:flex;align-items:flex-end;gap:8px;padding:2px 0 8px;margin-bottom:2px;border-bottom:1px solid var(--line)}
 .reshead b{font-size:14px;letter-spacing:.4px}
+.runItem{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:6px;background:var(--panel2)}
+.runItem .rt{display:flex;align-items:center;gap:6px;font-size:11px}
+.runItem .rt b{font-weight:700;color:var(--tx)}
+.runItem .rt .tag{margin-left:auto}
+.runItem .rs{font-size:10px;color:var(--tx2);margin-top:2px;word-break:break-all}
+.runItem .ra{display:flex;gap:6px;margin-top:5px}
 .reshead span{margin-left:auto;font-size:9px;letter-spacing:1.1px;color:var(--tx2)}
 .val{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--brand);min-width:54px;text-align:center;
   background:var(--glow);border:1px solid var(--glow);border-radius:5px;padding:1px 5px}
@@ -366,6 +372,7 @@ details.notes summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(
 details.notes summary::-webkit-details-marker{display:none}
 details.notes summary:before{content:"▸";font-size:14px;line-height:1;transition:transform .18s;display:inline-block}
 details.notes[open] summary:before{transform:rotate(90deg)}
+.simFold .foldState{margin-left:auto;font-weight:400;font-size:11px;color:var(--tx2);white-space:nowrap}
 .ntxt{font-size:10.8px;color:var(--tx2);line-height:1.65;margin-top:7px}
 .ntxt b{color:var(--tx);font-weight:500;display:block;margin-top:7px}
 .ansys{border:1px solid var(--line);border-radius:var(--r);padding:9px 10px;margin-top:10px;background:var(--panel2)}
@@ -419,7 +426,7 @@ details.notes[open] summary:before{transform:rotate(90deg)}
   box-shadow:inset 0 0 0 1px rgba(0,0,0,.42)}
 .glfail{display:none;position:absolute;inset:0;padding:40px;text-align:center;font-size:12px;
   color:var(--warn);line-height:1.8;background:rgba(10,13,17,.86)}
-.xviews{flex:0 0 var(--xvh);display:grid;grid-template-columns:minmax(0,1fr) 8px var(--xplan,clamp(286px,25vw,352px));
+.xviews{flex:0 0 var(--xvh);display:grid;grid-template-columns:minmax(0,3fr) 8px minmax(0,2fr);
   gap:0;padding:10px 12px 12px;background:var(--panel);
   border-top:1px solid var(--line);height:auto;min-height:150px}
 .xviews>*.xgap{grid-column:2;grid-row:1}
@@ -440,7 +447,7 @@ details.notes[open] summary:before{transform:rotate(90deg)}
 .xview svg{flex:1 1 auto;width:100%;height:100%;min-height:0;display:block}
 @media (max-width:1180px){
   .viewbar .vhint{display:none}
-  .xviews{grid-template-columns:minmax(0,1fr) 8px var(--xplan,280px);--xvh:clamp(280px,32vh,350px)}
+  .xviews{grid-template-columns:minmax(0,3fr) 8px minmax(0,2fr);--xvh:clamp(280px,32vh,350px)}
 }
 @media (max-width:980px){
   .xviews{grid-template-columns:1fr;height:auto;--xvh:auto}
@@ -689,6 +696,8 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           <select id="projList" style="flex:1"><option value="">— 已保存工程 —</option></select>
           <button class="btn" id="delBtn" title="删除当前选中工程">删除</button>
         </div>
+        <div class="subhd" style="margin-top:9px"><i></i><span>仿真记录</span></div>
+        <div id="runList"></div>
       </div>
     </section>
 
@@ -1272,7 +1281,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       <div id="memList"></div>
     </section>
     <section class="sec">
-      <div class="sech">磁环智算</div>
+      <div class="sech">磁线智算</div>
       <div class="subhd"><i></i><span>预留能力</span></div>
       <div class="note">框架预留：设计评审、自动选型、仿真调度。当前只保留入口，不启用任何自动操作。</div>
       <div class="grp" style="opacity:.55">
@@ -1282,7 +1291,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           <option>参数寻优（未启用）</option>
           <option>仿真调度（未启用）</option>
         </select>
-        <button class="btn" id="agentRun" style="width:100%;margin-top:8px" disabled>运行 磁环智算（未启用）</button>
+        <button class="btn" id="agentRun" style="width:100%;margin-top:8px" disabled>运行 磁线智算（未启用）</button>
       </div>
     </section>
     </div>
@@ -1535,20 +1544,48 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
             <button data-v="accurate">精确（更慢·更收敛）</button>
           </div>
           <div class="stat" id="bareHint" style="display:none">当前未安装外壳/绝缘/磁板/TIM/铝板 → 自动按裸线圈建模</div>
-          <div class="stat" id="stat3d">3D 真模型：圆形/方形/矩形/DD/DDQ/BP 已支持</div>
-          <table class="tbl multi" id="fem3d"></table>
-          <div id="fem3dGallery" style="display:none;margin-top:8px">
-            <div class="grid2 auditGrid3d" id="fem3dImages"></div>
-            <div id="fem3dLinks" class="row" style="flex-wrap:wrap;margin-top:7px"></div>
-          </div>
+          <details class="notes simFold" id="fold3d">
+            <summary data-sub><span>磁场仿真</span><span class="foldState" id="fold3dState">未运行</span></summary>
+            <div class="stat" id="stat3d">3D 真模型：圆形/方形/矩形/DD/DDQ/BP 已支持</div>
+            <table class="tbl multi" id="fem3d"></table>
+            <div id="fem3dGallery" style="display:none;margin-top:8px">
+              <div class="grid2 auditGrid3d" id="fem3dImages"></div>
+              <div id="fem3dLinks" class="row" style="flex-wrap:wrap;margin-top:7px"></div>
+            </div>
+          </details>
           <div class="grp" style="margin-top:8px">
-            <div class="subhd" style="margin:0 0 6px"><i></i><span>3D 参数扫描</span></div>
+            <div class="subhd" style="margin:0 0 6px"><i></i><span>三维参数扫描</span></div>
             <div class="row" style="gap:6px">
               <select id="sweepParam" style="flex:1">
-                <option value="N">匝数 N</option>
-                <option value="gap">气隙 gap (mm)</option>
-                <option value="freq">频率 (kHz)</option>
-                <option value="tf">磁板厚度 tf (mm)</option>
+                <optgroup label="线圈">
+                  <option value="N">匝数 N</option>
+                  <option value="OD">外径 OD (mm)</option>
+                  <option value="ID">内径 ID (mm)</option>
+                  <option value="copperEqD">铜等效线径 (mm)</option>
+                  <option value="bundleOD">成品束径 (mm)</option>
+                  <option value="coilH">线圈高度 (mm)</option>
+                </optgroup>
+                <optgroup label="气隙 / 频率">
+                  <option value="gap">气隙 gap (mm)</option>
+                  <option value="freq">频率 (kHz)</option>
+                </optgroup>
+                <optgroup label="磁板">
+                  <option value="Dfer">磁板直径 (mm)</option>
+                  <option value="DferL">磁板长边 (mm)</option>
+                  <option value="tf">磁板厚度 (mm)</option>
+                  <option value="tile">磁砖尺寸 (mm)</option>
+                  <option value="gapTile">拼缝 (mm)</option>
+                </optgroup>
+                <optgroup label="铝板 / 绝缘">
+                  <option value="Dalu">铝板直径 (mm)</option>
+                  <option value="DaluL">铝板长边 (mm)</option>
+                  <option value="ta">铝板厚度 (mm)</option>
+                  <option value="ins">绝缘厚度 (mm)</option>
+                  <option value="tim">导热垫厚度 (mm)</option>
+                </optgroup>
+                <optgroup label="引线">
+                  <option value="lead_mm">引线长度 (mm)</option>
+                </optgroup>
               </select>
               <input type="text" id="sweepValues" value="10,12,14" placeholder="10,12,14" style="flex:1.2">
             </div>
@@ -1560,15 +1597,19 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
             <table class="tbl multi" id="sweep3dTbl" style="display:none"></table>
             <svg id="sweep3dChart" style="display:none"></svg>
           </div>
-          <div class="stat" id="thermalStat">温度仿真未运行</div>
-          <table class="tbl multi" id="thermalTbl"></table>
-          <div class="subhd" style="margin-top:10px"><i></i><span>温度场图（Icepak / 外部）</span></div>
-          <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:5px">
-            <button class="btn mini" id="thermalPick">导入温度图</button>
-            <input type="file" id="thermalFile" accept="image/*" multiple style="display:none">
-            <span class="note" id="thermalNote" style="margin:0">电磁图由 3D 求解自动导出；Icepak 温度 PNG 可在此导入，随结果一起查看。</span>
+          <div id="thermalOut">
+          <details class="notes simFold" id="foldThermal">
+            <summary data-sub><span>温度场图（Icepak / 外部）</span><span class="foldState" id="foldThermalState">未运行</span></summary>
+            <div class="stat" id="thermalStat">温度仿真未运行</div>
+            <table class="tbl multi" id="thermalTbl"></table>
+            <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:5px">
+              <button class="btn mini" id="thermalPick">导入温度图</button>
+              <input type="file" id="thermalFile" accept="image/*" multiple style="display:none">
+              <span class="note" id="thermalNote" style="margin:0">电磁图由 3D 求解自动导出；Icepak 温度 PNG 可在此导入，随结果一起查看。</span>
+            </div>
+            <div class="grid2" id="thermalImages"></div>
+          </details>
           </div>
-          <div class="grid2" id="thermalImages"></div>
           <div class="note" style="margin-top:8px">3D 求解会回填 L / M / k 并写入 PDF；单次约 1–3 分钟，可中止等待。DDQ 的 D/Q 两层已接入 3D（D 下层、Q 上层），不把 2D 结果冒充 3D。3D 截图/场图需要 AEDT 图形模式，无图形会话时只返回 L/M/k。</div>
         </div>
       </div>
@@ -4444,14 +4485,19 @@ function update(preserveResults){
   syncThermalUI();
   syncInnerUI(d);
 
+  const f3=state.fem3d||null;
   const useFem=!!(state.fem&&state.view==='fem');
-  const vK=useFem?state.fem.k:d.k, vL=useFem?state.fem.L:d.L, vM=useFem?state.fem.M:d.M;
-  $('rk').innerHTML=vK.toFixed(3)+(useFem?'<span class="u" style="color:var(--blue)"> FEM</span>':'');
+  const use3=!useFem&&!!(f3&&f3.L!=null);
+  const src=useFem?'2D':(use3?'3D':'解析');
+  const vK=useFem?state.fem.k:(use3&&f3.k!=null?f3.k:d.k);
+  const vL=useFem?state.fem.L:(use3?f3.L:d.L);
+  const vM=useFem?state.fem.M:(use3&&f3.M!=null?f3.M:d.M);
+  $('rk').innerHTML=vK.toFixed(3)+(src!=='解析'?'<span class="u" style="color:var(--blue)"> '+src+'</span>':'');
   const q=vK>0.6?['优','ok']:(vK>0.35?['可用','warn']:['偏低','bad']);
   const dirTxt=d.delta>0.5?` · 方向 ${(Math.atan2(d.dy,d.dx)*180/Math.PI).toFixed(0)}°`:'';
   $('rk2').innerHTML=`<span class="tag ${q[1]}">${q[0]}</span> 间隙/外径 = ${(d.gap/d.OD*100).toFixed(1)}%`
     +(d.delta>0.5?`<br>偏心 δ ${d.delta.toFixed(0)} mm${dirTxt} · k 衰减 ${(d.misDecay*100).toFixed(0)}%`:'')
-    +(useFem?'<br>主值口径：ANSYS Maxwell 2D':'');
+    +(src!=='解析'?'<br>主值口径：ANSYS Maxwell '+src:'');
   $('rL').innerHTML=`${vL.toFixed(1)}<span class="u">µH</span>`;
   $('rM').innerHTML=`${vM.toFixed(1)}<span class="u">µH</span>`;
 
@@ -4751,6 +4797,8 @@ function update(preserveResults){
     $('fem').innerHTML=''; $('fem3d').innerHTML='';
     showAedtModel(null);
     const s3=$('stat3d'); if(s3){ s3.className='stat'; s3.textContent='参数已变化 · 3D 结果已清除'; }
+    const f3s=$('fold3dState'); if(f3s) f3s.textContent='未运行';
+    const fts=$('foldThermalState'); if(fts) fts.textContent='未运行';
     const as=$('auditStat'); if(as){as.className='stat';as.textContent='参数已变化 · 工程签核结果已清除';}
     $('auditGallery').style.display='none'; $('femView').style.display='none';
     if($('fem3dGallery')) $('fem3dGallery').style.display='none';
@@ -4843,6 +4891,7 @@ function syncThermalUI(){
     ?'已开启：2D/3D 求解完成会自动提交 Icepak 温度筛查；结果为单侧半模型筛查，不作为热签核。'
     :'已关闭：只做解析 / 2D / 3D 电磁，不自动提交 Icepak。开启后 2D/3D 求解完成会自动串联温度筛查；结果为单侧半模型筛查，不作为热签核。';
   if($('thermalSub')) $('thermalSub').style.display=on?'':'none';
+  if($('thermalOut')) $('thermalOut').style.display=on?'':'none';
 }
 function syncFerUI(){
   const on=$('ferOn').checked;
@@ -5146,6 +5195,7 @@ function renderThermal(r, src){
   const modelTxt=full?'TX+RX 双侧全模型':'单侧半模型';
   st.textContent=(r.plausible===false?'✖ ':'✔ ')+'Icepak 温度筛查完成（'+src+' '+modelTxt+' · 网格 '+(r.mesh_type||3)+'）· 最高 '+
     (+r.hottest_C).toFixed(1)+' °C · 用时 '+(r.seconds||'—')+' s';
+  const fts=$('foldThermalState'); if(fts) fts.textContent='最高 '+(+r.hottest_C).toFixed(1)+' °C';
   const tempRows=full
     ? `<tr><td>线圈最高</td><td>TX ${(+r.coil_tx_max_C).toFixed(1)} / RX ${(+r.coil_rx_max_C).toFixed(1)} °C</td><td>铜损 TX ${(+r.losses_W.coil_tx).toFixed(2)} W / RX ${(+r.losses_W.coil_rx).toFixed(2)} W（${ls.coil||'—'} / ${ls.coilRx||'—'}）</td></tr>`+
       `<tr><td>磁板最高</td><td>TX ${(+r.ferrite_tx_max_C).toFixed(1)} / RX ${(+r.ferrite_rx_max_C).toFixed(1)} °C</td><td>单侧磁损 ${(+r.losses_W.ferrite).toFixed(2)} W（${ls.fer||'—'}）</td></tr>`+
@@ -5233,6 +5283,8 @@ function simProgress(p){
   const v=Math.max(0,Math.min(100,p));
   const b=document.getElementById('simProgBar'); if(b) b.style.width=v.toFixed(1)+'%';
   const t=document.getElementById('simProgTxt'); if(t) t.textContent=Math.round(v)+'%';
+  /* 仿真设置参数面板：2D/3D 校核状态实时刷新 */
+  try{ if(window.__xparamRender&&state.last) window.__xparamRender(state.last,(state.last.side||'both')==='both'||state.last.side==='compare'); }catch(e){}
 }
 function simStart(label,sub,ms,opt){
   opt=opt||{};
@@ -5365,15 +5417,20 @@ $('femView').addEventListener('click',e=>{
 });
 function updateViewCards(){
   const d=state.last; if(!d) return;
+  const f3=state.fem3d||null;
   const useFem=!!(state.fem&&state.view==='fem');
-  const vK=useFem?state.fem.k:d.k, vL=useFem?state.fem.L:d.L, vM=useFem?state.fem.M:d.M;
-  $('rk').innerHTML=vK.toFixed(3)+(useFem?'<span class="u" style="color:var(--blue)"> FEM</span>':'');
+  const use3=!useFem&&!!(f3&&f3.L!=null);
+  const src=useFem?'2D':(use3?'3D':'解析');
+  const vK=useFem?state.fem.k:(use3&&f3.k!=null?f3.k:d.k);
+  const vL=useFem?state.fem.L:(use3?f3.L:d.L);
+  const vM=useFem?state.fem.M:(use3&&f3.M!=null?f3.M:d.M);
+  $('rk').innerHTML=vK.toFixed(3)+(src!=='解析'?'<span class="u" style="color:var(--blue)"> '+src+'</span>':'');
   $('rL').innerHTML=`${vL.toFixed(1)}<span class="u">µH</span>`;
   $('rM').innerHTML=`${vM.toFixed(1)}<span class="u">µH</span>`;
   const q=vK>0.6?['优','ok']:(vK>0.35?['可用','warn']:['偏低','bad']);
   $('rk2').innerHTML=`<span class="tag ${q[1]}">${q[0]}</span> 间隙/外径 = ${(d.gap/d.OD*100).toFixed(1)}%`
     +(d.delta>0.5?`<br>偏心 δ ${d.delta.toFixed(0)} mm · k 衰减 ${(d.misDecay*100).toFixed(0)}%`:'')
-    +(useFem?'<br>主值口径：ANSYS Maxwell 2D':'');
+    +(src!=='解析'?'<br>主值口径：ANSYS Maxwell '+src:'');
 }
 function solvePayload(d,itx,irx,ptx,prx,extra){
   return Object.assign({OD:d.OD,ID:d.ID,N:d.N,gap:d.gap,freq:d.freq,tf:d.tf,ta:d.ta,P:d.P,
@@ -5713,7 +5770,7 @@ async function startSolve3d(){
 let sweep3dActive=false, sweep3dCancel=false, sweep3dJob=null;
 const sweep3dSleep=ms=>new Promise(r=>setTimeout(r,ms));
 const sweep3dEsc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-function sweep3dLabel(p){ return ({N:'N',gap:'gap (mm)',freq:'freq (kHz)',tf:'tf (mm)'})[p]||p; }
+function sweep3dLabel(p){ return ({N:'N',gap:'gap (mm)',freq:'freq (kHz)',tf:'tf (mm)',OD:'OD (mm)',ID:'ID (mm)',copperEqD:'铜等效线径 (mm)',bundleOD:'成品束径 (mm)',coilH:'线圈高度 (mm)',Dfer:'磁板直径 (mm)',DferL:'磁板长边 (mm)',tile:'磁砖尺寸 (mm)',gapTile:'拼缝 (mm)',Dalu:'铝板直径 (mm)',DaluL:'铝板长边 (mm)',ta:'铝板厚度 (mm)',ins:'绝缘厚度 (mm)',tim:'导热垫厚度 (mm)',lead_mm:'引线长度 (mm)'})[p]||p; }
 function renderSweep3d(rows){
   const t=$('sweep3dTbl'), ch=$('sweep3dChart'); if(!t) return;
   if(!rows.length){ t.style.display='none'; t.innerHTML=''; if(ch) ch.style.display='none'; return; }
@@ -5764,14 +5821,14 @@ async function runSweep3d(){
   setSimLock(true);
   $('sweep3dRun').disabled=true; $('sweep3dAbort').disabled=false;
   const rows=[];
-  const lbl=p==='freq'?'freq (kHz)':sweep3dLabel(p);
+  const lbl=sweep3dLabel(p);
   try{
     for(let i=0;i<vals.length;i++){
       if(sweep3dCancel) break;
-      const shown=(p==='freq'?(vals[i]/1000):vals[i]);
+      const shown=vals[i];
       $('sweep3dStat').className='stat busy';
       $('sweep3dStat').textContent='● 扫描 '+(i+1)+'/'+vals.length+'：'+lbl+' = '+shown;
-      const ov={}; ov[p]=vals[i];
+      const ov={}; ov[p]=(p==='freq'?vals[i]*1000:vals[i]);
       try{
         const payload=build3dPayload(d,ov);
         payload.exportImages=0;   /* 扫描只取 L/M/k，不导出图，节省时间 */
@@ -5905,6 +5962,7 @@ function showAedtModel(au,on){
   });
 })();
 function vcClass(s){return s==='PASS'?'ok':(s==='WARN'?'warn':(s==='FAIL'?'err':''));}
+function vcCn(s){return ({PASS:'合格',WARN:'警告',FAIL:'不合格',NOT_VERIFIED:'未验证',NOT_RUN:'未运行'})[s]||s;}
 function setStatusBar(msg,dot){
   const m=$('statusMsg'); if(m) m.textContent=msg;
   const d=$('statusDot'); if(d) d.className='sdot '+(dot||'');
@@ -6030,33 +6088,39 @@ function renderVerdict(){
   const hasMissing=rows.some(x=>x.status==='NOT_RUN'||x.status==='NOT_VERIFIED');
   const verdict=hasFail?'FAIL':(hasMissing?'NOT_VERIFIED':(hasWarn?'WARN':'PASS'));
   const tag=$('vcTag'), vv=$('vcVerdict'), src=$('vcSource'), iss=$('vcIssues');
-  if(tag){tag.textContent=verdict; tag.className='tag '+vcClass(verdict);}
-  if(vv){vv.textContent=verdict; vv.style.color=verdict==='PASS'?'var(--brand)':(verdict==='FAIL'?'var(--danger)':'var(--warn)');}
+  if(tag){tag.textContent=vcCn(verdict); tag.className='tag '+vcClass(verdict);}
+  if(vv){vv.textContent=vcCn(verdict); vv.dataset.status=verdict; vv.style.color=verdict==='PASS'?'var(--brand)':(verdict==='FAIL'?'var(--danger)':'var(--warn)');}
   if(src) src.textContent=f3?('来源 3D · '+((f3.audit&&f3.audit.case_id)||'本次作业')+(f3.seconds?' · '+f3.seconds+' s':'')):(f2?('来源 2D · '+((f2.audit&&f2.audit.case_id)||'本次作业')):'来源：解析 / 未仿真');
   tb.innerHTML='<tr><th>ID</th><th>指标</th><th>值</th><th>阈值</th><th>状态</th></tr>'+
-    rows.map(x=>`<tr><td>${x.id}</td><td>${x.name}</td><td>${x.val}</td><td>${x.limit}</td><td><span class="tag ${vcClass(x.status)}">${x.status}</span></td></tr>`).join('')+
+    rows.map(x=>`<tr><td>${x.id}</td><td>${x.name}</td><td>${x.val}</td><td>${x.limit}</td><td><span class="tag ${vcClass(x.status)}">${vcCn(x.status)}</span></td></tr>`).join('')+
     `<tr><td colspan="5" style="font-size:11px;color:var(--tx2);line-height:1.5">证据：${rows.map(x=>x.id+' '+x.ev).join('；')}</td></tr>`;
   const advice={
-    A01:'减小气隙 / 增大外径或磁板 / 改拓扑；重算 3D。',
-    A02:'补偏移/倾斜 FEM 或样机；当前不得据此判定抗偏移。',
-    A03:'增厚磁板或改高 Bs 材料；补 3D Bmax 场值。',
-    A05:'增加股数/减小单丝直径/改绞合；复核 Litz 选型。',
-    A06:'降铜损/铝损或提高耦合；复核线圈效率。',
-    A09:'增大铝板/散热筋/风量；复核接触热阻。',
-    A04:'增厚/加大铝板、优化线圈-铝板距离；补 3D J 图。',
-    A13:'加屏蔽、增大距离或降电流；按 IEC 62233 实测。',
-    A07:'加散热筋/风量、减薄 TIM、降损耗；跑 Icepak 复核。',
-    A08:'增大铝板/散热面积；降低磁损/铝损。',
-    A10:'升母线电压/改调制/减匝数。',
-    A11:'增大铜截面/并绕/降电流。',
-    A12:'增大外壳或减小线径/匝数。',
-    A14:'检查网格/收敛设置；未收敛不得签核。',
-    A15:'补跑 2D/3D 并保留 job/对象清单。'
+    A01:['减小气隙或增大线圈外径/磁板尺寸','增加匝数或改拓扑提高耦合','重跑 3D，确认 k ≥ 0.45'],
+    A02:['补做偏移/倾斜的 3D 或样机测试','当前结果不得用于抗偏移判定','确认极限偏移下 k ≥ 0.25 再定型'],
+    A03:['增厚磁板或改用更高 Bs 的材料','增大磁板覆盖面积，降低边缘磁密','补 3D Bmax 非线性 B-H 复核'],
+    A04:['增大铝板尺寸或增厚铝板','拉开线圈与铝板距离，减少涡流路径','补 3D 涡流损耗分解复核'],
+    A05:['增加 Litz 股数或减小单丝直径','改多股并绕/增加并联支路','重算 85 kHz 下 Rac/Rdc ≤ 1.30'],
+    A06:['降低铜损/铝损，优先降 Rac','提高耦合 k 或优化工作点','复核线圈效率 ≥ 95%'],
+    A07:['增加散热筋/风量，降低热阻','减薄 TIM 或提高导热系数','跑 Icepak 细网格复核 ≤ 115 °C'],
+    A08:['增大铝板/散热面积','降低磁损与铝损','复核磁板/铝板 ≤ 80 °C'],
+    A09:['增大散热器或提高风量','降低表面热流密度','复核表面温度 ≤ 70 °C'],
+    A10:['提高母线电压或调整调制比','减少匝数或增大耦合','复核所需/可用基波电压 ≤ 0.90'],
+    A11:['增大铜截面或并绕','降低工作电流或提高目标电流密度','复核 J/Jtarget ≤ 1.00'],
+    A12:['增大外壳窗口或减小线径/匝数','改用更紧凑的绕线排布','复核绕组可布置'],
+    A13:['增加屏蔽或增大接收距离','降低工作电流','按 IEC 62233 实测 30 cm 磁场'],
+    A14:['加密网格或放宽收敛设置','检查求解域/边界条件','未收敛不得签核'],
+    A15:['补跑 2D/3D 并保留 job_id','导出对象清单与工程包','证据齐全后再判定'],
+    B5:['补建 TX+RX 全模型与显式辐射','用实测接触热阻替换等效值','完成样机温度标定'],
+    B11:['补齐厂家 Pv 曲线与 Bs(T)/μ(T)','核对材料牌号与叠片系数','缺数据项保持未验证']
   };
   const vcRank={FAIL:0,WARN:1,NOT_VERIFIED:2,NOT_RUN:3};
   const top=rows.filter(x=>x.status!=='PASS').sort((a,b)=>{const ra=vcRank[a.status],rb=vcRank[b.status];return (ra==null?9:ra)-(rb==null?9:rb);}).slice(0,3);
-  if(iss) iss.innerHTML=top.length?('<b>Top 问题：</b>'+top.map(x=>`${x.id} ${x.name}=${x.val}（${x.status}）→ ${advice[x.id]||'需补证据/复核'}`).join('<br>')):
-    '<b>无阻塞项。</b> 仍以样机实测为准。';
+  if(iss) iss.innerHTML=top.length
+    ? '<b>整改方向（按优先级）：</b><ol style="margin:4px 0 0 16px;padding:0">'+top.map(x=>{
+        const steps=advice[x.id]||['补证据 / 复核该指标'];
+        return '<li><b>'+x.id+' '+x.name+'</b>：'+x.val+'（'+vcCn(x.status)+'）<br><span style="color:var(--tx2)">'+steps.map((s,i)=>(i+1)+') '+s).join('　')+'</span></li>';
+      }).join('')+'</ol>'
+    : '<b>无阻塞项。</b> 仍以样机实测为准。';
 }
 function render3d(r){
   state.fem3d=r;
@@ -6131,6 +6195,7 @@ function render3d(r){
   $('stat3d').className='stat on';
   $('stat3d').textContent='✔ 3D 求解完成 · '+sideCn+' · '+(r.case||'Maxwell 3D')+' · 结果已写入上表'+
     (geomUnverified?' · 偏移/倾斜未建模（NOT_VERIFIED）':'');
+  const f3s=$('fold3dState'); if(f3s) f3s.textContent='已求解 · L '+f(r.L)+' µH';
   const au=r.audit, gal=$('fem3dGallery');
   if(au&&au.artifacts&&Object.keys(au.artifacts).length){
     const base=API+(au.base_url||'');
@@ -6342,10 +6407,19 @@ function applyInput(inp){
 $('saveBtn').addEventListener('click',()=>{
   const name=($('projName').value||'').trim()||'未命名工程';
   const all=lsAll();
-  all[name]={name,savedAt:new Date().toISOString(),input:readInputs()};
+  const res=snapshotResults();
+  const cur=all[name]||{};
+  let runs=Array.isArray(cur.runs)?cur.runs.slice():[];
+  const has=!!(res.fem||res.fem3d||res.audit||res.thermal);
+  if(has){
+    const lbl=[res.fem?'2D':'',res.fem3d?'3D':'',res.audit?'审计':'',res.thermal?'热':''].filter(Boolean).join('+')||'仿真';
+    runs.unshift({id:'r'+Date.now(),ts:new Date().toISOString(),label:lbl,results:res,locked:false});
+    runs=runs.slice(0,12);
+  }
+  all[name]={name,savedAt:new Date().toISOString(),input:readInputs(),results:res,runs};
   try{
     localStorage.setItem(LS,JSON.stringify(all));
-    refreshProjects(); $('projList').value=name;
+    refreshProjects(); $('projList').value=name; if(typeof renderRuns==='function') renderRuns();
     const b=$('saveBtn'), t=b.textContent;
     b.textContent='已保存 ✓'; setTimeout(()=>b.textContent=t,1200);
   }catch(e){ alert('保存失败：'+e.message); }
@@ -6355,6 +6429,8 @@ $('projList').addEventListener('change',e=>{
   if(!p) return;
   $('projName').value=p.name;
   applyInput(p.input);
+  applyResults(p.results);
+  if(typeof renderRuns==='function') renderRuns();
 });
 $('delBtn').addEventListener('click',()=>{
   const k=$('projList').value;
@@ -6365,6 +6441,68 @@ $('delBtn').addEventListener('click',()=>{
   refreshProjects();
 });
 refreshProjects();
+
+/* ---- 项目内的仿真结果快照 / 多次运行记录 ---- */
+function snapshotResults(){
+  return {fem:state.fem||null,fem3d:state.fem3d||null,audit:state.audit||null,
+    thermal:state.thermal||null,thermalSrc:state.thermalSrc||null,
+    view:state.view||'ana',fem3dInputs:state.fem3dInputs||null};
+}
+function applyResults(res){
+  if(!res) return;
+  state.fem=res.fem||null; state.fem3d=res.fem3d||null; state.audit=res.audit||null;
+  state.thermal=res.thermal||null; state.thermalSrc=res.thermalSrc||null;
+  state.fem3dInputs=res.fem3dInputs||null;
+  state.view=res.view||(res.fem?'fem':'ana');
+  if(state.last) update(true);
+  try{ if(state.audit) renderAudit(state.audit,null); }catch(e){}
+  try{ if(state.fem3d) render3d(state.fem3d); }catch(e){}
+  try{ if(state.thermal) renderThermal(state.thermal,state.thermalSrc||'存档'); }catch(e){}
+  try{ if(typeof update3dBtn==='function') update3dBtn(); }catch(e){}
+}
+function renderRuns(){
+  const box=$('runList'); if(!box) return;
+  const k=($('projName').value||'').trim();
+  const p=k?lsAll()[k]:null;
+  const runs=(p&&Array.isArray(p.runs))?p.runs:[];
+  if(!runs.length){ box.innerHTML='<div class="note" style="margin:4px 0 0">暂无仿真记录：保存工程时若已跑过 2D/3D/热，会自动记录（带日期与版本），可加载/锁定/删除。</div>'; return; }
+  box.innerHTML=runs.map((r,i)=>{
+    const ts=new Date(r.ts).toLocaleString('zh-CN');
+    const cid=(r.results&&r.results.fem3d&&r.results.fem3d.audit&&r.results.fem3d.audit.case_id)||(r.results&&r.results.audit&&r.results.audit.case_id)||'';
+    return '<div class="runItem"><div class="rt"><b>'+(r.label||'仿真')+' · v'+(runs.length-i)+'</b><span class="tag '+(r.locked?'warn':'ok')+'">'+(r.locked?'已锁定':'可删除')+'</span></div>'+
+      '<div class="rs">'+ts+(cid?' · '+cid:'')+'</div>'+
+      '<div class="ra"><button class="btn mini" data-runload="'+r.id+'">加载</button>'+
+      '<button class="btn mini" data-runlock="'+r.id+'">'+(r.locked?'解锁':'锁定')+'</button>'+
+      '<button class="btn mini" data-rundel="'+r.id+'" '+(r.locked?'disabled':'')+'>删除</button></div></div>';
+  }).join('');
+  box.querySelectorAll('[data-runload]').forEach(b=>b.addEventListener('click',()=>loadRun(b.dataset.runload)));
+  box.querySelectorAll('[data-runlock]').forEach(b=>b.addEventListener('click',()=>runLock(b.dataset.runlock)));
+  box.querySelectorAll('[data-rundel]').forEach(b=>b.addEventListener('click',()=>runDel(b.dataset.rundel)));
+}
+function _runCtx(){ const k=($('projName').value||'').trim(), all=lsAll(); const p=k?all[k]:null; return {k,all,p}; }
+function loadRun(id){
+  const {p}=_runCtx(); if(!p||!Array.isArray(p.runs)) return;
+  const r=p.runs.find(x=>x.id===id); if(!r) return;
+  applyResults(r.results); renderRuns();
+}
+function runLock(id){
+  const {all,p}=_runCtx(); if(!p||!Array.isArray(p.runs)) return;
+  const r=p.runs.find(x=>x.id===id); if(!r) return;
+  r.locked=!r.locked;
+  try{ localStorage.setItem(LS,JSON.stringify(all)); }catch(e){ alert('保存失败：'+e.message); return; }
+  renderRuns();
+}
+function runDel(id){
+  const {all,p}=_runCtx(); if(!p||!Array.isArray(p.runs)) return;
+  const i=p.runs.findIndex(x=>x.id===id); if(i<0) return;
+  if(p.runs[i].locked){ alert('该记录已锁定，先解锁再删除'); return; }
+  if(!confirm('删除这条仿真记录？')) return;
+  p.runs.splice(i,1);
+  try{ localStorage.setItem(LS,JSON.stringify(all)); }catch(e){ alert('保存失败：'+e.message); return; }
+  renderRuns();
+}
+if($('projName')) $('projName').addEventListener('change',()=>{ if(typeof renderRuns==='function') renderRuns(); });
+renderRuns();
 
 /* ---- 仿真参数记忆（只保存跑过 2D/3D 的参数组） ---- */
 /* ---------- 08 手动定标 ---------- */
@@ -6385,12 +6523,18 @@ function syncCal(d){
   if(!cal.locked){ tb.innerHTML=''; if($('calNote')) $('calNote').textContent='未锁定：输入实测值后点“锁定定标”保存为基准。'; return; }
   const dev=(v,r)=>(v==null||r==null||!isFinite(v)||!isFinite(r)||r===0)?'—':((100*(v-r)/r>=0?'+':'')+(100*(v-r)/r).toFixed(1)+'%');
   const f2=x=>(x==null||!isFinite(x))?'—':(+x).toFixed(2);
-  tb.innerHTML='<tr><th>量</th><th>定标</th><th>当前解析</th><th>偏差</th></tr>'+
-    '<tr><td>L µH</td><td>'+f2(cal.l)+'</td><td>'+f2(d.L)+'</td><td>'+dev(d.L,cal.l)+'</td></tr>'+
-    '<tr><td>M µH</td><td>'+f2(cal.m)+'</td><td>'+f2(d.M)+'</td><td>'+dev(d.M,cal.m)+'</td></tr>'+
-    '<tr><td>k</td><td>'+(cal.k==null?'—':(+cal.k).toFixed(3))+'</td><td>'+(d.k==null?'—':(+d.k).toFixed(3))+'</td><td>'+dev(d.k,cal.k)+'</td></tr>'+
-    '<tr><td>DCR mΩ</td><td>'+f2(cal.dcr)+'</td><td>'+f2(d.Rdc)+'</td><td>'+dev(d.Rdc,cal.dcr)+'</td></tr>';
-  if($('calNote')) $('calNote').textContent='定标基准已锁定；可继续跑 2D/3D 推算并与定标对比。定标仅作可信度基准，不替代 FEM/样机签核。';
+  const f3=state.fem3d||null;
+  const cell=(v,r,dd)=>{
+    if(v==null||!isFinite(+v)) return '<td>—</td>';
+    const dv=dev(+v,r);
+    return '<td>'+(+v).toFixed(dd)+(dv==='—'?'':'<br><small style="color:var(--tx2)">'+dv+'</small>')+'</td>';
+  };
+  tb.innerHTML='<tr><th>量</th><th>定标</th><th>解析</th><th>3D</th></tr>'+
+    '<tr><td>L µH</td><td>'+f2(cal.l)+'</td>'+cell(d.L,cal.l,2)+cell(f3&&f3.L,cal.l,2)+'</tr>'+
+    '<tr><td>M µH</td><td>'+f2(cal.m)+'</td>'+cell(d.M,cal.m,2)+cell(f3&&f3.M,cal.m,2)+'</tr>'+
+    '<tr><td>k</td><td>'+(cal.k==null?'—':(+cal.k).toFixed(3))+'</td>'+cell(d.k,cal.k,3)+cell(f3&&f3.k,cal.k,3)+'</tr>'+
+    '<tr><td>DCR mΩ</td><td>'+f2(cal.dcr)+'</td>'+cell(d.Rdc,cal.dcr,2)+cell(null,cal.dcr,2)+'</tr>';
+  if($('calNote')) $('calNote').textContent='定标是实测基准，只作对比，不会改变 FEM。先看 9.1 的「3D 引线修正」：若 3D 扣了引线而定标含引线，两者会差几 µH；再核对匝数、磁板材料、铝板与求解域。';
 }
 if($('calLockBtn')) $('calLockBtn').addEventListener('click',function(){
   const cal=calLoad();
@@ -6480,9 +6624,9 @@ function singleCoilReportHTML(d,fem3d,audit){
   const auditRow=(audit&&audit.mesh_pct!=null)?`<tr><td>2D 严格网格</td><td>${audit.mesh_pct}% · L ${audit.L!=null?(+audit.L).toFixed(2):'—'} µH</td></tr>`:'';
   const geomUnv=Math.hypot(+(d.dx||0),+(d.dy||0))>1e-6||+(d.tilt||0)>1e-6;
   const coverRow=(fem3d&&fem3d.L!=null)?`<tr><td>3D 偏移/倾斜覆盖</td><td>${geomUnv?'未建模 · NOT_VERIFIED（本次 3D 仅额定对中）':'额定对中（dx=dy=0，tilt=0）'}</td></tr>`:'';
-  const vcState=$('vcVerdict')?$('vcVerdict').textContent:'NOT_VERIFIED';
+  const vcState=$('vcVerdict')?($('vcVerdict').dataset.status||'NOT_VERIFIED'):'NOT_VERIFIED';
   const vcIssue=$('vcIssues')?($('vcIssues').innerText||$('vcIssues').textContent||'').replace(/\s*\n+\s*/g,'；'):'';
-  const vcBlock=`<p class="note"><b>验收判定：${esc(vcState)}</b>${vcIssue?'；'+esc(vcIssue):''}</p>`;
+  const vcBlock=`<p class="note"><b>验收判定：${esc(vcCn(vcState))}</b>${vcIssue?'；'+esc(vcIssue):''}</p>`;
   /* 结构组成：只列左侧实际安装的层 */
   const layers=[];
   if(d.insOn) layers.push('绝缘层');
@@ -6609,9 +6753,9 @@ function reportHTML(d,fem,fem3d,audit){
   const topoSvg=(document.querySelector('.topoCard[data-topo="'+d.topo+'"] svg')||{}).outerHTML||'';
   const bad=d.checks.filter(c=>!c.ok);
   const verdict=!d.systemFeasible?['系统边界不可实现 · 不可签核','bad']:(bad.length===0?['符合工程筛查条件','ok']:(bad.length<=2?['工程筛查 · 待优化 '+bad.length+' 项','warn']:['不符合工程筛查','bad']));
-  const vcState=$('vcVerdict')?$('vcVerdict').textContent:'NOT_VERIFIED';
+  const vcState=$('vcVerdict')?($('vcVerdict').dataset.status||'NOT_VERIFIED'):'NOT_VERIFIED';
   const vcIssue=$('vcIssues')?($('vcIssues').innerText||$('vcIssues').textContent||'').replace(/\s*\n+\s*/g,'；'):'';
-  const vcPdf=`<div class="verdict ${vcState==='PASS'?'ok':(vcState==='FAIL'?'bad':'warn')}"><b>验收判定：${esc(vcState)}</b>${vcIssue?'<br>'+esc(vcIssue):''}</div>`;
+  const vcPdf=`<div class="verdict ${vcState==='PASS'?'ok':(vcState==='FAIL'?'bad':'warn')}"><b>验收判定：${esc(vcCn(vcState))}</b>${vcIssue?'<br>'+esc(vcIssue):''}</div>`;
   const f3ddq=!!(fem3d&&fem3d.params&&fem3d.params.ddq);
   const f3q=f3ddq?((d.side==='rx')?fem3d.L_Q_rx:fem3d.L_Q_tx):null;
   const f3mq=f3ddq?((d.side==='rx')?fem3d.M_DQ_rx:fem3d.M_DQ_tx):null;
@@ -7087,8 +7231,8 @@ window.__xparamRender = function(d, pair){
     ['工作频率',(d.freq/1000).toFixed(0)+' kHz'],
     ['求解域',(typeof regionMode==='function'&&regionMode()==='accurate')?'精确':'快速']
   ];
-  rows.push(['2D 校核',(f2&&f2.L!=null)?('L '+(+f2.L).toFixed(2)+' µH'):'未运行']);
-  rows.push(['3D 校核',(f3&&f3.L!=null)?('L '+(+f3.L).toFixed(2)+' µH'):'未运行']);
+  rows.push(['2D 校核',solveCtrl?'运行中…':((f2&&f2.L!=null)?('L '+(+f2.L).toFixed(2)+' µH'):'未运行')]);
+  rows.push(['3D 校核',job3d?'运行中…':((f3&&f3.L!=null)?('L '+(+f3.L).toFixed(2)+' µH'):'未运行')]);
   const L=[];
   if(d.shellOn!==false) L.push(['#7d9ab8','外壳',SHELL_G[d.shellMat]||shortMat(d.shellName),dimOf(d.DhousL||d.Dhous,d.Dhous)+'×'+(+d.shell).toFixed(1)]);
   L.push(['#d0863f','线圈','Cu-ETP',(d.shape==='dd'?(d.ddL+'×'+d.ddW):((d.shape==='sq'||d.shape==='rect')?(d.geomLout+'×'+d.geomWout):('Ø'+d.OD+'/Ø'+d.ID.toFixed(1))))+'×'+(+d.coilH).toFixed(2)]);
@@ -7731,13 +7875,14 @@ $('cmpModal').addEventListener('click',e=>{ if(e.target.id==='cmpModal') $('cmpM
   function number(container,sel){
     document.querySelectorAll(sel).forEach((sec,si)=>{
       let hi=0;
-      sec.querySelectorAll('.subhd').forEach(h=>{
+      sec.querySelectorAll('.subhd,[data-sub]').forEach(h=>{
         if(h.querySelector('.subno')) return;
-        const i=h.querySelector('i'); if(!i) return;
         hi++;
         const n=document.createElement('span');
         n.className='subno'; n.textContent=(si+1)+'.'+hi;
-        i.insertAdjacentElement('afterend',n);
+        const i=h.querySelector('i');
+        if(i) i.insertAdjacentElement('afterend',n);
+        else h.insertBefore(n,h.firstChild);
       });
     });
   }
@@ -7765,7 +7910,7 @@ $('cmpModal').addEventListener('click',e=>{ if(e.target.id==='cmpModal') $('cmpM
     '基准可信':'<path d="M12 3l2.5 5.5L20 10l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-1.5z"/>',
     'ANSYS':'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 16V9l4 4 4-4v7"/>',
     '数据记忆':'<ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v14c0 1.7 3.1 3 7 3s7-1.3 7-3V5"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
-    '磁环智算':'<rect x="4" y="7" width="16" height="11" rx="2.5"/><circle cx="9" cy="12.5" r="1.2"/><circle cx="15" cy="12.5" r="1.2"/><path d="M12 7V4"/><circle cx="12" cy="3" r="1.1"/>'
+    '磁线智算':'<rect x="4" y="7" width="16" height="11" rx="2.5"/><circle cx="9" cy="12.5" r="1.2"/><circle cx="15" cy="12.5" r="1.2"/><path d="M12 7V4"/><circle cx="12" cy="3" r="1.1"/>'
   };
   function iconFor(txt){ for(const k in ICON){ if(txt.indexOf(k)>=0) return ICON[k]; } return '<circle cx="12" cy="12" r="6"/>'; }
   document.querySelectorAll('.sec>.sech,.rsec>.rsech').forEach(h=>{
