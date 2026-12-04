@@ -186,6 +186,9 @@ input[readonly]{opacity:.72;cursor:default;background:var(--panel3);border-style
 .runItem .rt .tag{margin-left:auto}
 .runItem .rs{font-size:10px;color:var(--tx2);margin-top:2px;word-break:break-all}
 .runItem .ra{display:flex;gap:6px;margin-top:5px}
+.pauseTag{display:inline-block;margin-left:4px;padding:0 4px;border-radius:99px;background:rgba(184,115,0,.14);color:var(--warn);font-size:8px;line-height:14px;vertical-align:1px}
+.seg button:disabled{opacity:.42;cursor:not-allowed}
+.pauseNote{margin-top:6px;padding:6px 8px;border-left:2px solid var(--warn);background:rgba(184,115,0,.08);color:var(--tx2);font-size:10px;line-height:1.55}
 .reshead span{margin-left:auto;font-size:9px;letter-spacing:1.1px;color:var(--tx2)}
 .val{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--brand);min-width:54px;text-align:center;
   background:var(--glow);border:1px solid var(--glow);border-radius:5px;padding:1px 5px}
@@ -823,16 +826,17 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <div class="seg" id="shape">
           <button data-v="circ" class="on">圆形</button>
           <button data-v="rect">矩形 / 方形</button>
-          <button data-v="dd">DD</button>
+          <button data-v="dd" disabled title="DD / DDQ / BP 开发暂停，后期再开放">DD <span class="pauseTag">暂停</span></button>
         </div>
+        <div class="pauseNote" id="ddPauseNote"><b style="color:var(--warn)">DD / DDQ / BP 暂停</b> · 开发延期；当前只开放圆形与矩形/方形。历史 DD 结果可查看，但不能新建 3D 求解。</div>
       </div>
 
       <div class="grp" id="ddWrap" style="display:none">
         <label>DD 结构 <span class="ddBadge" id="ddBadge">DD</span></label>
         <div class="seg" id="ddSel">
-          <button data-v="dd" class="on">DD</button>
-          <button data-v="ddq">DDQ</button>
-          <button data-v="bp">BP</button>
+          <button data-v="dd" class="on" disabled>DD</button>
+          <button data-v="ddq" disabled>DDQ</button>
+          <button data-v="bp" disabled>BP</button>
         </div>
         <div id="ddSizeWrap" style="margin-top:7px">
           <label>DD 外形尺寸（长 × 宽） <span id="ddSizeVal" class="val" style="float:right">—</span></label>
@@ -894,7 +898,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
                 <div class="ddPickText">结构：两个环交错叠放、反向串联，互感抵消<br>磁场：双极，漏磁小<br>优点：省铜、屏蔽好、漏磁低<br>缺点：耦合略低于 DD，功率稍小</div>
               </div>
             </div>
-            <div class="ddPickNote">3D 为结构示意；DD、DDQ 与 BP 均已接入 Maxwell 3D。DDQ 为 D 下层 + Q 上层两层实体，不把 2D 结果冒充 3D。</div>
+            <div class="ddPickNote">DD、DDQ 与 BP 开发暂停（延期），历史结果仍可查看；当前只开放圆形与矩形/方形，不把 2D 结果冒充 3D。</div>
             <button class="btn mini ddZoom" id="ddZoom" style="margin-top:7px">⤢ 放大查看选型示意图</button>
           </div>
         </details>
@@ -1546,7 +1550,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           <div class="stat" id="bareHint" style="display:none">当前未安装外壳/绝缘/磁板/TIM/铝板 → 自动按裸线圈建模</div>
           <details class="notes simFold" id="fold3d">
             <summary data-sub><span>磁场仿真</span><span class="foldState" id="fold3dState">未运行</span></summary>
-            <div class="stat" id="stat3d">3D 真模型：圆形/方形/矩形/DD/DDQ/BP 已支持</div>
+            <div class="stat" id="stat3d">3D 真模型：圆形/方形/矩形（DD/DDQ/BP 已暂停）</div>
             <table class="tbl multi" id="fem3d"></table>
             <div id="fem3dGallery" style="display:none;margin-top:8px">
               <div class="grid2 auditGrid3d" id="fem3dImages"></div>
@@ -4399,6 +4403,8 @@ function Method(v,d){return v.toLocaleString('en-US',{maximumFractionDigits:d});
 
 /* ---------- UI ---------- */
 const $=id=>document.getElementById(id);
+/* 开发暂停开关：true=锁定 DD/DDQ/BP，只开放圆形与矩形/方形；后期改 false 即可恢复。 */
+const DD_PAUSED=true;
 const state={shape:'circ',ddType:'dd',ddL:0,ddW:0,ddLock:true,ddManual:false,topo:'ss',side:'tx',last:null,fem:null,fem3d:null,audit:null,view:'ana',cool:'passive',ferMode:'tiled',ferShape:'round',ferShapeManual:false,aluType:'heatsink'};
 const DD_INFO={
   dd:{n:'DD',s:'两个跑道形 D 线圈并排、同向串联，磁场叠加；耦合强、横向抗偏移，转 90° 掉功率。'},
@@ -4755,7 +4761,7 @@ function update(preserveResults){
   if($('planSub')) $('planSub').textContent=pairView
     ? ('TX / RX 轮廓 · 偏心'+(d.shape==='dd'?` · ${shapeName} ${d.ddL}×${d.ddW}`:''))
     : (d.side==='rx'?'RX 单侧':'TX 单侧');
-  $('ddWrap').style.display=d.shape==='dd'?'block':'none';
+  $('ddWrap').style.display=(d.shape==='dd'&&!DD_PAUSED)?'block':'none';
   const nonRound=d.shape==='rect'||d.shape==='sq';
   const isDD=d.shape==='dd';
   $('rectDims').style.display=nonRound?'block':'none';
@@ -5023,6 +5029,10 @@ $('autoN').addEventListener('change',e=>{
 });
 document.querySelectorAll('#shape button').forEach(b=>{
   b.addEventListener('click',()=>{
+    if(DD_PAUSED&&b.dataset.v==='dd'){
+      if(typeof setStatusBar==='function') setStatusBar('DD / DDQ / BP 开发暂停（延期）；当前只开放圆形与矩形/方形','warn');
+      return;
+    }
     document.querySelectorAll('#shape button').forEach(x=>x.classList.remove('on'));
     b.classList.add('on'); state.shape=b.dataset.v;
     if(!state.ferShapeManual){
@@ -5049,6 +5059,10 @@ document.querySelectorAll('#sideSel button').forEach(b=>{
 
 document.querySelectorAll('#ddSel button').forEach(b=>{
   b.addEventListener('click',()=>{
+    if(DD_PAUSED){
+      if(typeof setStatusBar==='function') setStatusBar('DD / DDQ / BP 开发暂停（延期）','warn');
+      return;
+    }
     document.querySelectorAll('#ddSel button').forEach(x=>x.classList.remove('on'));
     b.classList.add('on'); state.ddType=b.dataset.v;
     if(state.ddManual&&state.ddLock){
@@ -5443,6 +5457,7 @@ function solvePayload(d,itx,irx,ptx,prx,extra){
 async function startSolve(){
   const d=state.last, st=$('astat');
   if(!d) return;
+  if(DD_PAUSED&&d.shape==='dd'){st.className='stat err';st.textContent='DD / DDQ / BP 开发暂停（延期）；历史结果可查看，不能新建 2D/3D 求解';return;}
   if(d.shape==='sq'||d.shape==='rect'){st.className='stat err';st.textContent='当前AEDT 2D轴对称仅适用于圆形；方形/矩形请使用「3D 校核」，不会返回伪2D结果。';return;}
   if(d.ferShape==='square'){st.className='stat err';st.textContent='方形磁板不能用 2D 轴对称表示；请把磁板改为圆形，或直接使用「3D 校核」。';return;}
   if(!d.systemFeasible){st.className='stat err';st.textContent='系统边界不可实现：先调整母线/电池电压、持续电流上限或线圈/Litz窗口，再运行Maxwell。';return;}
@@ -5635,21 +5650,24 @@ function update3dBtn(){
   if(sb){ sb.textContent=aedtReady?'AEDT 2025 R2 · 就绪':'AEDT 未连接'; sb.className='tag '+(aedtReady?'ok':'warn'); }
   if(sdot) sdot.className='sdot '+(aedtReady?'ok':'');
   const d=state.last;
-  const supported=!!d&&(d.shape==='circ'||d.shape==='sq'||d.shape==='rect'||(d.shape==='dd'&&((d.ddType||'dd')==='dd'||(d.ddType||'')==='bp'||(d.ddType||'')==='ddq')));
+  const ddPaused=!!d&&DD_PAUSED&&d.shape==='dd';
+  const supported=!ddPaused&&!!d&&(d.shape==='circ'||d.shape==='sq'||d.shape==='rect'||(d.shape==='dd'&&((d.ddType||'dd')==='dd'||(d.ddType||'')==='bp'||(d.ddType||'')==='ddq')));
   b.disabled=!aedtReady||!supported||!!job3d||!!solveCtrl;
   if(!d){ b.textContent='▣ 3D 校核（当前结构）'; return; }
-  const sn=d.shape==='dd'?(d.ddType==='bp'?'BP 双极':(d.ddType==='ddq'?'DDQ 两层':'DD 双 D')):d.shape==='sq'?'方形':d.shape==='rect'?'矩形':'圆形';
+  const sn=d.shape==='dd'?(d.ddType==='bp'?'BP 双极':(d.ddType==='ddq'?'DDQ 两层':'DD 双 D')):(d.shape==='sq'?'方形':(d.shape==='rect'?((Math.abs((d.geomLout||0)-(d.geomWout||0))<0.5)?'方形':'矩形'):'圆形'));
   const sd=(d.side||'both')==='tx'?'TX 单侧':(d.side==='rx'?'RX 单侧':((d.side==='compare')?'TX/RX 对比':'TX+RX'));
   const offMm=Math.hypot(+(d.dx||0), +(d.dy||0)), tiltDeg=+(d.tilt||0);
   const geomUnv=offMm>1e-6||tiltDeg>1e-6;
-  b.textContent=!supported?'▣ 3D 校核（当前结构暂不支持）'
+  b.textContent=ddPaused?'▣ 3D 校核（DD/DDQ/BP 已暂停）'
+    :(!supported?'▣ 3D 校核（当前结构暂不支持）'
     :(!aedtReady?'▣ 3D 校核 · 桥接未连接'
-    :'▣ 3D 校核（'+sn+' · '+sd+(geomUnv?' · 仅对中':'')+'）');
+    :'▣ 3D 校核（'+sn+' · '+sd+(geomUnv?' · 仅对中':'')+'）'));
   if(st && !job3d && !st.classList.contains('busy') && !st.classList.contains('err') && !st.classList.contains('on')){
-    if(!supported) st.textContent='该结构暂无 3D 模型；不把 2D 结果冒充 3D';
+    if(ddPaused) st.textContent='DD / DDQ / BP 开发暂停（延期）；历史结果可查看，不能新建 3D 求解';
+    else if(!supported) st.textContent='该结构暂无 3D 模型；不把 2D 结果冒充 3D';
     else if(!aedtReady) st.textContent='3D 需要 wpt_bridge.py + AEDT；当前仅解析/2D';
     else if(geomUnv) st.textContent='当前偏移 '+offMm.toFixed(1)+' mm / 倾斜 '+tiltDeg.toFixed(1)+'° 不进入 3D：只按额定对中求解，抗偏移/倾斜结果标 NOT_VERIFIED';
-    else if(!state.fem3d) st.textContent='3D 真模型（圆形/方形/矩形/DD/DDQ/BP）：单次约 1–3 分钟，后台运行，可中止等待';
+    else if(!state.fem3d) st.textContent='3D 真模型（圆形/方形/矩形；DD/DDQ/BP 已暂停）：单次约 1–3 分钟，后台运行，可中止等待';
   }
 }
 function setSolve2DDisabled(on){
@@ -5731,6 +5749,10 @@ function build3dPayload(d,ov){
 async function startSolve3d(){
   const d=state.last, st=$('stat3d');
   if(!d||job3d) return;
+  if(DD_PAUSED&&d.shape==='dd'){
+    st.className='stat'; st.textContent='DD / DDQ / BP 开发暂停（延期）；历史结果可查看，不能新建 3D 求解';
+    return;
+  }
   const supported=d.shape==='circ'||d.shape==='sq'||d.shape==='rect'||(d.shape==='dd'&&((d.ddType||'dd')==='dd'||(d.ddType||'')==='bp'||(d.ddType||'')==='ddq'));
   if(!supported){
     st.className='stat'; st.textContent='该结构暂无 3D 模型；不把 2D 结果冒充 3D';
@@ -5826,6 +5848,10 @@ function renderSweep3d(rows){
 }
 async function runSweep3d(){
   const d=state.last; if(!d) return;
+  if(DD_PAUSED&&d.shape==='dd'){
+    const s=$('sweep3dStat'); if(s){ s.className='stat err'; s.textContent='DD / DDQ / BP 开发暂停（延期），不能新建 3D 扫描'; }
+    return;
+  }
   if(job3d||sweep3dActive){ alert('请先等待当前 3D 任务结束'); return; }
   const p=$('sweepParam').value;
   const raw=$('sweepValues').value.split(/[，,\s]+/).map(x=>x.trim()).filter(Boolean);
@@ -6383,6 +6409,10 @@ function applyInput(inp){
   if(inp.fanQ!=null){ $('fq').value=inp.fanQ; $('fqv').textContent=inp.fanQ+' m³/h'; }
   state.shape=inp.shape||'circ';
   if(state.shape==='sq') state.shape='rect';   /* 方形并入矩形：长=宽 */
+  if(DD_PAUSED&&state.shape==='dd'){
+    /* 历史 DD 工程保留原尺寸/结果，只读查看；不允许继续按 DD 编辑/求解 */
+    setTimeout(()=>{ if(typeof setStatusBar==='function') setStatusBar('该工程是历史 DD/DDQ/BP；开发已暂停，只读查看，不能新建 3D 求解','warn'); },0);
+  }
   [...$('shape').children].forEach(b=>b.classList.toggle('on',b.dataset.v===state.shape));
   state.side=inp.side||'tx';
   [...$('sideSel').children].forEach(b=>b.classList.toggle('on',b.dataset.v===state.side));
@@ -7176,7 +7206,7 @@ ${appendix}
 <h2><span>09</span>结论与建议</h2>
 <div class="verdict ${verdict[1]}"><b>结论：${verdict[0]}。</b>本方案在 ${d.P} W、${d.gap} mm 间隙、${(d.freq/1000).toFixed(0)} kHz 下的线圈-线圈效率为 ${d.etaCoil.toFixed(1)}%，耦合系数 ${vK.toFixed(3)}，加筋后温升 ${d.dTfin.toFixed(0)} ℃。</div>
 <ul class="sum">
-  <li><b>电磁：</b>${fem?'已完成 ANSYS Maxwell 2D 复核，解析与 FEM 的偏差见第 06 节；定型前建议再用 3D 模型复核 DD/DDQ/BP 的端部效应、环向拼缝与倾斜工况。':'本次未执行 ANSYS 校核。建议定型前补充 Maxwell 2D/3D 校核，重点检查 L / M / k、铝板涡流损耗与磁板饱和。'}${fem3d&&fem3d.L!=null&&fem3d.M!=null&&fem3d.k!=null?` 3D 校核：L ${fem3d.L.toFixed(2)} µH、M ${fem3d.M.toFixed(2)} µH、k ${fem3d.k.toFixed(3)}（${fem3d.case}）。`:''}</li>
+  <li><b>电磁：</b>${fem?'已完成 ANSYS Maxwell 2D 复核，解析与 FEM 的偏差见第 06 节；定型前建议再用 3D 模型复核圆形/方形/矩形的端部效应、环向拼缝与倾斜工况。':'本次未执行 ANSYS 校核。建议定型前补充 Maxwell 2D/3D 校核，重点检查 L / M / k、铝板涡流损耗与磁板饱和。'}${fem3d&&fem3d.L!=null&&fem3d.M!=null&&fem3d.k!=null?` 3D 校核：L ${fem3d.L.toFixed(2)} µH、M ${fem3d.M.toFixed(2)} µH、k ${fem3d.k.toFixed(3)}（${fem3d.case}）。`:''}</li>
   <li><b>热：</b>当前为自然对流稳态估算；Icepak 单侧半模型筛查（33.5/35.7 °C）只用于趋势与边界合理性，不能替代签核。样机阶段应实测铝板表面、散热筋根部与线圈热点温度，并按 1.2–1.5 倍设计余量复核。</li>
   <li><b>结构：</b>${d.shape==='dd'?'DD / DDQ / BP 的 3D 外观为结构示意，实际外壳长宽、圆角、拼块排布与出线位置需在结构图中固化。':'圆形/方形按等效轴对称模型计算；外壳、磁板与铝板的实际圆角、拼缝与出线需在结构图中固化。'}</li>
   <li><b>样机验证：</b>建议至少验证 L / M / k、效率、铝板温升、绝缘耐压、EMC 与 30 cm 磁场暴露；批量前补充间隙/偏心/倾斜公差与磁板批次一致性检查。</li>

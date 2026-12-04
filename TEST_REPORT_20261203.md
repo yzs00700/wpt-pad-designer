@@ -309,3 +309,28 @@ $env:WPT_DDQ_ONELOBE='1'; $env:WPT_DDQ_NOQ='1'
 
 - 真正的 3D 偏移/倾斜建模（旋转 RX 组、扩大求解域、倾斜磁板/铝板）仍未实现；抗偏移/倾斜的 L/M/k 仍 `NOT_VERIFIED`。
 - 若后续要真建，必须先定义旋转轴/ pivot、倾斜方向、外壳随动规则，并重跑 DD/DDQ 全模型；不能在当前对中结果上乘经验系数。
+
+## 12. 2026-12-04：DD/DDQ/BP 暂停，开发聚焦圆形/矩形/方形
+
+### 12.1 决策
+
+- 为降低开发难度，DD、DDQ、BP 三条线暂停/延期；当前只开放 **圆形、矩形/方形**。
+- 代码不删除：`wpt-pad-designer.html` 内 `const DD_PAUSED=true` 作为总开关；后期改 `false` 即可恢复入口。
+- 历史 DD 工程仍可打开查看已有结果，但不允许按 DD 编辑尺寸或新建 3D 求解。
+
+### 12.2 UI 行为
+
+- “线圈结构”里的 DD 按钮显示“暂停”并禁用；`#ddSel` 的 DD/DDQ/BP 三个按钮禁用。
+- 历史 DD 工程加载时保留原尺寸/结果，但隐藏 `#ddWrap`（不可编辑）。
+- 3D 按钮在历史 DD 状态下显示 `DD/DDQ/BP 已暂停`，禁用且不提交 job；`startSolve3d` 也加了同样的早退保护。
+- 2D `startSolve`、3D 参数扫描 `runSweep3d` 同样加了 DD 暂停早退，避免从侧门提交 DD 等效 2D/扫描。
+- 圆形/矩形/方形切换、环形参数、2D/3D 求解路径不受影响。
+
+### 12.3 浏览器验证
+
+- 圆形 → 矩形切换正常；矩形 3D 按钮显示 `矩形 · TX 单侧`。
+- DD 按钮 `disabled=true`，文本 `DD 暂停`；点击不改变 `state.shape`。
+- 强制历史 DD 状态：`#ddWrap` 隐藏，3D 按钮 `disabled=true` 且文本 `DD/DDQ/BP 已暂停`，`stat3d` 显示暂停说明。
+- 历史 DD 状态下调用 2D/3D/扫描入口：分别返回 `DD / DDQ / BP 开发暂停（延期）`，不创建 job。
+- 方形：`Lout=Wout=300`，3D 按钮显示 `方形 · TX 单侧`。
+- 控制台无 JS error。
