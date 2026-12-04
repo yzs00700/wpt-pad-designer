@@ -3369,37 +3369,22 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         var ry = ez ? Math.abs(ez[1] - c[1]) : rx * 0.55;
         if (!(rx > 7)) rx = 30;
         if (!(ry > 6)) ry = rx * 0.55;
-        var col = thermalRGB(temp, amb, t1);
-        var grad = ctx.createRadialGradient(c[0], c[1], 0, c[0], c[1], Math.max(rx, ry));
-        grad.addColorStop(0, 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',0.26)');
-        grad.addColorStop(0.58, 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',0.10)');
-        grad.addColorStop(1, 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',0)');
-        ctx.save();
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.ellipse(c[0], c[1], rx, ry, 0, 0, TAU);
-        ctx.fill();
-        ctx.restore();
-        /* 温度标签：TX/RX 分居左右，按层上下错开，避免叠在一起 */
-        var txt = (side === 'tx' ? 'TX ' : 'RX ') + label + ' ' + temp.toFixed(1) + '°C';
-        ctx.font = '600 9.5px ui-monospace,Consolas,"Microsoft YaHei",monospace';
-        var tw = ctx.measureText(txt).width;
-        var sideSign = side === 'tx' ? -1 : 1;
-        var lx = c[0] + sideSign * rx * 0.72 - (side === 'tx' ? tw + 10 : 0);
-        var ly = c[1] + (si - 1.5) * 17;
-        lx = clamp(lx, 8, VIEW.w - tw - 18);
-        ly = clamp(ly, 16, VIEW.h - 16);
-        ctx.fillStyle = 'rgba(8,18,26,.66)';
-        ctx.strokeStyle = 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',.75)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        if (ctx.roundRect) { ctx.roundRect(lx, ly - 8, tw + 10, 15, 6); }
-        else { ctx.rect(lx, ly - 8, tw + 10, 15); }
-        ctx.fill(); ctx.stroke();
-        ctx.fillStyle = 'rgb(' + col[0] + ',' + col[1] + ',' + col[2] + ')';
-        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        ctx.fillText(txt, lx + 5, ly - 0.5);
+        /* 类似热像仪的等温色带：外圈接近环境温度，内圈接近部件最高温度 */
+        var levels = 7;
+        for (var li = levels - 1; li >= 0; li--) {
+          var f = li / (levels - 1);
+          var rr = rx * (0.55 + 0.85 * f), rr2 = ry * (0.55 + 0.85 * f);
+          var td = temp - (temp - amb) * (0.10 + 0.82 * f);
+          var cc = thermalRGB(td, amb, t1);
+          var alpha = (0.10 + 0.24 * (1 - f)).toFixed(3);
+          ctx.fillStyle = 'rgba(' + cc[0] + ',' + cc[1] + ',' + cc[2] + ',' + alpha + ')';
+          ctx.beginPath();
+          ctx.ellipse(c[0], c[1], rr, rr2, 0, 0, TAU);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(' + cc[0] + ',' + cc[1] + ',' + cc[2] + ',.18)';
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+        }
       });
       /* 动态热流：线圈→磁板→铝板/散热器 */
       if (pts.length > 1) {
@@ -3427,6 +3412,43 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         ctx.restore();
       }
     });
+    /* 右侧温度色标 + 部件温度摘要 */
+    var bx = VIEW.w - 86, by = 58, bw = 15, bh = 150;
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,18,26,.62)';
+    ctx.strokeStyle = 'rgba(120,200,220,.28)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx - 8, by - 22, bw + 72, bh + 90, 7);
+    else ctx.rect(bx - 8, by - 22, bw + 72, bh + 90);
+    ctx.fill(); ctx.stroke();
+    ctx.font = '600 9px ui-monospace,Consolas,"Microsoft YaHei",monospace';
+    ctx.fillStyle = 'rgba(220,240,248,.92)';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText('Temperature °C', bx - 4, by - 11);
+    var lg = ctx.createLinearGradient(0, by, 0, by + bh);
+    for (var bi = 0; bi <= 10; bi++) {
+      var bt = t1 - (t1 - amb) * bi / 10, bc = thermalRGB(bt, amb, t1);
+      lg.addColorStop(bi / 10, 'rgb(' + bc[0] + ',' + bc[1] + ',' + bc[2] + ')');
+    }
+    ctx.fillStyle = lg; ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = 'rgba(220,240,248,.35)'; ctx.strokeRect(bx, by, bw, bh);
+    ctx.fillStyle = 'rgba(220,240,248,.88)';
+    [t1, (t1 + amb) / 2, amb].forEach(function (tv, ii) {
+      var ty = by + bh * ii / 2;
+      ctx.fillText(tv.toFixed(1), bx + bw + 5, ty);
+      ctx.beginPath(); ctx.moveTo(bx + bw, ty); ctx.lineTo(bx + bw + 3, ty); ctx.stroke();
+    });
+    var cLegend = [['线圈', r.coil_max_C], ['磁板', r.ferrite_max_C], ['铝板', r.aluminum_max_C]];
+    cLegend.forEach(function (x, ii) {
+      var tv = +x[1], cc = thermalRGB(tv, amb, t1), yy = by + bh + 18 + ii * 16;
+      if (!isFinite(tv)) return;
+      ctx.fillStyle = 'rgb(' + cc[0] + ',' + cc[1] + ',' + cc[2] + ')';
+      ctx.fillRect(bx, yy - 4, 8, 8);
+      ctx.fillStyle = 'rgba(220,240,248,.86)';
+      ctx.fillText(x[0] + ' ' + tv.toFixed(1), bx + 13, yy);
+    });
+    ctx.restore();
   }
 
   function drawOverlay(cam) {
