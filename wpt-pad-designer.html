@@ -1636,6 +1636,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
               <span class="note" id="thermalNote" style="margin:0">电磁图由 3D 求解自动导出；Icepak 温度 PNG 可在此导入，随结果一起查看。</span>
             </div>
             <div class="grid2" id="thermalImages"></div>
+            <div id="thermalHotspot" style="display:none;margin-top:8px"></div>
           </details>
           </div>
           <div class="note" style="margin-top:8px">3D 求解会回填 L / M / k 并写入 PDF；单次约 1–3 分钟，可中止等待。单侧模型只产生自感 L、Bmax、收敛等本地量，TX↔RX 互感 M 与耦合 k 不适用；需要 M/k 请选 TX+RX 或对比模式。3D 截图/场图需要 AEDT 图形模式，无图形会话时只返回 L/M/k。</div>
@@ -4429,7 +4430,7 @@ function Method(v,d){return v.toLocaleString('en-US',{maximumFractionDigits:d});
 const $=id=>document.getElementById(id);
 /* 开发暂停开关：true=锁定 DD/DDQ/BP，只开放圆形与矩形/方形；后期改 false 即可恢复。 */
 const DD_PAUSED=true;
-const state={shape:'circ',ddType:'dd',ddL:0,ddW:0,ddLock:true,ddManual:false,topo:'ss',side:'tx',last:null,fem:null,fem3d:null,audit:null,view:'ana',cool:'passive',ferMode:'tiled',ferShape:'round',ferShapeManual:false,aluType:'heatsink',contactRSource:'equiv',thermalCal:null};
+const state={shape:'circ',ddType:'dd',ddL:0,ddW:0,ddLock:true,ddManual:false,topo:'ss',side:'tx',last:null,fem:null,fem3d:null,audit:null,view:'ana',cool:'passive',ferMode:'tiled',ferShape:'round',ferShapeManual:false,aluType:'heatsink',contactRSource:'equiv',thermalCal:null,thermalJobId:null};
 const DD_INFO={
   dd:{n:'DD',s:'两个跑道形 D 线圈并排、同向串联，磁场叠加；耦合强、横向抗偏移，转 90° 掉功率。'},
   ddq:{n:'DDQ',s:'DD 线圈 + 旋转 90° 的 Q 线圈两层叠放；两个正交方向都覆盖，任意角度可取电，用铜多、体积大。'},
@@ -5302,6 +5303,15 @@ function renderThermal(r, src){
   renderThermalMaterials();
   renderThermalCal();
   const fts=$('foldThermalState'); if(fts) fts.textContent='最高 '+(+r.hottest_C).toFixed(1)+' °C';
+  const hs=$('thermalHotspot');
+  if(hs){
+    if(r.image_url){
+      const src=/^https?:/i.test(r.image_url)?r.image_url:(API+r.image_url);
+      hs.style.display='block';
+      hs.innerHTML='<div class="note" style="margin:0 0 5px"><b>Icepak 温度场（作业后处理导出）</b> · 最高 '+(+r.hottest_C).toFixed(1)+' °C</div>'+
+        '<a href="'+src+'" target="_blank"><img src="'+src+'" alt="Icepak 温度场" style="width:100%;border:1px solid var(--line);border-radius:6px"></a>';
+    }else{ hs.style.display='none'; hs.innerHTML=''; }
+  }
   const tempRows=full
     ? `<tr><td>线圈最高</td><td>TX ${(+r.coil_tx_max_C).toFixed(1)} / RX ${(+r.coil_rx_max_C).toFixed(1)} °C</td><td>铜损 TX ${(+r.losses_W.coil_tx).toFixed(2)} W / RX ${(+r.losses_W.coil_rx).toFixed(2)} W（${ls.coil||'—'} / ${ls.coilRx||'—'}）</td></tr>`+
       `<tr><td>磁板最高</td><td>TX ${(+r.ferrite_tx_max_C).toFixed(1)} / RX ${(+r.ferrite_rx_max_C).toFixed(1)} °C</td><td>单侧磁损 ${(+r.losses_W.ferrite).toFixed(2)} W（${ls.fer||'—'}）</td></tr>`+
@@ -5316,6 +5326,7 @@ function renderThermal(r, src){
     `<tr><td>辐射</td><td>${r.radiation?'显式外表面辐射':'HTC 等效'}</td><td>${r.radiation?'Steel-oxidised-surface / 视角系数 1；与对流 HTC 叠加':'辐射并入 HTC，未显式建模'}</td></tr>`+
     `<tr><td>网格</td><td>${r.mesh_type||3}（1粗 / 2标准 / 3细）</td><td>薄层必须细网格；粗网格会严重高估</td></tr>`+
     `<tr><td>模型口径</td><td>${r.thermal_note||modelTxt}</td><td>${full?'TX+RX 全模型；接触热阻为等效折算':'不是 Icepak 全模型热签核'}</td></tr>`+
+    `<tr><td>Icepak job_id</td><td>${state.thermalJobId||'—'}</td><td>本次温度作业标识；报告和日志应对应同一 job</td></tr>`+
     `<tr><td>接触热阻来源</td><td>${state.contactRSource==='measured'?'实测标定':'等效 / 未标定'}</td><td>${state.contactRSource==='measured'?'按实测接触热阻输入':'未实测，热签核 NOT_VERIFIED'}</td></tr>`+
     `<tr><td>样机温度点</td><td>${calPts.length?calPts.length+' 点':'未导入'}</td><td>${calStatus.text}</td></tr>`+
     `<tr><td>材料温度特性</td><td>常数 k / cp</td><td>铁氧体 / 铝 / TIM / 铜缺 k(T)/cp(T) 曲线 → NOT_VERIFIED</td></tr>`+
@@ -5444,7 +5455,7 @@ async function startThermal(d, src){
     const r=await fetch(API+'/thermal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json();
     if(!r.ok||j.error) throw new Error(j.error||('HTTP '+r.status));
-    thermalJob=j.id;
+    thermalJob=j.id; state.thermalJobId=j.id;
     if(st) st.textContent='● Icepak 温度筛查中… 已提交 '+(j.id||'');
     thermalTimer=setInterval(pollThermal,2000);
   }catch(e){
@@ -6682,7 +6693,7 @@ refreshProjects();
 /* ---- 项目内的仿真结果快照 / 多次运行记录 ---- */
 function snapshotResults(){
   return {fem:state.fem||null,fem3d:state.fem3d||null,audit:state.audit||null,
-    thermal:state.thermal||null,thermalSrc:state.thermalSrc||null,
+    thermal:state.thermal||null,thermalSrc:state.thermalSrc||null,thermalJobId:state.thermalJobId||null,
     contactRSource:state.contactRSource||'equiv',thermalCal:state.thermalCal||null,
     view:state.view||'ana',fem3dInputs:state.fem3dInputs||null};
 }
@@ -6690,6 +6701,7 @@ function applyResults(res){
   if(!res) return;
   state.fem=res.fem||null; state.fem3d=res.fem3d||null; state.audit=res.audit||null;
   state.thermal=res.thermal||null; state.thermalSrc=res.thermalSrc||null;
+  state.thermalJobId=res.thermalJobId||null;
   state.contactRSource=res.contactRSource==='measured'?'measured':'equiv';
   state.thermalCal=res.thermalCal||null;
   state.fem3dInputs=res.fem3dInputs||null;
@@ -6871,12 +6883,14 @@ function singleCoilReportHTML(d,fem3d,audit){
 <tr><td>磁板最高</td><td>${th.full_model?('TX '+(+th.ferrite_tx_max_C).toFixed(1)+' / RX '+(+th.ferrite_rx_max_C).toFixed(1)):(+th.ferrite_max_C).toFixed(1)} °C</td></tr>
 <tr><td>铝板最高</td><td>${th.full_model?('TX '+(+th.aluminum_tx_max_C).toFixed(1)+' / RX '+(+th.aluminum_rx_max_C).toFixed(1)):(+th.aluminum_max_C).toFixed(1)} °C</td></tr>
 <tr><td>接触热阻来源</td><td>${state.contactRSource==='measured'?'实测标定':'等效 / 未标定'} · ${(+(th.contact_R_m2K_W||0)).toFixed(4)} m²K/W</td></tr>
+<tr><td>Icepak job_id</td><td>${esc(state.thermalJobId||'—')}</td></tr>
 <tr><td>热签核状态</td><td>${esc(thCalStatus)}</td></tr>`:'';
   const thCalRows=thPts.map(p=>{const pred=thermalPredicted(p.part,th);const dd=pred==null?null:(+p.measured_C-pred);return `<tr><td>${esc(THERMAL_PART_LABEL[p.part]||p.part)}</td><td>${(+p.measured_C).toFixed(1)}</td><td>${pred==null?'—':pred.toFixed(1)}</td><td>${dd==null?'—':(dd>=0?'+':'')+dd.toFixed(1)}</td></tr>`;}).join('');
   const thBlock=th?`<h2>Icepak 温度筛查与样机标定</h2>
 <p class="note">${esc(th.full_model?'TX+RX 双侧全模型':'单侧半模型')} · 来源 ${esc(state.thermalSrc||'—')} · 网格 ${th.mesh_type||3}。筛查值，不是热签核。</p>
 <table>${thRows}</table>
 ${thPts.length?`<table><thead><tr><th>部位</th><th>实测 °C</th><th>Icepak °C</th><th>偏差 K</th></tr></thead><tbody>${thCalRows}</tbody></table><p class="note">样机温度点来自 ${esc((state.thermalCal&&state.thermalCal.file)||'导入文件')}；仅作对比，不替代全模型/材料温度特性签核。</p>`:'<p class="note">样机温度点未导入：热签核 NOT_VERIFIED。</p>'}
+${th.image_url?`<div class="fig"><img src="${/^https?:/i.test(th.image_url)?th.image_url:(API+th.image_url)}" style="width:100%;max-width:760px" alt="Icepak 温度场"><div class="cap">图：Icepak 温度场（job ${esc(state.thermalJobId||'—')} 后处理导出） · 最高 ${(+th.hottest_C).toFixed(1)} °C</div></div>`:''}
 <p class="note">铁氧体/铝/TIM/铜 k(T)/cp(T) 未接入；接触热阻实测与样机温度点仅作对比，B5 仍为 NOT_VERIFIED。</p>`
     :'<p class="note">本次未运行 Icepak，报告不含温度场结果；解析温升仅作筛查，热签核 NOT_VERIFIED。</p>';
   const vcState=$('vcVerdict')?($('vcVerdict').dataset.status||'NOT_VERIFIED'):'NOT_VERIFIED';
@@ -7046,8 +7060,10 @@ ${p4('铜损',thLossCoil,'磁损',thLossFer)}
 ${p4('铝损',thLossAlu,'环境 / HTC',`${th.ambient_C} °C / ${(+th.effective_htc_W_m2K).toFixed(1)} W/m²K`)}
 ${p4('接触热阻',(+(th.contact_R_m2K_W||0)).toFixed(4)+' m²K/W','接触热阻来源',state.contactRSource==='measured'?'实测标定':'等效 / 未标定')}
 ${p4('辐射',th.radiation?'显式外表面辐射':'HTC 等效','样机温度点',calPts.length?calPts.length+' 点':'未导入')}
+${p4('Icepak job_id',state.thermalJobId||'—','热签核状态',esc(calStatusTxt))}
 </table>
 ${calBlock}
+${th.image_url?`<div class="fig"><img src="${/^https?:/i.test(th.image_url)?th.image_url:(API+th.image_url)}" style="width:100%;max-width:760px" alt="Icepak 温度场"><div class="cap">图：Icepak 温度场（同一 job ${esc(state.thermalJobId||'—')} 后处理导出） · 最高 ${(+th.hottest_C).toFixed(1)} °C</div></div>`:''}
 <p class="note">损耗来源：${esc(JSON.stringify(th.loss_src||{}))}。热签核状态：<b>${esc(calStatusTxt)}</b>。铁氧体/铝/TIM/铜的 k(T)/cp(T) 曲线未接入；未含外壳/散热筋实体；接触热阻实测与样机温度点仅作对比，不替代全模型热签核。</p>`
   : '<p class="note">本次未运行 Icepak，报告不含温度场结果；解析温升仅作筛查。</p>';
   const dev=(f,a)=>(f==null||!a)?'—':((100*(f-a)/a>=0?'+':'')+(100*(f-a)/a).toFixed(1)+'%');

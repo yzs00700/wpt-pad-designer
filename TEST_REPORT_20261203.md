@@ -369,3 +369,55 @@ $env:WPT_DDQ_ONELOBE='1'; $env:WPT_DDQ_NOQ='1'
 - 铁氧体/铝/TIM/铜的 **k(T)/cp(T) 曲线未接入**；当前仍是常数物性。
 - 没有真实样机温度点；上表是导入格式/对比逻辑的测试数据，不是实测。
 - 因此 B5/热签核保持 `NOT_VERIFIED`；不得把筛查值或测试数据写成“热签核合格”。
+
+## 14. 2026-12-04：圆形 TX+RX 真实 3D→Icepak 全模型作业
+
+### 14.1 3D Maxwell
+
+| 项 | 数值 |
+|---|---|
+| 3D job_id | `j3d_112501_1` |
+| AEDT case_id | `3d_circ_112503` |
+| 结构 | 圆形 TX+RX，12 匝，OD 250 / ID 67.9 mm，气隙 30 mm |
+| L / M / k | **42.07 µH / 28.57 µH / 0.6791** |
+| Bmax@1A | 1.092 mT（fer_rx，2 块） |
+| 收敛 | 2/4 passes，`Normal Completion`，converged |
+| 用时 | 505.5 s（总 507.4 s） |
+| 图像 | `model_geometry.png`、`B_ferrite_0deg/90deg`、`B_all_0deg/front/side/top`，共 7 张，均从同一 AEDT 工程导出 |
+| 证据文件 | `circ_3d_model_20261204.png`、`circ_3d_B_top_20261204.png` |
+
+### 14.2 Icepak 全模型
+
+| 项 | 数值 |
+|---|---|
+| thermal job_id | `j3t_113338_2` |
+| 模型 | TX+RX 双侧全模型，网格 3（细），显式外表面辐射 |
+| 接触热阻 | 0.0005 m²K/W（**等效/未标定**） |
+| 环境 / 有效 HTC | 25 °C / 27.95 W/m²K（对流 28.35） |
+| 线圈最高 | TX 43.869 / RX 43.870 °C |
+| 磁板最高 | TX 43.844 / RX 43.845 °C |
+| 铝板最高 | TX 43.653 / RX 43.654 °C |
+| 全局最高 | **43.870 °C** |
+| 损耗 | 线圈 TX 12.44 / RX 12.44 W；磁板 0.0598 W/侧；铝板 0 W |
+| 用时 | 136.7 s（总 140.2 s） |
+| AEDT 工程 | `E:\Personal\Temp\wpt_sim\icepak\wpt_thermal_full_live_3d_113339.aedt` |
+
+- 温度场图：`thermal_hotspot_3d_20261204.png`（1600×1000，Max 43.870 °C / Min 43.048 °C）。
+- 图由同一个 Icepak 工程后处理导出：`create_fieldplot_surface(quantity="Temperature", setup="SteadyState : SteadyState")` + `export_field_jpg`；不是 worker 自动回传，属于**同一 job 的后处理证据**。
+- 桥接 artifact URL：`/artifacts/thermal_hotspot_3d_20261204/thermal_hotspot.png`，浏览器返回 HTTP 200、120,970 bytes。
+
+### 14.3 报告/PDF 证据
+
+- 用真实结果调用 `reportHTML`：报告长度约 225,855 字符，包含：
+  - `j3t_113338_2` 热 job_id；
+  - Icepak 温度表（线圈/磁板/铝板/最高点）；
+  - `thermal_hotspot_3d_20261204/thermal_hotspot.png` 图像标签；
+  - 3D B 场图（`B_all_top` / `B_ferrite_0deg`）标签。
+- 页面右侧 09 的 3D 实模图与 `L=42.07 µH` 已显示；浏览器控制台无 JS error。
+- **未实际执行浏览器打印/PDF 导出**：只验证了 PDF 源 HTML 包含作业图与温度表；打印分页/Firefox/Safari 兼容仍按 P2-b 待验。
+
+### 14.4 结论与限制
+
+- 本轮已拿到 **3D job_id、Icepak job_id、L/M/k、全模型温度表、温度场图、3D B 场图**，比之前只有筛查值和手工导入图前进了一步。
+- 仍不是热签核：接触热阻是等效值，样机温度点未导入，铁氧体/铝/TIM/铜的 k(T)/cp(T) 未接入；B5/热签核保持 `NOT_VERIFIED`。
+- 温度场图是后处理导出，不是 thermal worker 自动返回；若要求“作业返回热点图”，还需把该导出步骤并入 worker 并重跑。
