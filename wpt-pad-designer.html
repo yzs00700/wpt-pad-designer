@@ -1310,6 +1310,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       <label class="chk"><input type="checkbox" id="dimChk" checked> 尺寸</label>
       <label class="chk"><input type="checkbox" id="xrayChk"> 透视</label>
       <label class="chk"><input type="checkbox" id="fieldChk" checked> 磁场</label>
+      <label class="chk"><input type="checkbox" id="thermalChk" checked> 热像</label>
       <span id="fieldTag" style="display:none;font-size:10.5px;color:#22d3ee;letter-spacing:.3px;white-space:nowrap">磁场示意 · 仿真中</span>
       <button class="btn mini" id="aedtModelBtn" title="显示本次 AEDT 求解的真实模型截图" style="display:none">AEDT 实模</button>
       <button class="btn mini" id="zenBtn" title="隐藏左右栏，放大视图">⛶ 专注</button>
@@ -2017,7 +2018,8 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     fitDist: 900, fitOrtho: 260, fitRadius: 200, center: [0, 0, 0], ext: [0, 0, 0], orthoR: 0,
     meshes: [], labels: [], grid: null, tilt: 0, dx: 0, dy: 0,
     flow: false, flowPhase: 0, flowRAF: 0,
-    field: true, fieldPhase: 0, fieldRAF: 0, cam: null,
+    field: true, fieldPhase: 0, fieldRAF: 0,
+    thermal: true, thermalPhase: 0, thermalRAF: 0, cam: null,
     gl: null, raf: 0, booted: false
   };
   var TH_KEYS = ['shell', 'coil', 'ins', 'fer', 'tim', 'alu', 'fin'];
@@ -3301,6 +3303,132 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     }
   }
 
+  function thermalRGB(t, t0, t1) {
+    var stops = [
+      [0.00, [30, 90, 255]], [0.25, [0, 205, 255]], [0.50, [35, 220, 120]],
+      [0.70, [255, 220, 60]], [0.86, [255, 140, 40]], [1.00, [255, 45, 35]]
+    ];
+    var x = t1 <= t0 ? 0 : Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
+    for (var i = 1; i < stops.length; i++) {
+      if (x <= stops[i][0]) {
+        var a = stops[i - 1], b = stops[i], u = (x - a[0]) / Math.max(1e-9, b[0] - a[0]);
+        return [Math.round(a[1][0] + (b[1][0] - a[1][0]) * u),
+                Math.round(a[1][1] + (b[1][1] - a[1][1]) * u),
+                Math.round(a[1][2] + (b[1][2] - a[1][2]) * u)];
+      }
+    }
+    return stops[stops.length - 1][1];
+  }
+
+  function thermalLayerY(d, side, key) {
+    var th = thickness(d), keys = ['shell', 'coil', 'ins', 'fer', 'tim', 'alu', 'fin'];
+    var cursor = side === 'tx' ? -d.gap / 2 : d.gap / 2;
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i], t = th[k];
+      if (k === 'fer' && d.ferOn === false) continue;
+      if (k === 'shell' && d.shellOn === false) continue;
+      if ((k === 'ins' || k === 'tim') && d.ferOn === false) continue;
+      if (k === 'ins' && d.insOn === false) continue;
+      if (k === 'tim' && d.timOn === false) continue;
+      if ((k === 'alu' || k === 'fin') && d.aluOn === false) continue;
+      if (!(t > 0.001)) continue;
+      if (k === key) return side === 'tx' ? cursor - t / 2 : cursor + t / 2;
+      cursor += side === 'tx' ? -t : t;
+    }
+    return null;
+  }
+
+  function drawThermal(ctx, cam, d) {
+    if (!VIEW.thermal || !d || !state.thermal) return;
+    var r = state.thermal;
+    if (r.hottest_C == null) return;
+    var amb = +(r.ambient_C != null ? r.ambient_C : (d.amb != null ? d.amb : 25));
+    var hottest = +r.hottest_C;
+    var t1 = Math.max(amb + 15, hottest + 0.8);
+    var sideList = d.side === 'rx' ? ['rx'] : (d.side === 'tx' ? ['tx'] : ['tx', 'rx']);
+    var specs = [
+      ['coil', '线圈', r.coil_tx_max_C != null ? r.coil_tx_max_C : r.coil_max_C, r.coil_rx_max_C != null ? r.coil_rx_max_C : r.coil_max_C],
+      ['fer', '磁板', r.ferrite_tx_max_C != null ? r.ferrite_tx_max_C : r.ferrite_max_C, r.ferrite_rx_max_C != null ? r.ferrite_rx_max_C : r.ferrite_max_C],
+      ['alu', (d.finH > 0 ? '铝板/散热器' : '铝板'), r.aluminum_tx_max_C != null ? r.aluminum_tx_max_C : r.aluminum_max_C, r.aluminum_rx_max_C != null ? r.aluminum_rx_max_C : r.aluminum_max_C]
+    ];
+    var phase = VIEW.thermalPhase || 0;
+    sideList.forEach(function (side) {
+      var pts = [];
+      specs.forEach(function (sp, si) {
+        var key = sp[0], label = sp[1];
+        var y = thermalLayerY(d, side, key);
+        if (y == null) return;
+        var c = project([0, y, 0], cam.vp);
+        if (!c) return;
+        var temp = +(side === 'tx' ? sp[2] : sp[3]);
+        if (!isFinite(temp)) return;
+        pts.push({ key: key, label: label, temp: temp, c: c, y: y });
+        var ex = project([(d.OD || 100) * 0.34, y, 0], cam.vp);
+        var ez = project([0, y, (d.OD || 100) * 0.34], cam.vp);
+        var rx = ex ? Math.abs(ex[0] - c[0]) : 30;
+        var ry = ez ? Math.abs(ez[1] - c[1]) : rx * 0.55;
+        if (!(rx > 7)) rx = 30;
+        if (!(ry > 6)) ry = rx * 0.55;
+        var col = thermalRGB(temp, amb, t1);
+        var grad = ctx.createRadialGradient(c[0], c[1], 0, c[0], c[1], Math.max(rx, ry));
+        grad.addColorStop(0, 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',0.26)');
+        grad.addColorStop(0.58, 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',0.10)');
+        grad.addColorStop(1, 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',0)');
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(c[0], c[1], rx, ry, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+        /* 温度标签：TX/RX 分居左右，按层上下错开，避免叠在一起 */
+        var txt = (side === 'tx' ? 'TX ' : 'RX ') + label + ' ' + temp.toFixed(1) + '°C';
+        ctx.font = '600 9.5px ui-monospace,Consolas,"Microsoft YaHei",monospace';
+        var tw = ctx.measureText(txt).width;
+        var sideSign = side === 'tx' ? -1 : 1;
+        var lx = c[0] + sideSign * rx * 0.72 - (side === 'tx' ? tw + 10 : 0);
+        var ly = c[1] + (si - 1.5) * 17;
+        lx = clamp(lx, 8, VIEW.w - tw - 18);
+        ly = clamp(ly, 16, VIEW.h - 16);
+        ctx.fillStyle = 'rgba(8,18,26,.66)';
+        ctx.strokeStyle = 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',.75)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        if (ctx.roundRect) { ctx.roundRect(lx, ly - 8, tw + 10, 15, 6); }
+        else { ctx.rect(lx, ly - 8, tw + 10, 15); }
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgb(' + col[0] + ',' + col[1] + ',' + col[2] + ')';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(txt, lx + 5, ly - 0.5);
+      });
+      /* 动态热流：线圈→磁板→铝板/散热器 */
+      if (pts.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,170,60,.55)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 9]);
+        ctx.lineDashOffset = -phase * 20;
+        ctx.beginPath();
+        for (var i = 0; i < pts.length; i++) {
+          var p = pts[i].c;
+          if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        for (var j = 0; j < pts.length - 1; j++) {
+          var a = pts[j].c, b = pts[j + 1].c;
+          var k = (phase * 0.35 + j * 0.22) % 1;
+          var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - 8;
+          var q = (1 - k) * (1 - k) * a[0] + 2 * (1 - k) * k * mx + k * k * b[0];
+          var qy = (1 - k) * (1 - k) * a[1] + 2 * (1 - k) * k * my + k * k * b[1];
+          ctx.fillStyle = 'rgba(255,190,70,.95)';
+          ctx.beginPath(); ctx.arc(q, qy, 2.2, 0, TAU); ctx.fill();
+        }
+        ctx.restore();
+      }
+    });
+  }
+
   function drawOverlay(cam) {
     var ov = el('c3dov'), ctx = ov.getContext('2d');
     var dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -3308,6 +3436,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     ctx.clearRect(0, 0, VIEW.w, VIEW.h);
     var d = VIEW.d; if (!d) return;
     drawField(ctx, cam, d);
+    drawThermal(ctx, cam, d);
     var topish = Math.abs(VIEW.pitch) > 1.25;
     var sideish = VIEW.ortho && Math.abs(VIEW.pitch) < 1.0;
     var p = pal();
@@ -3746,11 +3875,30 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     }
   }
 
+  function setThermal(on) {
+    VIEW.thermal = !!on;
+    if (on) {
+      if (!VIEW.thermalRAF) {
+        var tick = function (ts) {
+          if (!VIEW.thermal) { VIEW.thermalRAF = 0; return; }
+          VIEW.thermalPhase = (ts || 0) * 0.001;
+          if (VIEW.cam) drawOverlay(VIEW.cam);
+          VIEW.thermalRAF = requestAnimationFrame(tick);
+        };
+        VIEW.thermalRAF = requestAnimationFrame(tick);
+      }
+    } else {
+      if (VIEW.thermalRAF) { cancelAnimationFrame(VIEW.thermalRAF); VIEW.thermalRAF = 0; }
+      if (VIEW.cam) drawOverlay(VIEW.cam);
+    }
+  }
+
   window.WPTView = {
     update: update,
     setView: setView,
     setFlow: setFlow,
     setField: setField,
+    setThermal: setThermal,
     captureReport: captureReport,
     resize: function () {
       resizeGL();
@@ -5325,6 +5473,7 @@ function renderThermalCal(){
 }
 function renderThermal(r, src){
   state.thermal=r; state.thermalSrc=src;
+  try{ const tc=$('thermalChk'); if(tc) tc.checked=true; if(window.WPTView&&WPTView.setThermal) WPTView.setThermal(true); }catch(e){}
   const st=$('thermalStat'), tb=$('thermalTbl'); if(!st||!tb) return;
   st.className='stat '+(r.plausible===false?'err':'on');
   const ls=r.loss_src||{}, full=!!r.full_model;
@@ -8405,6 +8554,13 @@ $('cmpModal').addEventListener('click',e=>{ if(e.target.id==='cmpModal') $('cmpM
     }
   });
   if(f.checked&&window.WPTView) WPTView.setField(true);
+})();
+(function(){
+  const t=$('thermalChk'); if(!t) return;
+  t.addEventListener('change',()=>{
+    if(window.WPTView&&WPTView.setThermal) WPTView.setThermal(t.checked&&!!state.thermal);
+  });
+  if(t.checked&&state.thermal&&window.WPTView&&WPTView.setThermal) WPTView.setThermal(true);
 })();
 update();
 fetch('/materials.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(d) applyMaterials(d); }).catch(()=>{});
