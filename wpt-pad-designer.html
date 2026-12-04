@@ -3351,6 +3351,12 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       ['fer', '磁板', r.ferrite_tx_max_C != null ? r.ferrite_tx_max_C : r.ferrite_max_C, r.ferrite_rx_max_C != null ? r.ferrite_rx_max_C : r.ferrite_max_C],
       ['alu', (d.finH > 0 ? '铝板/散热器' : '铝板'), r.aluminum_tx_max_C != null ? r.aluminum_tx_max_C : r.aluminum_max_C, r.aluminum_rx_max_C != null ? r.aluminum_rx_max_C : r.aluminum_max_C]
     ];
+    var compR = {
+      coil: (d.shape === 'rect' || d.shape === 'sq') ? Math.max(d.geomLout || d.OD || 100, d.geomWout || d.OD || 100) / 2 : (d.OD || 100) / 2,
+      fer: Math.max(d.DferL || d.Dfer || 300, d.Dfer || 300) / 2,
+      alu: Math.max(d.DaluL || d.Dalu || 291, d.Dalu || 291) / 2
+    };
+    var coilIn = Math.max(0.12, Math.min(0.92, (d.ID || 0) / Math.max(1, d.OD || 100)));
     var phase = VIEW.thermalPhase || 0;
     sideList.forEach(function (side) {
       var pts = [];
@@ -3363,25 +3369,29 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         var temp = +(side === 'tx' ? sp[2] : sp[3]);
         if (!isFinite(temp)) return;
         pts.push({ key: key, label: label, temp: temp, c: c, y: y });
-        var ex = project([(d.OD || 100) * 0.34, y, 0], cam.vp);
-        var ez = project([0, y, (d.OD || 100) * 0.34], cam.vp);
+        var baseR = compR[key] || (d.OD || 100) * 0.46;
+        var ex = project([baseR, y, 0], cam.vp);
+        var ez = project([0, y, baseR], cam.vp);
         var rx = ex ? Math.abs(ex[0] - c[0]) : 30;
         var ry = ez ? Math.abs(ez[1] - c[1]) : rx * 0.55;
         if (!(rx > 7)) rx = 30;
         if (!(ry > 6)) ry = rx * 0.55;
-        /* 类似热像仪的等温色带：外圈接近环境温度，内圈接近部件最高温度 */
+        /* 类似热像仪的等温色带：覆盖整个线圈/磁板/铝板/散热器，外圈接近环境温度，内圈接近部件最高温度 */
         var levels = 7;
         for (var li = levels - 1; li >= 0; li--) {
           var f = li / (levels - 1);
-          var rr = rx * (0.55 + 0.85 * f), rr2 = ry * (0.55 + 0.85 * f);
-          var td = temp - (temp - amb) * (0.10 + 0.82 * f);
+          var rr = rx * (0.58 + 0.42 * f), rr2 = ry * (0.58 + 0.42 * f);
+          var td = temp - (temp - amb) * (0.08 + 0.88 * f);
           var cc = thermalRGB(td, amb, t1);
-          var alpha = (0.10 + 0.24 * (1 - f)).toFixed(3);
+          var alpha = (0.07 + 0.19 * (1 - f)).toFixed(3);
           ctx.fillStyle = 'rgba(' + cc[0] + ',' + cc[1] + ',' + cc[2] + ',' + alpha + ')';
           ctx.beginPath();
           ctx.ellipse(c[0], c[1], rr, rr2, 0, 0, TAU);
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(' + cc[0] + ',' + cc[1] + ',' + cc[2] + ',.18)';
+          if (key === 'coil' && coilIn > 0.05) {
+            ctx.ellipse(c[0], c[1], rr * coilIn, rr2 * coilIn, 0, TAU, 0, true);
+          }
+          ctx.fill('evenodd');
+          ctx.strokeStyle = 'rgba(' + cc[0] + ',' + cc[1] + ',' + cc[2] + ',.20)';
           ctx.lineWidth = 0.7;
           ctx.stroke();
         }
