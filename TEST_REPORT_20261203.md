@@ -403,6 +403,7 @@ $env:WPT_DDQ_ONELOBE='1'; $env:WPT_DDQ_NOQ='1'
 | AEDT 工程 | `E:\Personal\Temp\wpt_sim\icepak\wpt_thermal_full_live_3d_113339.aedt` |
 
 - 温度场图：`thermal_hotspot_3d_20261204.png`（1600×1000，Max 43.870 °C / Min 43.048 °C）。
+- **部件温差只有 0.22 K**（线圈 43.87 / 磁板 43.84 / 铝板 43.65 °C）：这是当前“固体导热 + 外部 HTC”筛查模型的近等温结果，不是把三个部件强行设成同温。线圈损耗 12.44 W/侧，经 PI 0.25 mm（k0.2）、磁板 3 mm（k4）、TIM 0.5 mm（k1.5）和接触热阻 0.0005 m²K/W 后，内部温差远小于外部对流温升；因此 Litz 线圈、磁板、铝板最高点接近。局部热点、真实接触热阻和散热筋流场仍需 CFD/样机标定，B5 保持 `NOT_VERIFIED`。
 - 图由同一个 Icepak 工程后处理导出：`create_fieldplot_surface(quantity="Temperature", setup="SteadyState : SteadyState")` + `export_field_jpg`；不是 worker 自动回传，属于**同一 job 的后处理证据**。
 - 桥接 artifact URL：`/artifacts/thermal_hotspot_3d_20261204/thermal_hotspot.png`，浏览器返回 HTTP 200、120,970 bytes。
 
