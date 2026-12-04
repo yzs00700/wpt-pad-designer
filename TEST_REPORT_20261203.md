@@ -584,6 +584,7 @@ CI PASS: contract + interface + stored 2D FEM regression
 - 3D 顶栏新增 **“热像”** 开关；存在 `state.thermal` 时自动开启，`renderThermal()` 会启动 `WPTView.setThermal(true)`。
 - **只在仿真进行中显示**：`drawThermal()` 检查 `#simFx.on`，未运行/已停止/已中止时自动隐藏；不再把上次热像长期贴在静态预览上。
 - 色标标题改为中文 **`温度℃`**；面板右缘与顶部“仿真设置参数”按钮同右缘、向下对齐。
+- 色标紧凑化：面板 `64×172 px`、色条 `10×96 px`，刻度/部件温度用 8px 字体，去掉右侧大块留白。
 - `drawThermal()` 按 Icepak 结果的节点温度给三类部件着色：
   - 线圈：`coil_max_C` / 分侧值；
   - 磁板：`ferrite_max_C`；

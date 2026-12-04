@@ -3465,32 +3465,30 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         ctx.restore();
       }
     });
-    /* 右侧温度色标 + 部件温度摘要；与顶部“仿真设置参数”按钮同右缘、同列向下对齐 */
-    var bw = 15, bh = 150;
+    /* 右侧紧凑温度色标 + 部件温度摘要；与顶部“仿真设置参数”按钮同右缘、同列向下对齐 */
+    var bw = 10, bh = 96, panelW = 64, panelH = 172;
     var panelRight = VIEW.w - 14, panelTop = 44;
     try {
       var btn = document.getElementById('xparamHead'), ov = el('c3dov');
       if (btn && ov) {
         var br = btn.getBoundingClientRect(), or = ov.getBoundingClientRect();
         panelRight = br.right - or.left;
-        panelTop = br.bottom - or.top + 8;
+        panelTop = br.bottom - or.top + 6;
       }
     } catch (e) {}
-    var bx = panelRight - bw - 64;
-    var panelW = bw + 72;
-    var by = panelTop + 22;
+    var panelX = panelRight - panelW, bx = panelX + 6, by = panelTop + 20;
     ctx.save();
     ctx.fillStyle = 'rgba(8,18,26,.62)';
     ctx.strokeStyle = 'rgba(120,200,220,.28)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(panelRight - panelW, panelTop, panelW, bh + 90, 7);
-    else ctx.rect(panelRight - panelW, panelTop, panelW, bh + 90);
+    if (ctx.roundRect) ctx.roundRect(panelX, panelTop, panelW, panelH, 7);
+    else ctx.rect(panelX, panelTop, panelW, panelH);
     ctx.fill(); ctx.stroke();
-    ctx.font = '600 9px ui-monospace,Consolas,"Microsoft YaHei",monospace';
+    ctx.font = '600 8.5px ui-monospace,Consolas,"Microsoft YaHei",monospace';
     ctx.fillStyle = 'rgba(220,240,248,.92)';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('温度℃', bx - 4, by - 11);
+    ctx.fillText('温度℃', panelX + 6, panelTop + 9);
     var lg = ctx.createLinearGradient(0, by, 0, by + bh);
     for (var bi = 0; bi <= 10; bi++) {
       var bt = t1 - (t1 - amb) * bi / 10, bc = thermalRGB(bt, amb, t1);
@@ -3498,20 +3496,22 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     }
     ctx.fillStyle = lg; ctx.fillRect(bx, by, bw, bh);
     ctx.strokeStyle = 'rgba(220,240,248,.35)'; ctx.strokeRect(bx, by, bw, bh);
+    ctx.font = '8px ui-monospace,Consolas,monospace';
     ctx.fillStyle = 'rgba(220,240,248,.88)';
     [t1, (t1 + amb) / 2, amb].forEach(function (tv, ii) {
       var ty = by + bh * ii / 2;
-      ctx.fillText(tv.toFixed(1), bx + bw + 5, ty);
-      ctx.beginPath(); ctx.moveTo(bx + bw, ty); ctx.lineTo(bx + bw + 3, ty); ctx.stroke();
+      ctx.fillText(tv.toFixed(1), bx + bw + 4, ty);
+      ctx.beginPath(); ctx.moveTo(bx + bw, ty); ctx.lineTo(bx + bw + 2, ty); ctx.stroke();
     });
     var cLegend = [['线圈', r.coil_max_C], ['磁板', r.ferrite_max_C], ['铝板', r.aluminum_max_C]];
     cLegend.forEach(function (x, ii) {
-      var tv = +x[1], cc = thermalRGB(tv, amb, t1), yy = by + bh + 18 + ii * 16;
+      var tv = +x[1], cc = thermalRGB(tv, amb, t1), yy = by + bh + 12 + ii * 12;
       if (!isFinite(tv)) return;
       ctx.fillStyle = 'rgb(' + cc[0] + ',' + cc[1] + ',' + cc[2] + ')';
-      ctx.fillRect(bx, yy - 4, 8, 8);
+      ctx.fillRect(bx, yy - 3, 6, 6);
+      ctx.font = '8px ui-monospace,Consolas,"Microsoft YaHei",monospace';
       ctx.fillStyle = 'rgba(220,240,248,.86)';
-      ctx.fillText(x[0] + ' ' + tv.toFixed(1), bx + 13, yy);
+      ctx.fillText(x[0] + ' ' + tv.toFixed(1), bx + 9, yy);
     });
     ctx.restore();
   }
