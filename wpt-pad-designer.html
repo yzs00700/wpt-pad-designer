@@ -3340,6 +3340,8 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
 
   function drawThermal(ctx, cam, d) {
     if (!VIEW.thermal || !d || !state.thermal) return;
+    var fx = el('simFx');
+    if (!fx || !fx.classList.contains('on')) return; /* 只在仿真进行中显示热像 */
     var r = state.thermal;
     if (r.hottest_C == null) return;
     var amb = +(r.ambient_C != null ? r.ambient_C : (d.amb != null ? d.amb : 25));
@@ -3463,20 +3465,32 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         ctx.restore();
       }
     });
-    /* 右侧温度色标 + 部件温度摘要 */
-    var bx = VIEW.w - 86, by = 58, bw = 15, bh = 150;
+    /* 右侧温度色标 + 部件温度摘要；与顶部“仿真设置参数”按钮同右缘、同列向下对齐 */
+    var bw = 15, bh = 150;
+    var panelRight = VIEW.w - 14, panelTop = 44;
+    try {
+      var btn = document.getElementById('xparamHead'), ov = el('c3dov');
+      if (btn && ov) {
+        var br = btn.getBoundingClientRect(), or = ov.getBoundingClientRect();
+        panelRight = br.right - or.left;
+        panelTop = br.bottom - or.top + 8;
+      }
+    } catch (e) {}
+    var bx = panelRight - bw - 64;
+    var panelW = bw + 72;
+    var by = panelTop + 22;
     ctx.save();
     ctx.fillStyle = 'rgba(8,18,26,.62)';
     ctx.strokeStyle = 'rgba(120,200,220,.28)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(bx - 8, by - 22, bw + 72, bh + 90, 7);
-    else ctx.rect(bx - 8, by - 22, bw + 72, bh + 90);
+    if (ctx.roundRect) ctx.roundRect(panelRight - panelW, panelTop, panelW, bh + 90, 7);
+    else ctx.rect(panelRight - panelW, panelTop, panelW, bh + 90);
     ctx.fill(); ctx.stroke();
     ctx.font = '600 9px ui-monospace,Consolas,"Microsoft YaHei",monospace';
     ctx.fillStyle = 'rgba(220,240,248,.92)';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('Temperature °C', bx - 4, by - 11);
+    ctx.fillText('温度℃', bx - 4, by - 11);
     var lg = ctx.createLinearGradient(0, by, 0, by + bh);
     for (var bi = 0; bi <= 10; bi++) {
       var bt = t1 - (t1 - amb) * bi / 10, bc = thermalRGB(bt, amb, t1);
