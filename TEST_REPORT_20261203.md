@@ -260,3 +260,52 @@ $env:WPT_DDQ_ONELOBE='1'; $env:WPT_DDQ_NOQ='1'
 - 铜损/铝损/温升：只有 L 矩阵，未做损耗-热闭环 → `NOT_VERIFIED`。
 - 绝对 Bmax/3D 场图：非图形会话无法导出 → `NOT_VERIFIED`。
 - DD 的 AEDT 真实螺旋、BP 的真实螺旋回归：未完成 → `NOT_VERIFIED`。
+
+## 11. 2026-12-04：3D 偏移/倾斜覆盖（额定对中 + NOT_VERIFIED）
+
+### 11.1 结论
+
+- AEDT 3D 构建器目前**只建额定对中几何**（dx=dy=0，tilt=0），没有把水平偏移/倾斜旋转写进 Maxwell 模型。
+- 因此本轮采用 P1 允许的第二个分支：**UI/报告明确 `NOT_VERIFIED`**，不把对中 3D 结果冒充抗偏移/倾斜结果。
+- `wpt_bridge_3d.py` 未改动，四组 3D 基线代码哈希不受影响。
+
+### 11.2 实现
+
+1. `build3dPayload()` 现在把 `dx/dy/tilt` 一并提交，作为请求元数据；AEDT 几何仍按对中建。
+2. `update3dBtn()` 在偏移/倾斜非零时把按钮标为“仅对中”，并在 `stat3d` 明确提示：
+   `当前偏移 22.4 mm / 倾斜 2.0° 不进入 3D：只按额定对中求解，抗偏移/倾斜结果标 NOT_VERIFIED`。
+3. `startSolve3d()` 提交前弹确认框，列出 X/Y 偏移和倾斜角；取消则不创建 job，状态栏提示先把 `dx/dy/tilt` 归零。
+4. `render3d()` 优先读取结果里的 `geometry_coverage`：
+   - `offset_tilt_verified=false` 时，3D 表新增 `3D 几何覆盖` 行，标明“AEDT 仅建额定对中，NOT_VERIFIED”；
+   - `stat3d` 同步追加“偏移/倾斜未建模（NOT_VERIFIED）”；
+   - 结果按 `state.fem3dInputs` 的请求值记录，后续改滑块不会把旧结果误标成已覆盖。
+5. `wpt_bridge_3d_ddq.py` 新增 `_geometry_coverage(q)`，DDQ 结果 JSON 现在带：
+   ```json
+   "geometry_coverage": {
+     "modeled": "rated_centered_only",
+     "requested_dx_mm": 20.0,
+     "requested_dy_mm": 10.0,
+     "requested_tilt_deg": 2.0,
+     "offset_tilt_verified": false,
+     "note": "AEDT 3D 只建额定对中几何；请求的偏移/倾斜未进入模型，抗偏移/倾斜指标 NOT_VERIFIED"
+   }
+   ```
+6. 验收表 A02（抗偏移）仍固定为 `NOT_VERIFIED`，并写明“当前 3D 不含偏移/倾斜”。
+
+### 11.3 浏览器验证
+
+- `dx=20 mm`、`dy=10 mm`、`tilt=2.0°`：
+  - 3D 按钮显示 `DDQ 两层 · TX 单侧 · 仅对中`；
+  - `stat3d` 显示偏移 22.4 mm / 倾斜 2.0° 不进入 3D，结果标 `NOT_VERIFIED`；
+  - 确认框取消后 `job3d=null`，状态显示“已取消 3D：偏移/倾斜未建模（NOT_VERIFIED）”。
+- 载入真实 DDQ 结果并注入上述 `geometry_coverage`：
+  - 3D 表出现 `3D 几何覆盖：请求偏移 22.4 mm / 倾斜 2.0°：AEDT 仅建额定对中，NOT_VERIFIED`；
+  - `stat3d` 追加“偏移/倾斜未建模（NOT_VERIFIED）”。
+- 把 `dx/dy/tilt` 归零后重新渲染：几何覆盖行恢复“额定对中（dx=dy=0，tilt=0）”。
+- 截图：`ddq_3d_offset_notverified_20261204.jpeg`。
+- 控制台无 JS error。
+
+### 11.4 仍未做
+
+- 真正的 3D 偏移/倾斜建模（旋转 RX 组、扩大求解域、倾斜磁板/铝板）仍未实现；抗偏移/倾斜的 L/M/k 仍 `NOT_VERIFIED`。
+- 若后续要真建，必须先定义旋转轴/ pivot、倾斜方向、外壳随动规则，并重跑 DD/DDQ 全模型；不能在当前对中结果上乘经验系数。

@@ -9,8 +9,9 @@
   * D/Q 各自独立 Winding，可提取 L_D、L_Q、M_DQ；
   * TX+RX 时镜像复制，D/Q 分别提取。
 
-注意：线圈为“等效 N 匝实体绕组”，不是逐匝螺旋；引线会引入电感，
-返回 raw 与近似修正值，修正公式与 DD 构建器同口径。
+注意：COIL_MODE='spiral'（默认）按真实多匝螺旋建模；只有 coilMode='equiv'
+才是“等效实体绕组”。引线会引入电感，返回 raw 与近似修正值，修正公式与 DD
+构建器同口径。
 """
 import math
 import os
@@ -69,6 +70,24 @@ def _rrect_loop_gap(cx, cy, w, d, r, gy, gap_side):
         p += _arc2d(xR - r, yB + r, r, 0, -math.pi / 2)
         p += [[cx + gy, yB]]
     return _dedupe(p)
+
+
+def _geometry_coverage(q):
+    """3D 几何覆盖元数据：AEDT 只建额定对中，请求的 dx/dy/tilt 不进入模型."""
+    dx = float(q.get("dx") or 0.0)
+    dy = float(q.get("dy") or 0.0)
+    tilt = float(q.get("tilt") or 0.0)
+    unv = (math.hypot(dx, dy) > 1e-6) or (tilt > 1e-6)
+    return {
+        "modeled": "rated_centered_only",
+        "requested_dx_mm": round(dx, 3),
+        "requested_dy_mm": round(dy, 3),
+        "requested_tilt_deg": round(tilt, 3),
+        "offset_tilt_verified": not unv,
+        "note": ("AEDT 3D 只建额定对中几何；请求的偏移/倾斜未进入模型，"
+                 "抗偏移/倾斜指标 NOT_VERIFIED") if unv else
+                "额定对中（dx=dy=0，tilt=0）",
+    }
 
 
 def _spiral_pts(ao, bo, ai, bi, turns, a0, steps=None):
@@ -633,6 +652,13 @@ def build_and_solve_ddq_3d(q):
             kout = None
             kdd = kqq = None
 
+        # 3D 当前只建“额定对中”几何；请求的 dx/dy/tilt 只作为元数据回传，
+        # 不进入 AEDT 模型。UI 必须据此把抗偏移/倾斜结论标 NOT_VERIFIED。
+        geometry_coverage = _geometry_coverage(q)
+        geo_dx = geometry_coverage["requested_dx_mm"]
+        geo_dy = geometry_coverage["requested_dy_mm"]
+        geo_tilt = geometry_coverage["requested_tilt_deg"]
+
         params = {"shape": "dd", "ddType": "ddq", "ddL": L, "ddW": W,
                   "N": N, "halfL": half_l, "halfR": half_r, "gap": GAP,
                   "tf": TF, "ta": TA, "Dfer": DFER, "DferL": DFERL,
@@ -645,6 +671,8 @@ def build_and_solve_ddq_3d(q):
                   "wq_c": round(wqc, 2), "dq_c": round(dqc, 2), "zq": round(zq, 2),
                   "lead_w": round(lead_w, 2), "gq": round(gq, 2),
                   "xq_in": round(xq_in, 2), "xq_out": round(xq_out, 2),
+                  "dx": round(geo_dx, 2), "dy": round(geo_dy, 2),
+                  "tilt": round(geo_tilt, 2),
                   "flipR": 1 if FLIP_R else 0}
         result = {
             "case": "3D Maxwell · DDQ · %s · D+Q 两层 · %.0f kHz" % (side_cn, FREQ / 1000.0),
@@ -654,6 +682,7 @@ def build_and_solve_ddq_3d(q):
             "solve_quality": quality,
             "bmax": bmax,
             "desktop": desktop,
+            "geometry_coverage": geometry_coverage,
             "params": params,
             "L_raw": round(Lout + lead_corr_d, 2) if Lout else None,
             "M_raw": round(Mout, 2) if Mout else None,

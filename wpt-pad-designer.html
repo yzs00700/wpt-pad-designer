@@ -5640,12 +5640,15 @@ function update3dBtn(){
   if(!d){ b.textContent='▣ 3D 校核（当前结构）'; return; }
   const sn=d.shape==='dd'?(d.ddType==='bp'?'BP 双极':(d.ddType==='ddq'?'DDQ 两层':'DD 双 D')):d.shape==='sq'?'方形':d.shape==='rect'?'矩形':'圆形';
   const sd=(d.side||'both')==='tx'?'TX 单侧':(d.side==='rx'?'RX 单侧':((d.side==='compare')?'TX/RX 对比':'TX+RX'));
+  const offMm=Math.hypot(+(d.dx||0), +(d.dy||0)), tiltDeg=+(d.tilt||0);
+  const geomUnv=offMm>1e-6||tiltDeg>1e-6;
   b.textContent=!supported?'▣ 3D 校核（当前结构暂不支持）'
     :(!aedtReady?'▣ 3D 校核 · 桥接未连接'
-    :'▣ 3D 校核（'+sn+' · '+sd+'）');
+    :'▣ 3D 校核（'+sn+' · '+sd+(geomUnv?' · 仅对中':'')+'）');
   if(st && !job3d && !st.classList.contains('busy') && !st.classList.contains('err') && !st.classList.contains('on')){
     if(!supported) st.textContent='该结构暂无 3D 模型；不把 2D 结果冒充 3D';
     else if(!aedtReady) st.textContent='3D 需要 wpt_bridge.py + AEDT；当前仅解析/2D';
+    else if(geomUnv) st.textContent='当前偏移 '+offMm.toFixed(1)+' mm / 倾斜 '+tiltDeg.toFixed(1)+'° 不进入 3D：只按额定对中求解，抗偏移/倾斜结果标 NOT_VERIFIED';
     else if(!state.fem3d) st.textContent='3D 真模型（圆形/方形/矩形/DD/DDQ/BP）：单次约 1–3 分钟，后台运行，可中止等待';
   }
 }
@@ -5716,6 +5719,7 @@ window.bpTurnsFor=bpTurnsFor;
 function build3dPayload(d,ov){
   const p={shape:d.shape,ddType:d.ddType,ddL:d.ddL,ddW:d.ddW,OD:d.OD,ID:d.ID,
     side:d.side||'both',
+    dx:+(d.dx||0),dy:+(d.dy||0),tilt:+(d.tilt||0),
     geomLout:d.geomLout,geomWout:d.geomWout,geomLin:d.geomLin,geomWin:d.geomWin,
     N:d.N,gap:d.gap,freq:d.freq,tf:d.tf,ta:d.ta,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,timD:d.timD,timL:d.timL,aluType:d.aluType,ferOn:d.ferOn,aluOn:d.aluOn,timOn:d.timOn,insOn:d.insOn,shellOn:d.shellOn,ferShape:d.ferShape,ferMode:d.ferMode,ferR:d.ferR,
     ins:Math.max(0.01,d.ins),tim:Math.max(0.01,d.tim),ferMu:d.mu0,aluSig:d.aluSig,coilH:d.coilH,tile:d.tile,gapTile:d.gapTile,
@@ -5740,12 +5744,23 @@ async function startSolve3d(){
     st.className='stat'; st.textContent='DDQ 3D 长边需 ≥350 mm（当前 '+d.ddL+' mm）：中央开口不足，请放大长边后重试';
     return;
   }
+  const offMm=Math.hypot(+(d.dx||0), +(d.dy||0)), tiltDeg=+(d.tilt||0);
+  const geomUnv=offMm>1e-6||tiltDeg>1e-6;
+  if(geomUnv){
+    const go=window.confirm('当前 3D 只建“额定对中”模型：\n'+
+      'X 偏移 '+(+(d.dx||0)).toFixed(1)+' mm / Y 偏移 '+(+(d.dy||0)).toFixed(1)+' mm / 倾斜 '+tiltDeg.toFixed(1)+'°\n'+
+      '这些偏移/倾斜不会进入 AEDT。结果只代表对中工况，抗偏移/倾斜指标将标 NOT_VERIFIED。\n\n继续求解？');
+    if(!go){
+      st.className='stat'; st.textContent='已取消 3D：偏移/倾斜未建模（NOT_VERIFIED）；先把 dx/dy/tilt 归零再求解，或补真建偏移/倾斜模型';
+      return;
+    }
+  }
   job3d='posting'; job3dT0=Date.now(); job3dFails=0;
   showAedtModel(null);
   setSimLock(true);
   update3dBtn();
-  st.className='stat busy'; st.textContent='● 3D 任务提交中…';
-  setStatusBar('3D 任务提交中…','');
+  st.className='stat busy'; st.textContent='● 3D 任务提交中…'+(geomUnv?'（额定对中；偏移/倾斜未建模）':'');
+  setStatusBar('3D 任务提交中…'+(geomUnv?' · 额定对中，偏移/倾斜 NOT_VERIFIED':''),'');
   state.fem3dInputs=d;
   try{
     const r=await fetch(API+'/solve3d',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -5755,7 +5770,7 @@ async function startSolve3d(){
     job3d=j.id;
     setStatusBar('3D 求解中 · '+job3d,'');
     setSolve2DDisabled(true);
-    simStart('ANSYS 3D 求解中','实体绕组 · 涡流场 · 可中止',0,
+    simStart('ANSYS 3D 求解中',geomUnv?'额定对中 · 偏移/倾斜未建模 · 可中止':'实体绕组 · 涡流场 · 可中止',0,
       {abort:true, expectedMs:360000, flow:(d.side||'both')==='both'||d.side==='compare'});
     poll3d();
   }catch(e){
@@ -6141,11 +6156,12 @@ function render3d(r){
   const sideCn=side==='tx'?'TX 单侧':side==='rx'?'RX 单侧':'TX+RX';
   const leadCorr=r.lead_corr!=null?+r.lead_corr:(r.lead_L!=null&&state.last?r.lead_L*state.last.N*state.last.N:null);
   const d0=state.fem3dInputs||state.last||{};
-  const offMm=Math.hypot(+(d0.dx||0), +(d0.dy||0));
-  const tiltDeg=+(d0.tilt||0);
-  const geomUnverified=offMm>1e-6||tiltDeg>1e-6;
+  const gc=r.geometry_coverage||null;
+  const offMm=gc?Math.hypot(+(gc.requested_dx_mm||0), +(gc.requested_dy_mm||0)):Math.hypot(+(d0.dx||0), +(d0.dy||0));
+  const tiltDeg=gc?+(gc.requested_tilt_deg||0):+(d0.tilt||0);
+  const geomUnverified=gc?(gc.offset_tilt_verified!==true):(offMm>1e-6||tiltDeg>1e-6);
   const coverRow=row('3D 几何覆盖',geomUnverified
-    ?'<span style="color:#a05a00">偏移 '+offMm.toFixed(1)+' mm / 倾斜 '+tiltDeg.toFixed(1)+'°：3D 未建模，NOT_VERIFIED</span>'
+    ?'<span style="color:#a05a00">请求偏移 '+offMm.toFixed(1)+' mm / 倾斜 '+tiltDeg.toFixed(1)+'°：AEDT 仅建额定对中，NOT_VERIFIED</span>'
     :'额定对中（dx=dy=0，tilt=0）');
   const mos=Array.isArray(r.model_objects)?r.model_objects:[];
   const iopB=Math.max(+(d0.workPoint&&d0.workPoint.iTx)||0,+(d0.workPoint&&d0.workPoint.iRx)||0);
