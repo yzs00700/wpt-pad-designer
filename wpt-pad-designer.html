@@ -5480,7 +5480,9 @@ async function startThermal(d, src){
     meshType:meshType,fullModel:fullModel?1:0,contactR:+($('contactR')?$('contactR').value:0),contactRSource:state.contactRSource||'equiv',
     radiation:radiation?1:0,ambient:d.amb,label:'live_'+src.toLowerCase()};
   setSimLock(true);
-  simStart('Icepak 温度筛查',(fullModel?'TX+RX 全模型':'单侧半模型')+' · 网格 '+meshType+(radiation?' · 显式辐射':''),0,{abort:true,expectedMs:120000});
+  const flowFx=fullModel&&((d.side||'both')==='both'||d.side==='compare');
+  simStart('Icepak 温度筛查',(fullModel?'TX+RX 全模型':'单侧半模型')+' · 网格 '+meshType+(radiation?' · 显式辐射':''),0,
+    {abort:true,expectedMs:120000,flow:flowFx});
   const st=$('thermalStat');
   if(st){ st.className='stat busy'; st.textContent='● Icepak 温度筛查提交中…'; }
   try{

@@ -199,7 +199,8 @@
 - [x] PDF 双 2D+3D / 仅 2D、附A/附B、新窗口
 - [x] WebGL 降级
 - [x] Icepak 求解器修复 + 单侧半模型 33.5/35.7 °C
-- [x] Icepak TX+RX 全模型作业：`j3t_113338_2`，最高 43.87 °C，温度场图已导出
+- [x] Icepak TX+RX 全模型作业：`j3t_113338_2` / 自动图 `j3t_132426_1`，最高 43.87 °C
+- [x] Icepak 温度场图自动导出并回传 `image_url`（worker 内完成）
 - [x] Maxwell → Icepak 损耗自动映射
 - [x] GitHub/Gitee 发布与 `sync.ps1` 双推
 - [ ] 完整热签核：k(T)/cp(T)、接触热阻实测、样机温度点
@@ -209,7 +210,8 @@
 - [ ] 样机温升 / Rac/Q / EMC 实测
 - [x] 4K 实机目视复核（Edge 3840×2160）
 - [ ] PDF 在 Firefox/Safari 的兼容性
-- [x] CI 自动回归（`python wpt_ci.py`，12 项通过；GitHub Actions 未接）
+- [x] 本地 CI 自动回归（`python wpt_ci.py`，12 项通过）
+- [ ] GitHub Actions 托管运行（当前 token 缺 `workflow` scope，未接入）
 
 
 ## 2026-11-30 ????

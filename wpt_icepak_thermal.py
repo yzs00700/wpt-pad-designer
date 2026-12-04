@@ -17,7 +17,38 @@ import time
 from ansys.aedt.core import Icepak
 
 OUT = os.path.join(os.environ.get("TEMP", r"E:\Personal\Temp"), "wpt_sim", "icepak")
+AUDIT_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "simulation_outputs")
 os.makedirs(OUT, exist_ok=True)
+os.makedirs(AUDIT_OUT, exist_ok=True)
+
+
+def export_temperature_image(ipk, objects, setup_name, label):
+    """Export a temperature field image from the same Icepak project.
+
+    Returns (image_url, local_path, error). image_url is served by wpt_bridge
+    through /artifacts/<case>/thermal_hotspot.png.
+    """
+    if not objects:
+        return None, None, "no temperature objects"
+    names = [getattr(o, "name", str(o)) for o in objects]
+    case_id = "thermal_%s_%s" % (label, time.strftime("%H%M%S"))
+    out_dir = os.path.join(AUDIT_OUT, case_id)
+    os.makedirs(out_dir, exist_ok=True)
+    out_path = os.path.join(out_dir, "thermal_hotspot.png")
+    try:
+        plot = ipk.post.create_fieldplot_surface(
+            assignment=names, quantity="Temperature", setup=setup_name,
+            plot_name="Temperature_Hotspot")
+        ok = ipk.post.export_field_jpg(
+            out_path, getattr(plot, "name", "Temperature_Hotspot"), "Temperature",
+            orientation="isometric", width=1600, height=1000,
+            display_wireframe=False, selections=names, show_axis=True,
+            show_grid=False, show_ruler=False, show_region="Default")
+        if ok and os.path.isfile(out_path) and os.path.getsize(out_path) > 1000:
+            return "/artifacts/%s/thermal_hotspot.png" % case_id, out_path, None
+        return None, None, "export_field_jpg returned empty"
+    except Exception as exc:  # noqa: BLE001
+        return None, None, "%s: %s" % (type(exc).__name__, str(exc)[:240])
 
 GEOM = {
     "OD": 250.0, "ID": 120.0, "Dfer": 300.0, "DferL": 300.0,
@@ -229,6 +260,12 @@ def solve_case(label, core_total_w):
         result["plausible"] = bool(AMBIENT_C - 5 <= hottest <= 200)
         if not result["plausible"]:
             result["warning"] = "温度超出合理筛查范围，HTC/边界仍未生效，不得作为热结论"
+        img_url, img_path, img_err = export_temperature_image(
+            ipk, [coil, ferrite, alu], setup_name, label)
+        result["image_url"] = img_url
+        result["image_path"] = img_path
+        if img_err:
+            result["image_error"] = img_err
         ipk.save_project()
         return result
     finally:
@@ -369,6 +406,13 @@ def solve_case_full(label, core_total_w):
         }
         result["hottest_C"] = max(result["coil_max_C"], result["ferrite_max_C"], result["aluminum_max_C"])
         result["plausible"] = bool(AMBIENT_C - 5 <= result["hottest_C"] <= 200)
+        img_url, img_path, img_err = export_temperature_image(
+            ipk, [coil_tx, coil_rx, fer_tx, fer_rx, alu_tx, alu_rx],
+            setup_name, label)
+        result["image_url"] = img_url
+        result["image_path"] = img_path
+        if img_err:
+            result["image_error"] = img_err
         ipk.save_project()
         return result
     finally:

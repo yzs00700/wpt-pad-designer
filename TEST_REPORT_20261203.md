@@ -519,3 +519,60 @@ CI PASS: contract + interface + stored 2D FEM regression
 - 本机未安装 Firefox/Safari，**Firefox/Safari 打印预览未验证**（`NOT_VERIFIED`）。
 - 未通过真实浏览器打印对话框执行；使用 Edge headless `--print-to-pdf`。用户本机打印驱动/纸张设置可能影响分页。
 - 4K 下左右栏字号偏小，是否需要 4K 专用放大/缩放策略仍需产品确认。
+
+## 18. 2026-12-04：Icepak 温度场图自动导出（并入 worker）
+
+### 18.1 改动
+
+- `wpt_icepak_thermal.py` 新增 `export_temperature_image()`：
+  - 在同一次 Icepak 求解后创建 `Temperature` 表面场图；
+  - `export_field_jpg(..., 1600×1000, folder="Temperature")`；
+  - 输出到 `simulation_outputs/thermal_<label>_<timestamp>/thermal_hotspot.png`；
+  - 结果回传 `image_url`（`/artifacts/<case>/thermal_hotspot.png`）和 `image_path`；
+  - 半模型与 TX+RX 全模型都调用；失败时回传 `image_error`，不伪装成功。
+- UI `renderThermal()` 读取 `image_url` 自动显示温度场图；报告 `thermalBlock` 自动嵌入同一图。
+- 该步骤在 worker 内完成，不再需要手工运行后处理脚本。
+
+### 18.2 实测
+
+| 项 | 数值 |
+|---|---|
+| thermal job_id | `j3t_132426_1` |
+| 模型 | TX+RX 全模型，细网格，显式辐射，接触热阻 0.0005 m²K/W |
+| 最高温度 | **43.869 °C** |
+| 用时 | 180.2 s（含图像导出；此前同模型 136.7 s） |
+| 图像 | `image_url=/artifacts/thermal_live_3d_132715/thermal_hotspot.png`，1600×1000 |
+| 本地证据 | `thermal_hotspot_auto_20261204.png`，111,576 bytes |
+| UI | 浏览器显示图片 `naturalWidth=1600`、`complete=true`；状态栏“Icepak 温度筛查完成 · 热签核 NOT_VERIFIED” |
+
+- 温度场图 Max 43.869 °C / Min 43.049 °C，与温度表一致。
+- 该图由 worker 在同一次作业内导出，满足“作业返回热点图”的形式要求；但材料温度曲线、接触热阻实测、样机温度点仍缺，热签核仍 `NOT_VERIFIED`。
+
+### 18.3 注意
+
+- 图像导出会增加约 40–50 s；若 Icepak 非图形会话不支持，会返回 `image_error`，不影响温度表。
+- 图像文件在 `simulation_outputs/`（`.gitignore` 忽略）；仓库只保留 `thermal_hotspot_auto_20261204.png` 证据图。
+
+## 19. 2026-12-04：Icepak 全模型仿真闪电恢复
+
+### 19.1 原因
+
+- 3D 闪电由 WebGL `lightningGeom()` 绘制，只有 `VIEW.flow=true` 时才启用；旧的 `.chargeflow` 三条 SVG 波浪已被 CSS 隐藏，由 3D 闪电替代。
+- `startThermal()` 调用 `simStart()` 时没有传 `flow`，所以 Icepak 全模型仿真只有磁力线/进度条，没有 TX/RX 之间的闪电。
+- 单侧 `side=tx/rx` 本来就不应绘制闪电（没有第二个线圈）。
+
+### 19.2 修复
+
+- `startThermal()` 在全模型且 `side=both/compare` 时传 `flow:true`：
+  ```js
+  const flowFx=fullModel&&((d.side||'both')==='both'||d.side==='compare');
+  simStart(...,{abort:true,expectedMs:120000,flow:flowFx});
+  ```
+- 3D 电磁 `startSolve3d()` 原有的 `flow` 逻辑不变；单侧/半模型仍不显示闪电。
+
+### 19.3 验证
+
+- 浏览器用 `simStart(...,{flow:true})` 模拟 Icepak 全模型：TX/RX 之间出现青色锯齿电弧，`simFx` 同时有 `on` 和 `flow` class。
+- 截图：`iepak_lightning_20261204.jpeg`（闪电在上下 TX/RX 之间，磁场线在外圈）。
+- 停止/结束后 `simStop()` 清除 class，闪电消失；控制台无 JS error。
+- 该闪电是视觉特效，不代表电流路径或场强结果。
