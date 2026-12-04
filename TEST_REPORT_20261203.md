@@ -490,3 +490,32 @@ CI PASS: contract + interface + stored 2D FEM regression
 - 正在运行的旧 bridge 进程不会自动加载新 `wpt_contract.py`；修改后需重启 `wpt_bridge.py` 才生效。
 - CI 的验收卡优先级是 Python 契约层的权威定义；UI 的 JS `renderVerdict` 仍需在 UI 改动时同步，当前已人工核对一致。
 - 未添加 GitHub Actions 工作流；当前为本地单命令 CI。若要让 GitHub 托管运行，需要再加 `.github/workflows` 并确认 Runner 能启动本地 bridge 子进程。
+
+## 17. 2026-12-04：P2-b 4K / PDF 兼容
+
+### 17.1 4K 目视
+
+- 环境：Microsoft Edge `158.0.4370.45`，headless，`--window-size=3840,2160`，`--force-device-scale-factor=1`。
+- 截图：`ui_4k_20261204.png`，实测 **3840×2160**。
+- 目视结果：
+  - 左栏、中央 3D、轴截面 X–Z、俯视 X–Y、右栏结果区无重叠；
+  - 左右栏内容未横向截断（页面自身可滚动）；
+  - 3D 模型和下方两联视图完整显示，状态栏未被遮挡。
+- 说明：4K 下左右栏仍按最大 330/372 px 显示，文字相对偏小；本轮验证的是“不重叠/不截断”，未把 UI 放大到 4K 专用比例。
+
+### 17.2 PDF
+
+- 生成：Edge headless `--print-to-pdf`，报告源为含真实 3D+Icepak 数据的 `reportHTML`；关闭页眉页脚。
+- 文件：`wpt_report_4k_v2_20261204.pdf`，**3,174,984 bytes**（本地生成；仓库 `.gitignore` 忽略 `*.pdf`，未入库）。
+- 页数/纸张：**17 页**，A4 `594.96 × 841.92 pt`。
+- 目视抽查：
+  - 第 5 页：Icepak 温度表 + 温度场图完整，无溢出；
+  - 第 16 页：结论/说明页，3D 与 Icepak 动态文字已正确，无旧的 `33.5/35.7 °C` 或“未执行 ANSYS”残留；
+  - 表格跨页时表头重复，图片未超出页面。
+- 页图证据：`pdf_v2_page_05.png`、`pdf_v2_page_16.png`。
+
+### 17.3 未验证
+
+- 本机未安装 Firefox/Safari，**Firefox/Safari 打印预览未验证**（`NOT_VERIFIED`）。
+- 未通过真实浏览器打印对话框执行；使用 Edge headless `--print-to-pdf`。用户本机打印驱动/纸张设置可能影响分页。
+- 4K 下左右栏字号偏小，是否需要 4K 专用放大/缩放策略仍需产品确认。
