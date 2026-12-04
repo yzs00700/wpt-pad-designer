@@ -31,6 +31,8 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote
 
+from wpt_contract import validate_3d_payload
+
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
@@ -1254,6 +1256,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": True, "id": jid, "status": "queued"})
 
         if path == "/solve3d":
+            contract_errors = validate_3d_payload(q)
+            if contract_errors:
+                return self._json({"error": "3D payload 合同错误: " + "; ".join(contract_errors),
+                                   "errors": contract_errors}, 400)
             with JOB_LOCK:
                 if JOB_ACTIVE or LOCK.locked():
                     return self._json({"error": "已有求解任务在运行，请等它完成"}, 409)

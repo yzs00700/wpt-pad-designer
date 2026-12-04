@@ -453,3 +453,40 @@ $env:WPT_DDQ_ONELOBE='1'; $env:WPT_DDQ_NOQ='1'
 - 国产等价材料的具体牌号/厂家尚未录入；当前只显示“未验证”，不能自动替换。
 - 3C94 / SMC / 非晶 / 纳米晶 / NiZn 的厂家 Pv 曲线仍缺，铁损相关结论保持 `NOT_VERIFIED`。
 - 本项只完成 UI/数据展示与来源统一，不改变求解模型；材料数据是否可签核取决于厂家曲线与实测。
+
+## 16. 2026-12-04：P2-a CI（无 AEDT 契约/接口测试）
+
+### 16.1 新增
+
+- `wpt_contract.py`：无 AEDT 的共享契约层，提供：
+  - `validate_3d_payload()`：shape/side/N/gap/freq、圆形 OD/ID、矩形外尺寸、方形等边、DD 暂停拦截；
+  - `validate_thermal_payload()`：热请求最小字段检查；
+  - `verdict_status()` / `vc_cn()`：验收卡状态优先级 `FAIL > NOT_VERIFIED > WARN > PASS` 与中文映射。
+- `wpt_bridge.py`：`/solve3d` 在创建 job 之前调用 `validate_3d_payload()`；非法 payload 返回 HTTP 400 + `errors`，DD 系列请求被桥接层拒绝（与 `DD_PAUSED=true` 一致）。
+- `tests/test_wpt_ci.py`：12 个无 AEDT 测试：
+  - `wpt_regression.py` 的 4 个存档工况与包络；
+  - 验收状态优先级/中文映射；
+  - 圆形/矩形/方形 payload 契约、非法数字、DD 暂停；
+  - 热 payload 契约；
+  - 真实启动一个测试 bridge 子进程（独立端口），验证 `/health`、非法 `/solve3d` 返回 400、DD `/solve3d` 返回 400，不创建 job。
+- `wpt_ci.py`：一条命令跑完 `unittest` + `wpt_regression.py`，失败返回非零。
+
+### 16.2 实测输出
+
+```text
+$ python wpt_ci.py
+Ran 12 tests in 0.779s
+OK
+wpt_regression.py: 4 cases × 4 indicators, 全部通过
+CI PASS: contract + interface + stored 2D FEM regression
+```
+
+- 回归工况：`base_tf3`、`base_tf5`、`gap20`、`gap50`；16 行指标全部在包络内。
+- 接口测试使用临时端口，不占用 `8765`，不启动 AEDT，不创建 3D/热 job。
+- 该 CI 不覆盖 AEDT 求解、3D 回归和 Icepak；后者仍由 `wpt_3d_regression.py --check`、AEDT job 日志和 `TEST_REPORT` 第 10/14 节提供证据。
+
+### 16.3 注意
+
+- 正在运行的旧 bridge 进程不会自动加载新 `wpt_contract.py`；修改后需重启 `wpt_bridge.py` 才生效。
+- CI 的验收卡优先级是 Python 契约层的权威定义；UI 的 JS `renderVerdict` 仍需在 UI 改动时同步，当前已人工核对一致。
+- 未添加 GitHub Actions 工作流；当前为本地单命令 CI。若要让 GitHub 托管运行，需要再加 `.github/workflows` 并确认 Runner 能启动本地 bridge 子进程。
