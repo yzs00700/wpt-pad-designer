@@ -1,8 +1,8 @@
-# WPT Pad scheduled chain smoke test (daily, default 12:00).
+# WPT Pad scheduled chain smoke test (daily, default 13:30).
 # Starts the AEDT bridge if needed, checks stored evidence, re-runs the two 2D
 # cases, writes a timestamped log, and stops the bridge it started.
 # Schedule with Windows Task Scheduler:
-#   schtasks /Create /SC DAILY /ST 12:00 /TN "WPT Pad Chain" /TR ^
+#   schtasks /Create /SC DAILY /ST 13:30 /TN "WPT Pad Chain" /TR ^
 #     "powershell -NoProfile -ExecutionPolicy Bypass -File E:\Personal\Documents\Trae-CN\default\run_chain_nightly.ps1" /F
 param([string]$Bridge = "http://127.0.0.1:8765")
 $ErrorActionPreference = "Stop"

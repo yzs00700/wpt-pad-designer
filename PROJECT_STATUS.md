@@ -132,7 +132,7 @@
 | P1 | 拼块磁板 3D 拼缝 | 3D 磁板按整块建模，L/k 相对实际拼块偏高 |
 | P2 | 样机与实测 | 无物理样机、温升、Rac/Q、EMC/ICNIRP 实测 |
 | P2 | 4K 结果栏密度 | 4K 已目视通过，但左右结果栏偏窄、文字密集；需布局优化 |
-| P2 | CI/自动化 | 本地 CI 68 项 unittest + 2D/3D/链路检查通过；`WPT Pad Chain` 每日 12:00 已实跑；GitHub Actions 托管仍缺 `workflow` scope |
+| P2 | CI/自动化 | 本地 CI 68 项 unittest + 2D/3D/链路检查通过；`WPT Pad Chain` 每日 13:30 已实跑；GitHub Actions 托管仍缺 `workflow` scope |
 | P2 | 文档/编码 | `PROJECT_STATUS` 旧段落自相矛盾，2026-11-30 附录编码损坏；需按主计划统一口径 |
 | P3 | 安装包/一键环境 | 桥接必须用 AEDT CPython 启动；无打包安装器 |
 | P3 | 多语言/主题 | 非本轮目标 |
@@ -261,7 +261,7 @@
 - 真实 Icepak job：零值 `j3t_092131_3`、负环境 `j3t_094024_2`、逐层关闭 `j3t_094223_3`/`j3t_094632_4`/`j3t_094837_5`/`j3t_095048_6`、低/高风量 `j3t_091109_1`/`j3t_091840_2`、双端口 `j3t_093218_1`/`j3t_092818_1`。
 - 测试：`python -m unittest discover -s tests -v` 68 项 OK；`python wpt_ci.py` 通过（含 3D 与链路 `--check`）。
 - P1-1/TH-04：方/矩形改为实体方环；Maxwell TX `j3d_102300_1`/`j3d_102826_2`，Icepak `j3t_100820_9`/`j3t_101026_10`，同尺寸 250×250 / 300×200；证据 `validation_thermal_geometry_20261207.json`。
-- P1-4：补真实 2D gap30/gap20（72.60/85.93 µH）与 3D/热链路哈希；`wpt_chain_regression.py --run-2d` 重跑偏差 0.0%；计划任务 `WPT Pad Chain` 已注册并实跑（`LastTaskResult=0`，每日 12:00，下次 2026-12-07 12:00）；证据 `validation_chain_20261207.json`。3D 为 TX 单侧非图形，无场图；链路判定 DONE。
+- P1-4：补真实 2D gap30/gap20（72.60/85.93 µH）与 3D/热链路哈希；`wpt_chain_regression.py --run-2d` 重跑偏差 0.0%；计划任务 `WPT Pad Chain` 已注册并实跑（`LastTaskResult=0`，每日 13:30，下次 2026-12-07 13:30）；证据 `validation_chain_20261207.json`。3D 为 TX 单侧非图形，无场图；链路判定 DONE。
 - 证据：`THERMAL_P0_P1_EVIDENCE_20261207.md` + `simulation_outputs/thermal_p0_20261207/`（含 `manifest_sha256.json`）。
 - 热签核仍 `NOT_VERIFIED`：HTC 未标定、接触热阻为等效值、缺 k(T)/cp(T)、样机温度点与网格无关性。
 
