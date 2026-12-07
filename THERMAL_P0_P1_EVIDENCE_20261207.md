@@ -19,17 +19,20 @@
 | `tests/test_wpt_page_contract.py` | 6 项：页面 payload、层开关、HTC 状态栏、热几何字段、`location.origin` |
 | `tests/test_wpt_ci.py` | 增补 3D/热 NaN/Inf/负数/尺寸、两端口 400、Origin 动态端口 |
 | `tests/test_wpt_geometry_evidence.py` | 3 项：热/电磁 job 完成、方/矩形环、同源尺寸对照 |
+| `tests/test_wpt_chain_regression.py` | 1 项：链路检查器通过 |
 | `tests/test_wpt_chain_evidence.py` | 3 项：2D 数值范围、3D 收敛、热对象/HTC 状态 |
+| `wpt_chain_regression.py` | `--check` 校验链路证据；`--run-2d` 重跑两条 2D 并做 5% 容差对比 |
+| `run_chain_nightly.ps1` | 夜间冒烟脚本模板（计划任务需本机启用） |
 | `validation_chain_20261207.json` | 2D/3D/热真实链路、输入输出 SHA256、job_id |
 
 验证命令与结果：
 
 ```text
 python -m unittest discover -s tests -v
-Ran 67 tests ... OK
+Ran 68 tests ... OK
 
 python wpt_ci.py
-CI PASS: contract + interface + stored 2D/3D regression
+CI PASS: contract + interface + stored 2D/3D + chain evidence
 ```
 
 证据：`simulation_outputs/thermal_p0_20261207/unittest_all3.log`、`contract_green.log`、`port_green.log`、`wpt_ci_p11.log`、`validation_thermal_geometry_20261207.json`、`validation_chain_20261207.json`。
@@ -142,14 +145,15 @@ POST /solve3d {"freq": NaN, ...}               -> 400
 | 热矩形 | `j3t_101026_10` | 36.411 °C；10 对象 | `as-drawn-shape`，HTC `NOT_VERIFIED` |
 
 - 证据文件：`validation_chain_20261207.json`（含输入/输出 SHA256）；测试：`tests/test_wpt_chain_evidence.py`。
-- `wpt_ci.py` 已把 3D `--check` 纳入 CI。
-- 仍为 `PARTIAL`：没有夜间自动重跑；3D 为 TX 单侧且非图形（无 M/k/场图）；2D 已覆盖 gap30/gap20 两条。
+- 可重复检查：`wpt_chain_regression.py --check`；`--run-2d` 于 2026-12-07 重跑两条 2D，L/M/k 偏差均为 0.0%，日志 `simulation_outputs/chain_run_20261207_104755.json`。
+- `wpt_ci.py` 已把 3D `--check` 与链路 `--check` 纳入 CI；`run_chain_nightly.ps1` 为夜间任务模板。
+- 仍为 `PARTIAL`：夜间计划任务未启用；3D 为 TX 单侧且非图形（无 M/k/场图）。
 
 ## 8. 仍未完成 / 不得写成签核
 
 | 项 | 状态 | 原因 |
 |---|---|---|
-| `P1-4` 回归补物理路径 | `PARTIAL` | 2D 两条 + 3D/热真实链路与哈希已存；夜间自动重跑、3D 图形/场图未接 |
+| `P1-4` 回归补物理路径 | `PARTIAL` | 2D 两条 + 3D/热真实链路、哈希与 `--check` 已存；`--run-2d` 重复性 0.0%；夜间计划任务未启用、3D 场图未接 |
 | 完整热签核 | `NOT_VERIFIED` | HTC 未标定；接触热阻 0.0005 m²K/W 为等效值；缺 `k(T)/cp(T)`、样机温度点、网格无关性 |
 | 页面提交 | 未提交 | `wpt-pad-designer.html` 含用户此前未提交改动；本轮不把整文件提交，避免混入用户工作 |
 
