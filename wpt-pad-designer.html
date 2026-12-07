@@ -4130,7 +4130,31 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     return p;
   }
 
-  global.WPTThermalPayload = { build: build, losses: losses, build3d: build3d };
+  function solve2d(d, itx, irx, ptx, prx, extra, opts) {
+    d = d || {};
+    extra = extra || {};
+    opts = opts || {};
+    return Object.assign({
+      OD: d.OD, ID: d.ID, N: d.N, gap: d.gap, freq: d.freq, tf: d.tf, ta: d.ta, P: d.P,
+      Dfer: d.Dfer, DferL: d.DferL, Dalu: d.Dalu, DaluL: d.DaluL,
+      timD: d.timD, timL: d.timL, aluType: d.aluType,
+      ferMu: d.mu0, ferName: d.ferName, shape: d.shape,
+      ferShape: d.ferShape, ferMode: d.ferMode, ferR: d.ferR,
+      tile: d.tile, gapTile: d.gapTile, coilH: d.coilH, aluSig: d.aluSig,
+      ins: Math.max(0.01, d.ins), tim: Math.max(0.01, d.tim),
+      dx: d.dx, dy: d.dy, delta: d.delta,
+      litzN: d.nStr, litzD: d.litzD, litzTwist: d.litzTwist, litzFill: d.litzFill,
+      turnIns: d.turnIns, explicitTurns: d.explicitTurns,
+      lead_mm: d.leadLen, leadExit: d.leadExit,
+      I_tx: itx, I_rx: irx, phase_tx: ptx, phase_rx: prx,
+      aluName: d.aluName, L0: d.L, M0: d.M, k0: d.k,
+      projectName: opts.projectName || 'WPT'
+    }, extra);
+  }
+
+  global.WPTThermalPayload = {
+    build: build, losses: losses, build3d: build3d, solve2d: solve2d
+  };
 })(window);
 </script>
 <!-- WPT_PAYLOAD_END -->
@@ -6012,12 +6036,8 @@ function updateViewCards(){
     +(src!=='解析'?'<br>主值口径：ANSYS Maxwell '+src:'');
 }
 function solvePayload(d,itx,irx,ptx,prx,extra){
-  return Object.assign({OD:d.OD,ID:d.ID,N:d.N,gap:d.gap,freq:d.freq,tf:d.tf,ta:d.ta,P:d.P,
-    Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,timD:d.timD,timL:d.timL,aluType:d.aluType,ferMu:d.mu0,ferName:d.ferName,shape:d.shape,ferShape:d.ferShape,ferMode:d.ferMode,ferR:d.ferR,
-    tile:d.tile,gapTile:d.gapTile,coilH:d.coilH,aluSig:d.aluSig,ins:Math.max(0.01,d.ins),tim:Math.max(0.01,d.tim),dx:d.dx,dy:d.dy,delta:d.delta,
-    litzN:d.nStr,litzD:d.litzD,litzTwist:d.litzTwist,litzFill:d.litzFill,turnIns:d.turnIns,explicitTurns:d.explicitTurns,lead_mm:d.leadLen,leadExit:d.leadExit,
-    I_tx:itx,I_rx:irx,phase_tx:ptx,phase_rx:prx,aluName:d.aluName,L0:d.L,M0:d.M,k0:d.k,
-    projectName:($('projName').value||'WPT').trim()},extra||{});
+  return WPTThermalPayload.solve2d(d,itx,irx,ptx,prx,extra,{
+    projectName:($('projName').value||'WPT').trim()});
 }
 async function startSolve(){
   const d=state.last, st=$('astat');
