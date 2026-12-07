@@ -14,7 +14,7 @@
 | `wpt_contract.py` | 3D 数值先 `isfinite`；热 payload 复用 `build_thermal_spec`；非法值返回结构化错误 |
 | `wpt_bridge.py` | `/thermal` 先做契约检查再建 job；Origin 白名单按实际监听端口生成；日志补风冷/层开关 |
 | `wpt_ci.py` | 除 unittest + 2D 回归外，新增 3D `--check`、链路 `--check`、UI payload 一致性 |
-| `wpt-payload.js` | 2D/3D/热 payload、`thermalLosses`、`thermalPredicted`、热校准点/状态纯计算（无 DOM/全局状态） |
+| `wpt-payload.js` | 2D/3D/热 payload、`thermalLosses`、`thermalPredicted`、热校准、`coreLossPv` 纯计算（无 DOM/全局状态） |
 | `build_payload.py` | 将 `wpt-payload.js` 内联进 HTML；`--check` 核对源与产物一致 |
 | `wpt_thermal_spec.py` | 19 项：零值、层开关独立性、风冷、板/散热器、NaN/Inf、快照 |
 | `tests/test_wpt_icepak_payload.py` | 10 项：solver 接线、0 值、层开关、低/高风量、全模型分派、圆/方/矩形几何、证据字段 |

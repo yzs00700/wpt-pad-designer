@@ -162,8 +162,38 @@
     return { tone: 'warn', text: '已导入 ' + points.length + ' 点样机温度；' + bits.join('；') + ' · 热签核 NOT_VERIFIED' };
   }
 
+  function coreLossPv(FM, f, B_T, T) {
+    var s = FM && FM.steinmetz;
+    var B = Math.max(B_T || 1e-4, 1e-4);
+    var pv;
+    if (s && s.k_kW_m3) {
+      pv = (+s.k_kW_m3) * Math.pow(f / 1e5, s.alpha || 1.6) * Math.pow(B / 0.2, s.beta || 2.4);
+    } else {
+      pv = 300 * Math.pow(f / 1e5, 1.6) * Math.pow(B / 0.2, 2.4) * (FM && FM.loss ? FM.loss : 1);
+    }
+    if (FM && Array.isArray(FM.pv_temp) && FM.pv_temp.length >= 2) {
+      var pts = FM.pv_temp.slice().sort(function (a, b) { return a[0] - b[0]; });
+      var tt = Math.max(pts[0][0], Math.min(pts[pts.length - 1][0], T == null ? 100 : T));
+      var a = pts[0], b = pts[pts.length - 1];
+      for (var i = 0; i < pts.length - 1; i++) {
+        if (tt >= pts[i][0] && tt <= pts[i + 1][0]) { a = pts[i]; b = pts[i + 1]; break; }
+      }
+      var fT = b[0] === a[0] ? 1 : (a[1] + (b[1] - a[1]) * (tt - a[0]) / (b[0] - a[0]));
+      var f100 = (function () {
+        var a2 = pts[0], b2 = pts[pts.length - 1];
+        for (var j = 0; j < pts.length - 1; j++) {
+          if (100 >= pts[j][0] && 100 <= pts[j + 1][0]) { a2 = pts[j]; b2 = pts[j + 1]; break; }
+        }
+        return b2[0] === a2[0] ? 1 : (a2[1] + (b2[1] - a2[1]) * (100 - a2[0]) / (b2[0] - a2[0]));
+      })();
+      if (f100 > 0) pv *= fT / f100;
+    }
+    return pv;
+  }
+
   global.WPTThermalPayload = {
     build: build, losses: losses, build3d: build3d, solve2d: solve2d,
-    predicted: predicted, calPoints: calPoints, calStatus: calStatus
+    predicted: predicted, calPoints: calPoints, calStatus: calStatus,
+    coreLossPv: coreLossPv
   };
 })(window);

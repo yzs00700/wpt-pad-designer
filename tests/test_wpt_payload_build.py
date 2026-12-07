@@ -27,6 +27,7 @@ class PayloadBuildTests(unittest.TestCase):
         self.assertIn("WPTThermalPayload.predicted(part,r)", HTML)
         self.assertIn("WPTThermalPayload.calPoints", HTML)
         self.assertIn("WPTThermalPayload.calStatus", HTML)
+        self.assertIn("WPTThermalPayload.coreLossPv(FM,f,B_T,T)", HTML)
         self.assertIn("global.WPTThermalPayload", HTML)
 
     def test_builder_keeps_required_keys(self):
@@ -38,7 +39,8 @@ class PayloadBuildTests(unittest.TestCase):
                     "function losses", "function build3d", "core_loss_total_range_W",
                     "regionMode", "function solve2d", "projectName",
                     "function predicted", "ferrite_tx_max_C",
-                    "function calPoints", "function calStatus", "热签核 NOT_VERIFIED"):
+                    "function calPoints", "function calStatus", "热签核 NOT_VERIFIED",
+                    "function coreLossPv", "pv_temp"):
             self.assertIn(key, src, key)
 
 
