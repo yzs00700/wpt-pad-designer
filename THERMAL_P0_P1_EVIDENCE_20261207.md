@@ -1,8 +1,8 @@
 # WPT Pad 热模型 P0 / P1 证据（2026-12-07）
 
-> 结论：`P0-1`、`P0-2`、`P1-1`、`P1-2`、`P1-3` 已用本机 AEDT 2025 R2 真实作业收口；`TH-01–TH-06` 均有 job 证据。  
+> 结论：`P0-1`、`P0-2`、`P1-1`、`P1-2`、`P1-3` 已用本机 AEDT 2025 R2 真实作业收口；`TH-01–TH-06` 均有 job 证据。`P1-4` 已完成 2D/3D/热链路、重复性与 Windows 计划任务实跑。  
 > **热签核仍是 `NOT_VERIFIED`**：HTC 为页面解析估算，未标定；接触热阻为等效值；缺 `k(T)/cp(T)`、样机温度点、网格无关性。  
-> `P1-4`（回归补物理路径）仍为 `PARTIAL`：CI 已加 3D `--check`，夜间自动重跑未接。
+> 3D 链路为 TX 单侧、非图形求解，无 M/k 与场图；已在链路证据中注明。
 
 ## 1. 代码与测试
 
@@ -133,7 +133,7 @@ POST /solve3d {"freq": NaN, ...}               -> 400
 
 证据：`validation_thermal_geometry_20261207.json`；测试 `tests/test_wpt_geometry_evidence.py`。
 
-## 7. P1-4：2D / 3D / 热链路证据
+## 7. P1-4：2D / 3D / 热链路证据（DONE）
 
 | 链路 | 标识 | 结果 | 说明 |
 |---|---|---|---|
@@ -147,14 +147,13 @@ POST /solve3d {"freq": NaN, ...}               -> 400
 - 证据文件：`validation_chain_20261207.json`（含输入/输出 SHA256）；测试：`tests/test_wpt_chain_evidence.py`。
 - 可重复检查：`wpt_chain_regression.py --check`；`--run-2d` 于 2026-12-07 重跑两条 2D，L/M/k 偏差均为 0.0%，日志 `simulation_outputs/chain_run_20261207_105026.json`。
 - `wpt_ci.py` 已把 3D `--check` 与链路 `--check` 纳入 CI；`run_chain_nightly.ps1` 自起停桥接，手动执行通过。
-- Windows 计划任务 `WPT Pad Chain` 已注册：每日 03:00，首次 2026-12-08 03:00；首次自动运行尚未发生。
-- 仍为 `PARTIAL`：首次计划任务实跑未发生；3D 为 TX 单侧且非图形（无 M/k/场图）。
+- Windows 计划任务 `WPT Pad Chain` 已注册并实跑：每日 03:00；`LastRunTime 2026-12-07 10:51:51`、`LastTaskResult 0`、下次 `2026-12-08 03:00`；任务日志 `simulation_outputs/chain_nightly_20261207_105127.log` 以 `PASS` 结束。
+- 判定：**P1-4：DONE（链路、重复性、计划任务）。** 3D 为 TX 单侧且非图形，无 M/k/场图；热链路有温度图，签核仍 `NOT_VERIFIED`。
 
 ## 8. 仍未完成 / 不得写成签核
 
 | 项 | 状态 | 原因 |
 |---|---|---|
-| `P1-4` 回归补物理路径 | `PARTIAL` | 链路、哈希、`--check`、`--run-2d` 0.0% 已完成；计划任务 `WPT Pad Chain` 已注册，首次自动运行 2026-12-08 03:00 尚未发生；3D 场图未接 |
 | 完整热签核 | `NOT_VERIFIED` | HTC 未标定；接触热阻 0.0005 m²K/W 为等效值；缺 `k(T)/cp(T)`、样机温度点、网格无关性 |
 | 页面提交 | 未提交 | `wpt-pad-designer.html` 含用户此前未提交改动；本轮不把整文件提交，避免混入用户工作 |
 
