@@ -19,18 +19,20 @@
 | `tests/test_wpt_page_contract.py` | 6 项：页面 payload、层开关、HTC 状态栏、热几何字段、`location.origin` |
 | `tests/test_wpt_ci.py` | 增补 3D/热 NaN/Inf/负数/尺寸、两端口 400、Origin 动态端口 |
 | `tests/test_wpt_geometry_evidence.py` | 3 项：热/电磁 job 完成、方/矩形环、同源尺寸对照 |
+| `tests/test_wpt_chain_evidence.py` | 3 项：2D 数值范围、3D 收敛、热对象/HTC 状态 |
+| `validation_chain_20261207.json` | 2D/3D/热真实链路、输入输出 SHA256、job_id |
 
 验证命令与结果：
 
 ```text
 python -m unittest discover -s tests -v
-Ran 64 tests ... OK
+Ran 67 tests ... OK
 
 python wpt_ci.py
 CI PASS: contract + interface + stored 2D/3D regression
 ```
 
-证据：`simulation_outputs/thermal_p0_20261207/unittest_all3.log`、`contract_green.log`、`port_green.log`、`wpt_ci_p11.log`、`validation_thermal_geometry_20261207.json`。
+证据：`simulation_outputs/thermal_p0_20261207/unittest_all3.log`、`contract_green.log`、`port_green.log`、`wpt_ci_p11.log`、`validation_thermal_geometry_20261207.json`、`validation_chain_20261207.json`。
 
 ## 2. P0-1 / TH-01 / TH-02：零值与安装状态
 
@@ -128,15 +130,29 @@ POST /solve3d {"freq": NaN, ...}               -> 400
 
 证据：`validation_thermal_geometry_20261207.json`；测试 `tests/test_wpt_geometry_evidence.py`。
 
-## 7. 仍未完成 / 不得写成签核
+## 7. P1-4：2D / 3D / 热链路证据
+
+| 链路 | 标识 | 结果 | 说明 |
+|---|---|---|---|
+| 2D | `p1_chain_2d` | L 72.60 µH / M 51.29 µH / k 0.7065；43.7 s | 同步 `/solve`，无 job_id；以请求 SHA256 标识 |
+| 3D 方形 TX | `j3d_102300_1` | L 58.78 µH；2 passes / Normal Completion | 250×250，非图形，无 M/k |
+| 3D 矩形 TX | `j3d_102826_2` | L 69.91 µH；2 passes / Normal Completion | 300×200，非图形，无 M/k |
+| 热方形 | `j3t_100820_9` | 40.785 °C；10 对象 | `as-drawn-shape`，HTC `NOT_VERIFIED` |
+| 热矩形 | `j3t_101026_10` | 36.411 °C；10 对象 | `as-drawn-shape`，HTC `NOT_VERIFIED` |
+
+- 证据文件：`validation_chain_20261207.json`（含输入/输出 SHA256）；测试：`tests/test_wpt_chain_evidence.py`。
+- `wpt_ci.py` 已把 3D `--check` 纳入 CI。
+- 仍为 `PARTIAL`：没有夜间自动重跑；2D 只跑 1 个圆形工况；3D 为 TX 单侧。
+
+## 8. 仍未完成 / 不得写成签核
 
 | 项 | 状态 | 原因 |
 |---|---|---|
-| `P1-4` 回归补物理路径 | `PARTIAL` | CI 已加 3D `--check`；真实热/几何链路证据已存；夜间自动重跑与 2D 真链路未接 |
+| `P1-4` 回归补物理路径 | `PARTIAL` | 2D/3D/热真实链路与哈希已存；夜间自动重跑、2D 多工况未接 |
 | 完整热签核 | `NOT_VERIFIED` | HTC 未标定；接触热阻 0.0005 m²K/W 为等效值；缺 `k(T)/cp(T)`、样机温度点、网格无关性 |
 | 页面提交 | 未提交 | `wpt-pad-designer.html` 含用户此前未提交改动；本轮不把整文件提交，避免混入用户工作 |
 
-## 8. 复现
+## 9. 复现
 
 ```powershell
 cd 'E:\Personal\Documents\Trae-CN\default'
@@ -146,11 +162,12 @@ python wpt_ci.py
 & 'D:\ANSYS2025R2\ANSYS Inc\v252\AnsysEM\commonfiles\CPython\3_10\winx64\Release\python\python.exe' wpt_bridge.py 8765
 # 另一个终端：按 p0_fan_low.req.json / p0_fan_high.req.json POST /thermal
 # 方/矩形：python run_geometry_actual.py；Maxwell TX：python run_3d_geometry_tx.py
+# 2D 链路：python run_2d_chain.py
 ```
 
-本目录 `thermal_p0_20261207` 保留了请求/结果 JSON、测试日志和 `manifest_sha256.json`；运行脚本在 `E:\Personal\Temp\opencode\wpt-pad-sdd-20261207\`。方/矩形几何证据汇总在仓库根 `validation_thermal_geometry_20261207.json`。
+本目录 `thermal_p0_20261207` 保留了请求/结果 JSON、测试日志和 `manifest_sha256.json`；运行脚本在 `E:\Personal\Temp\opencode\wpt-pad-sdd-20261207\`。方/矩形几何证据汇总在仓库根 `validation_thermal_geometry_20261207.json`；2D/3D/热链路汇总在 `validation_chain_20261207.json`。
 
-## 9. 证据哈希（关键文件）
+## 10. 证据哈希（关键文件）
 
 | 文件 | SHA256 |
 |---|---|
