@@ -21,6 +21,7 @@ class PayloadBuildTests(unittest.TestCase):
         self.assertIn("<!-- WPT_PAYLOAD_START -->", HTML)
         self.assertIn("<!-- WPT_PAYLOAD_END -->", HTML)
         self.assertIn("WPTThermalPayload.build(d,L,{", HTML)
+        self.assertIn("WPTThermalPayload.losses", HTML)
         self.assertIn("global.WPTThermalPayload", HTML)
 
     def test_builder_keeps_required_keys(self):
@@ -28,7 +29,8 @@ class PayloadBuildTests(unittest.TestCase):
         for key in ("loss_coil", "loss_coil_rx", "loss_alu", "loss_fer",
                     "shape", "geomLout", "geomWout", "geomLin", "geomWin",
                     "cool", "fan", "fanQ", "hEff", "htcCalibrated",
-                    "meshType", "fullModel", "contactR", "radiation"):
+                    "meshType", "fullModel", "contactR", "radiation",
+                    "function losses", "core_loss_total_range_W"):
             self.assertIn(key, src, key)
 
 

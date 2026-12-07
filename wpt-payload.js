@@ -38,5 +38,42 @@
     };
   }
 
-  global.WPTThermalPayload = { build: build };
+  function losses(d, opts) {
+    d = d || {};
+    opts = opts || {};
+    var f3 = opts.fem3d, f2 = opts.fem, srcMap = {};
+    var coil, coilRx, alu, fer;
+    if (f2 && f2.stranded_loss_tx != null) {
+      coil = f2.stranded_loss_tx; srcMap.coil = '2D Litz TX';
+    } else {
+      coil = d.Pcu || 0; srcMap.coil = '解析 Pcu';
+    }
+    if (f2 && f2.stranded_loss_rx != null) {
+      coilRx = f2.stranded_loss_rx; srcMap.coilRx = '2D Litz RX';
+    } else {
+      coilRx = coil; srcMap.coilRx = 'TX 对称假设';
+    }
+    if (f3 && f3.alu_loss != null) {
+      alu = f3.alu_loss; srcMap.alu = '3D alu_loss';
+    } else if (f2 && f2.alu_loss_total != null) {
+      alu = f2.alu_loss_total / 2; srcMap.alu = '2D 铝损/2';
+    } else {
+      alu = d.Peddy || 0; srcMap.alu = '解析 Peddy';
+    }
+    if (f2 && Array.isArray(f2.core_loss_total_range_W) && f2.core_loss_total_range_W.length) {
+      fer = (+f2.core_loss_total_range_W[0] + +f2.core_loss_total_range_W[1]) / 4;
+      srcMap.fer = '2D 铁损中值/2';
+    } else {
+      fer = (d.Pcore || 0) / 2; srcMap.fer = '解析 Pcore/2';
+    }
+    return {
+      coil: Math.max(0, +coil || 0),
+      coilRx: Math.max(0, +coilRx || 0),
+      alu: Math.max(0, +alu || 0),
+      fer: Math.max(0, +fer || 0),
+      src: srcMap
+    };
+  }
+
+  global.WPTThermalPayload = { build: build, losses: losses };
 })(window);
