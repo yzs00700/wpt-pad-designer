@@ -259,12 +259,13 @@
 
 - P0-1/P0-2/P1-2/P1-3 收口：新增 `wpt_thermal_spec.py`，`solve_payload` 改为 spec 驱动；层开关/零值/风冷/HTC 来源进入 job 与页面结果。
 - 真实 Icepak job：零值 `j3t_092131_3`、负环境 `j3t_094024_2`、逐层关闭 `j3t_094223_3`/`j3t_094632_4`/`j3t_094837_5`/`j3t_095048_6`、低/高风量 `j3t_091109_1`/`j3t_091840_2`、双端口 `j3t_093218_1`/`j3t_092818_1`。
-- 测试：`python -m unittest discover -s tests -v` 72 项 OK；`python wpt_ci.py` 通过（含 3D 与链路 `--check`）。
+- 测试：`python -m unittest discover -s tests -v` 75 项 OK；`python wpt_ci.py` 通过（含 3D/链路/UI payload 一致性）。
 - P1-1/TH-04：方/矩形改为实体方环；Maxwell TX `j3d_102300_1`/`j3d_102826_2`，Icepak `j3t_100820_9`/`j3t_101026_10`，同尺寸 250×250 / 300×200；证据 `validation_thermal_geometry_20261207.json`。
 - P1-4：补真实 2D gap30/gap20（72.60/85.93 µH）与 3D/热链路哈希；`wpt_chain_regression.py --run-2d` 重跑偏差 0.0%；计划任务 `WPT Pad Chain` 已注册并实跑（`LastTaskResult=0`，每日 12:00，下次 2026-12-07 12:00）；证据 `validation_chain_20261207.json`。3D 为 TX 单侧非图形，无场图；链路判定 DONE。
 - CL-02：三主题实机截图与悬停色已过（`ui_theme_dark/light/tech_20261207.jpeg`）；CL-03 在真实全模型作业 `j3t_111505_1` 运行中完成三主题闪电截图（`ui_lightning_dark/light/tech_20261207.jpeg`；153.6 s、220.36 °C、`plausible=false`，仅视觉证据）；P2-7 三主题/闪电已实机，DD 引线按暂停范围排除（CL-01 仍 PARTIAL）。
 - P2-2：4K/宽屏结果栏与四步导航已完成；3840 实测 `--rw` 526 px，1471 计算 340 px；证据 `ui_4k_20261207.png`、`ui_nav_20261207.jpeg`；页面契约 8 项通过。
 - P3-4：新增 `install_wpt.ps1`（AEDT/Python 检查、桌面/开始菜单快捷方式、`-NoShortcut`/`-Uninstall`）；README 补安装说明；契约测试 2 项；未打包 AEDT/Python。
+- P2-3：热 payload 构造已抽到 `wpt-payload.js`；页面调用 `WPTThermalPayload.build`；`build_payload.py --check` 已入 CI，核对源文件与内联块一致；主计算/UI/报告仍未拆。
 - 证据：`THERMAL_P0_P1_EVIDENCE_20261207.md` + `simulation_outputs/thermal_p0_20261207/`（含 `manifest_sha256.json`）。
 - 热签核仍 `NOT_VERIFIED`：HTC 未标定、接触热阻为等效值、缺 k(T)/cp(T)、样机温度点与网格无关性。
 

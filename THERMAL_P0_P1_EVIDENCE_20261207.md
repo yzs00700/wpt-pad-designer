@@ -13,7 +13,9 @@
 | `wpt-pad-designer.html` | `/thermal` payload 增加层开关、`cool/fan/fanQ/hEff`、`shape/geomLout/geomWout/geomLin/geomWin`；结果栏显示 HTC 来源/状态、未安装层与热几何口径；`API` 改用 `location.origin` |
 | `wpt_contract.py` | 3D 数值先 `isfinite`；热 payload 复用 `build_thermal_spec`；非法值返回结构化错误 |
 | `wpt_bridge.py` | `/thermal` 先做契约检查再建 job；Origin 白名单按实际监听端口生成；日志补风冷/层开关 |
-| `wpt_ci.py` | 除 unittest + 2D 回归外，新增 3D `--check` |
+| `wpt_ci.py` | 除 unittest + 2D 回归外，新增 3D `--check`、链路 `--check`、UI payload 一致性 |
+| `wpt-payload.js` | 热 payload 纯构造器（无 DOM/全局状态） |
+| `build_payload.py` | 将 `wpt-payload.js` 内联进 HTML；`--check` 核对源与产物一致 |
 | `wpt_thermal_spec.py` | 19 项：零值、层开关独立性、风冷、板/散热器、NaN/Inf、快照 |
 | `tests/test_wpt_icepak_payload.py` | 10 项：solver 接线、0 值、层开关、低/高风量、全模型分派、圆/方/矩形几何、证据字段 |
 | `tests/test_wpt_page_contract.py` | 6 项：页面 payload、层开关、HTC 状态栏、热几何字段、`location.origin` |
@@ -21,6 +23,7 @@
 | `tests/test_wpt_geometry_evidence.py` | 3 项：热/电磁 job 完成、方/矩形环、同源尺寸对照 |
 | `tests/test_wpt_chain_regression.py` | 1 项：链路检查器通过 |
 | `tests/test_wpt_chain_evidence.py` | 3 项：2D 数值范围、3D 收敛、热对象/HTC 状态 |
+| `tests/test_wpt_payload_build.py` | 3 项：内联块一致、页面调用 builder、关键字段 |
 | `wpt_chain_regression.py` | `--check` 校验链路证据；`--run-2d` 重跑两条 2D 并做 5% 容差对比 |
 | `run_chain_nightly.ps1` | 夜间冒烟脚本模板（计划任务需本机启用） |
 | `validation_chain_20261207.json` | 2D/3D/热真实链路、输入输出 SHA256、job_id |
@@ -29,7 +32,7 @@
 
 ```text
 python -m unittest discover -s tests -v
-Ran 72 tests ... OK
+Ran 75 tests ... OK
 
 python wpt_ci.py
 CI PASS: contract + interface + stored 2D/3D + chain evidence

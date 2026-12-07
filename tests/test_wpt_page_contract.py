@@ -15,19 +15,20 @@ HTML = (HERE / "wpt-pad-designer.html").read_text(encoding="utf-8")
 
 
 def thermal_payload_block() -> str:
-    start = HTML.index("const payload={OD:d.OD")
-    end = HTML.index("};", start)
-    return HTML[start:end]
+    start = HTML.index("WPTThermalPayload.build(d,L,{")
+    end = HTML.index("});", start)
+    source = (HERE / "wpt-payload.js").read_text(encoding="utf-8")
+    return HTML[start:end] + "\n" + source
 
 
 class ThermalPagePayloadTests(unittest.TestCase):
     def test_payload_sends_active_cooling_inputs(self):
         block = thermal_payload_block()
-        for token in ("cool:d.cool", "fan:d.fan", "fanQ:d.fanQ", "hEff:d.hEff"):
+        for token in ("cool: d.cool", "fan: d.fan", "fanQ: d.fanQ", "hEff: d.hEff"):
             self.assertIn(token, block, token)
         # baseHtc remains the passive fallback; active cooling must also carry hEff.
-        self.assertIn("baseHtc:10", block)
-        self.assertIn("hEff:d.hEff", block)
+        self.assertIn("baseHtc: 10", block)
+        self.assertIn("hEff: d.hEff", block)
 
     def test_payload_sends_layer_switches(self):
         block = thermal_payload_block()
@@ -43,7 +44,7 @@ class ThermalPagePayloadTests(unittest.TestCase):
 
     def test_payload_sends_geometry_shape(self):
         block = thermal_payload_block()
-        for token in ("shape:d.shape", "geomLout:", "geomWout:", "geomLin:", "geomWin:"):
+        for token in ("shape: d.shape", "geomLout:", "geomWout:", "geomLin:", "geomWin:"):
             self.assertIn(token, block, token)
 
     def test_result_panel_shows_thermal_note(self):
