@@ -4152,8 +4152,31 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     }, extra);
   }
 
+  function predicted(part, r) {
+    if (!r) return null;
+    var full = !!r.full_model;
+    var mx = function (a, b) {
+      if (a == null && b == null) return null;
+      return Math.max(a == null ? -Infinity : +a, b == null ? -Infinity : +b);
+    };
+    switch (part) {
+      case 'coil': return full ? mx(r.coil_tx_max_C, r.coil_rx_max_C) : (r.coil_max_C != null ? +r.coil_max_C : null);
+      case 'coil_tx': return r.coil_tx_max_C != null ? +r.coil_tx_max_C : (r.coil_max_C != null ? +r.coil_max_C : null);
+      case 'coil_rx': return r.coil_rx_max_C != null ? +r.coil_rx_max_C : null;
+      case 'ferrite': return full ? mx(r.ferrite_tx_max_C, r.ferrite_rx_max_C) : (r.ferrite_max_C != null ? +r.ferrite_max_C : null);
+      case 'ferrite_tx': return r.ferrite_tx_max_C != null ? +r.ferrite_tx_max_C : (r.ferrite_max_C != null ? +r.ferrite_max_C : null);
+      case 'ferrite_rx': return r.ferrite_rx_max_C != null ? +r.ferrite_rx_max_C : null;
+      case 'aluminum': return full ? mx(r.aluminum_tx_max_C, r.aluminum_rx_max_C) : (r.aluminum_max_C != null ? +r.aluminum_max_C : null);
+      case 'aluminum_tx': return r.aluminum_tx_max_C != null ? +r.aluminum_tx_max_C : (r.aluminum_max_C != null ? +r.aluminum_max_C : null);
+      case 'aluminum_rx': return r.aluminum_rx_max_C != null ? +r.aluminum_rx_max_C : null;
+      case 'hottest': return r.hottest_C != null ? +r.hottest_C : null;
+      default: return null;
+    }
+  }
+
   global.WPTThermalPayload = {
-    build: build, losses: losses, build3d: build3d, solve2d: solve2d
+    build: build, losses: losses, build3d: build3d, solve2d: solve2d,
+    predicted: predicted
   };
 })(window);
 </script>
@@ -5644,22 +5667,7 @@ function thermalLosses(d, src){
 }
 const THERMAL_PART_LABEL={coil:'线圈（TX/RX 最高）',coil_tx:'TX 线圈',coil_rx:'RX 线圈',ferrite:'磁板（TX/RX 最高）',ferrite_tx:'TX 磁板',ferrite_rx:'RX 磁板',aluminum:'铝板（TX/RX 最高）',aluminum_tx:'TX 铝板',aluminum_rx:'RX 铝板',hottest:'全局最高点'};
 function thermalPredicted(part,r){
-  if(!r) return null;
-  const full=!!r.full_model;
-  const mx=(a,b)=>(a==null&&b==null)?null:Math.max(a==null?-Infinity:+a,b==null?-Infinity:+b);
-  switch(part){
-    case 'coil': return full?mx(r.coil_tx_max_C,r.coil_rx_max_C):(r.coil_max_C!=null?+r.coil_max_C:null);
-    case 'coil_tx': return r.coil_tx_max_C!=null?+r.coil_tx_max_C:(r.coil_max_C!=null?+r.coil_max_C:null);
-    case 'coil_rx': return r.coil_rx_max_C!=null?+r.coil_rx_max_C:null;
-    case 'ferrite': return full?mx(r.ferrite_tx_max_C,r.ferrite_rx_max_C):(r.ferrite_max_C!=null?+r.ferrite_max_C:null);
-    case 'ferrite_tx': return r.ferrite_tx_max_C!=null?+r.ferrite_tx_max_C:(r.ferrite_max_C!=null?+r.ferrite_max_C:null);
-    case 'ferrite_rx': return r.ferrite_rx_max_C!=null?+r.ferrite_rx_max_C:null;
-    case 'aluminum': return full?mx(r.aluminum_tx_max_C,r.aluminum_rx_max_C):(r.aluminum_max_C!=null?+r.aluminum_max_C:null);
-    case 'aluminum_tx': return r.aluminum_tx_max_C!=null?+r.aluminum_tx_max_C:(r.aluminum_max_C!=null?+r.aluminum_max_C:null);
-    case 'aluminum_rx': return r.aluminum_rx_max_C!=null?+r.aluminum_rx_max_C:null;
-    case 'hottest': return r.hottest_C!=null?+r.hottest_C:null;
-    default: return null;
-  }
+  return WPTThermalPayload.predicted(part,r);
 }
 function thermalCalPoints(){
   const c=state.thermalCal;
