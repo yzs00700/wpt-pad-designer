@@ -144,12 +144,12 @@
 | GitHub | https://github.com/yzs00700/wpt-pad-designer（public） |
 | Gitee | https://gitee.com/hello-yong/wpt-pad-designer（public，默认 `main`） |
 | 许可证 | MIT |
-| 基线提交 | `964ca82`（当前 HEAD；`02962ff` 为历史发布基线） |
+| 基线提交 | `964ca82`（代码基线）；文档/修复已同步，最近功能提交 `48200ca`（`02962ff` 为历史发布基线） |
 | 同步脚本 | `sync.ps1` / `sync.bat`：pull → add/commit → push origin + gitee |
 | 认证 | GitHub 用 `gh` keyring；Gitee 用 Windows Credential Manager 中的 `hello-yong` token |
 | 风险 | Gitee token 有有效期（约 7 天）；过期后需续期，否则 Gitee push 失败 |
 
-> 历史说明：2026-11-26 的 Icepak 修复与状态文档曾提交为 `7fb92fa`；当前两端 `main` 已到 `964ca82`。旧提交只作历史，不再代表当前状态。
+> 历史说明：2026-11-26 的 Icepak 修复与状态文档曾提交为 `7fb92fa`；当前两端 `main` 已包含 `48200ca`。旧提交只作历史，不再代表当前状态。
 
 ## 6. 复现 / 验收命令
 
@@ -214,7 +214,7 @@
 - [x] Icepak 温度场图自动导出并回传 `image_url`（worker 内完成）
 - [x] 3D 投影热像（3D 轮廓投影 + 等温色带 + 中文 `温度℃` 色标；仅仿真中显示）
 - [~] Maxwell → Icepak 损耗映射：页面/桥接已传 `losses_W`；独立 CLI 仍硬编码默认值
-- [x] GitHub/Gitee 发布与 `sync.ps1` 双推（当前 `964ca82`）
+- [x] GitHub/Gitee 发布与 `sync.ps1` 双推（已同步；最近功能提交 `48200ca`）
 - [x] 17 页 A4 PDF / 4K Edge 3840×2160 目视
 - [x] WEVJ 2021 DD/DDQ 参考设计收录（`964ca82`）
 - [x] P0-1 热模型 0 值/安装状态（`j3t_092131_3` 等 6 条真实 job）
@@ -278,4 +278,4 @@
 
 - 主计划补 Claude 计划 CL-01–CL-05 / P2-7、C1–C6、Gate M1–M3/AG 明细、§4.8 结果栏/报告硬规则、Codex 结构/材料库 §5.3.1–5.3.3。
 - 本文件补后期专项指针；代码基线 `964ca82`、关键数值与未完成项不变。
-- 文档提交 `025bc15`、`6c008cd`、`49976b1` 已推 Gitee；GitHub 两次 push 失败（网络不可达），仍停 `964ca82`。
+- 文档/修复提交 `025bc15`、`6c008cd`、`49976b1`、`e8afc15`、`48200ca` 已推 Gitee 与 GitHub；当前两端已同步（最近功能提交 `48200ca`），GitHub 网络已恢复。
