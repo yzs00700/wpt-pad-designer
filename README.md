@@ -46,6 +46,16 @@
 
 > 没有 ANSYS 也能打开页面做解析筛查；连接求解、2D/3D 复核和审计产物需要本机 AEDT 与有效许可证。
 
+自动查找 AEDT（注册表/环境变量/标准路径/盘符浅扫描，结果缓存 7 天）：
+
+```powershell
+python wpt_find_aedt.py
+# 或指定版本目录
+python wpt_find_aedt.py --root "D:\ANSYS2025R2\ANSYS Inc\v252"
+```
+
+缓存文件：`%LOCALAPPDATA%\WPT Pad\aedt_path.json`。
+
 ### 启动
 
 方式一（推荐，自动查找 AEDT 自带 Python）：
