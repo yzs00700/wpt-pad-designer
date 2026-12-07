@@ -126,7 +126,7 @@
 | ~~P1~~ | ~~热/电磁几何契约~~ | **DONE（2026-12-07）**：`shape/geom*` 进入热 payload；方/矩形实体方环；Maxwell `j3d_102300_1`/`j3d_102826_2` 与 Icepak `j3t_100820_9`/`j3t_101026_10` 同尺寸对照 |
 | ~~P1~~ | ~~3D payload 数值校验~~ | **DONE（2026-12-07）**：`math.isfinite` + 范围/整数/尺寸关系；3D、热 payload 非法值均 400 且不创建 job |
 | ~~P1~~ | ~~备用端口~~ | **DONE（2026-12-07）**：页面用 `location.origin`；桥接按实际端口放行 Origin；8765/8766 真实 job 与非法 Origin 403 |
-| P1 | 回归物理覆盖 | **PARTIAL（2026-12-07）**：`wpt_ci.py` 已加 3D 与链路 `--check`；`wpt_chain_regression.py --run-2d` 重跑 gap30/gap20，L/M/k 偏差 0.0%；仍缺夜间计划任务与 3D 场图 |
+| P1 | 回归物理覆盖 | **PARTIAL（2026-12-07）**：链路、哈希、`--check`、`--run-2d` 0.0% 已完成；计划任务 `WPT Pad Chain` 已注册（首次自动运行 2026-12-08 03:00）；仍缺首次实跑与 3D 场图 |
 | P1 | 完整热签核 | 已有 TX+RX 全模型/辐射/接触热阻；仍缺 k(T)/cp(T)、接触热阻实测、样机温度点、网格无关性 |
 | P1 | 拼块磁板 3D 拼缝 | 3D 磁板按整块建模，L/k 相对实际拼块偏高 |
 | P2 | 样机与实测 | 无物理样机、温升、Rac/Q、EMC/ICNIRP 实测 |
@@ -222,7 +222,7 @@
 - [x] P1-1 热/电磁几何契约（TH-04；`j3d_102300_1`/`j3d_102826_2` 与 `j3t_100820_9`/`j3t_101026_10`）
 - [x] P1-2 `NaN/Infinity` 数值校验（49 项 unittest + 双端口 400）
 - [x] P1-3 备用端口页面求解（`j3t_093218_1` / `j3t_092818_1`）
-- [~] P1-4 回归补物理路径（2D/3D/热链路、哈希与 `--check` 已存；`--run-2d` 0.0%；夜间任务未启用）
+- [~] P1-4 回归补物理路径（链路/哈希/`--check`/`--run-2d` 0.0%；计划任务 2026-12-08 03:00 首跑）
 - [ ] 完整热签核：k(T)/cp(T)、接触热阻实测、样机温度点
 - [~] DD / DDQ / BP：2026-12-04 暂停（延期），入口锁定，历史只读
 - [x] 3D 参数扫描 UI（19 项）
@@ -260,7 +260,7 @@
 - 真实 Icepak job：零值 `j3t_092131_3`、负环境 `j3t_094024_2`、逐层关闭 `j3t_094223_3`/`j3t_094632_4`/`j3t_094837_5`/`j3t_095048_6`、低/高风量 `j3t_091109_1`/`j3t_091840_2`、双端口 `j3t_093218_1`/`j3t_092818_1`。
 - 测试：`python -m unittest discover -s tests -v` 68 项 OK；`python wpt_ci.py` 通过（含 3D 与链路 `--check`）。
 - P1-1/TH-04：方/矩形改为实体方环；Maxwell TX `j3d_102300_1`/`j3d_102826_2`，Icepak `j3t_100820_9`/`j3t_101026_10`，同尺寸 250×250 / 300×200；证据 `validation_thermal_geometry_20261207.json`。
-- P1-4：补真实 2D gap30/gap20（72.60/85.93 µH）与 3D/热链路哈希；`wpt_chain_regression.py --run-2d` 重跑偏差 0.0%；证据 `validation_chain_20261207.json`；夜间任务未启用、3D 场图未接，仍 `PARTIAL`。
+- P1-4：补真实 2D gap30/gap20（72.60/85.93 µH）与 3D/热链路哈希；`wpt_chain_regression.py --run-2d` 重跑偏差 0.0%；计划任务 `WPT Pad Chain` 已注册（2026-12-08 03:00 首跑）；证据 `validation_chain_20261207.json`；首次自动运行与 3D 场图未接，仍 `PARTIAL`。
 - 证据：`THERMAL_P0_P1_EVIDENCE_20261207.md` + `simulation_outputs/thermal_p0_20261207/`（含 `manifest_sha256.json`）。
 - 热签核仍 `NOT_VERIFIED`：HTC 未标定、接触热阻为等效值、缺 k(T)/cp(T)、样机温度点与网格无关性。
 

@@ -145,15 +145,16 @@ POST /solve3d {"freq": NaN, ...}               -> 400
 | 热矩形 | `j3t_101026_10` | 36.411 °C；10 对象 | `as-drawn-shape`，HTC `NOT_VERIFIED` |
 
 - 证据文件：`validation_chain_20261207.json`（含输入/输出 SHA256）；测试：`tests/test_wpt_chain_evidence.py`。
-- 可重复检查：`wpt_chain_regression.py --check`；`--run-2d` 于 2026-12-07 重跑两条 2D，L/M/k 偏差均为 0.0%，日志 `simulation_outputs/chain_run_20261207_104755.json`。
-- `wpt_ci.py` 已把 3D `--check` 与链路 `--check` 纳入 CI；`run_chain_nightly.ps1` 为夜间任务模板。
-- 仍为 `PARTIAL`：夜间计划任务未启用；3D 为 TX 单侧且非图形（无 M/k/场图）。
+- 可重复检查：`wpt_chain_regression.py --check`；`--run-2d` 于 2026-12-07 重跑两条 2D，L/M/k 偏差均为 0.0%，日志 `simulation_outputs/chain_run_20261207_105026.json`。
+- `wpt_ci.py` 已把 3D `--check` 与链路 `--check` 纳入 CI；`run_chain_nightly.ps1` 自起停桥接，手动执行通过。
+- Windows 计划任务 `WPT Pad Chain` 已注册：每日 03:00，首次 2026-12-08 03:00；首次自动运行尚未发生。
+- 仍为 `PARTIAL`：首次计划任务实跑未发生；3D 为 TX 单侧且非图形（无 M/k/场图）。
 
 ## 8. 仍未完成 / 不得写成签核
 
 | 项 | 状态 | 原因 |
 |---|---|---|
-| `P1-4` 回归补物理路径 | `PARTIAL` | 2D 两条 + 3D/热真实链路、哈希与 `--check` 已存；`--run-2d` 重复性 0.0%；夜间计划任务未启用、3D 场图未接 |
+| `P1-4` 回归补物理路径 | `PARTIAL` | 链路、哈希、`--check`、`--run-2d` 0.0% 已完成；计划任务 `WPT Pad Chain` 已注册，首次自动运行 2026-12-08 03:00 尚未发生；3D 场图未接 |
 | 完整热签核 | `NOT_VERIFIED` | HTC 未标定；接触热阻 0.0005 m²K/W 为等效值；缺 `k(T)/cp(T)`、样机温度点、网格无关性 |
 | 页面提交 | 未提交 | `wpt-pad-designer.html` 含用户此前未提交改动；本轮不把整文件提交，避免混入用户工作 |
 
