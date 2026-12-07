@@ -643,6 +643,23 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
 .sim2dline{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--brand),transparent);
   box-shadow:0 0 10px var(--brand);animation:simscan 1.15s linear infinite}
 @keyframes simscan{0%{top:100%}100%{top:0}}
+/* 四步导航 */
+.flowNav{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:8px 2px 7px;margin:2px 0 5px;border-bottom:1px dashed var(--line);font-size:10.5px}
+.flowNav a{color:var(--tx2);text-decoration:none;padding:2px 6px;border:1px solid var(--line);border-radius:99px;background:var(--panel2);white-space:nowrap}
+.flowNav a:hover{color:var(--brand);border-color:var(--brand2);background:var(--hov)}
+.flowNav span{color:var(--tx2);font-size:9px}
+@media (min-width:1280px){.flowNav{font-size:11.5px}}
+/* 高分屏/宽屏：放宽左右栏上限，提升结果表可读性 */
+@media (min-width:1280px){
+  .app{--lw:clamp(280px,17vw,420px);--rw:clamp(340px,21vw,520px)}
+  .res{padding:12px 16px}
+  .res .rsech{font-size:13px}
+  .res .tbl{font-size:12.5px}
+  .res .tbl td:first-child{width:44%}
+  .res .note{font-size:12px}
+  .res .card .k{font-size:12px}
+  .res .card .v{font-size:23px}
+}
 </style>
 </head>
 <body>
@@ -682,10 +699,16 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
 
   <aside class="side">
     <div class="reshead"><b>设计参数</b><span>DESIGN PARAMETERS</span></div>
+    <nav class="flowNav" aria-label="设计流程导航">
+      <a href="#secWork">1 工况</a><span>→</span>
+      <a href="#secGeom">2 几何/材料</a><span>→</span>
+      <a href="#verdictSec">3 校核</a><span>→</span>
+      <a href="#secReport">4 报告</a>
+    </nav>
     <div class="sideGroup">
     <div class="groupHead">系统设置 <span>SYSTEM SETTINGS</span></div>
-    <section class="sec">
       <div class="sech">项目汇报</div>
+    <section class="sec" id="secReport">
       <div class="subhd"><i></i><span>工程信息</span></div>
       <div class="grp" style="margin-bottom:8px">
         <input type="text" id="projName" placeholder="AGV-3kW-A" value="AGV-3kW-A">
@@ -704,7 +727,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       </div>
     </section>
 
-    <section class="sec">
+    <section class="sec" id="secWork">
       <div class="sech">工况公差</div>
 
       <div class="subhd"><i></i><span>功率场景</span></div>
@@ -805,7 +828,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       </div>
     </section>
 
-    <section class="sec">
+    <section class="sec" id="secGeom">
       <div class="sech">线圈补偿</div>
 
       <div class="subhd"><i></i><span>线圈对象</span></div>
@@ -8279,9 +8302,11 @@ $('cmpModal').addEventListener('click',e=>{ if(e.target.id==='cmpModal') $('cmpM
   const btnL=$('leftPaneBtn'), btnR=$('rightPaneBtn');
   const zenBtn=$('zenBtn');
   function defaults(){
+    const vw=window.innerWidth||1400;
+    const wide=vw>=1280;
     return {
-      lw:Math.round(clamp(window.innerWidth*0.19,268,330)),
-      rw:Math.round(clamp(window.innerWidth*0.21,300,372)),
+      lw:Math.round(wide?clamp(vw*0.17,280,420):clamp(vw*0.19,268,330)),
+      rw:Math.round(wide?clamp(vw*0.21,340,520):clamp(vw*0.21,300,372)),
       xvh:Math.round(clamp(window.innerHeight*0.34,300,380)),
       leftOff:false,rightOff:false
     };

@@ -53,6 +53,20 @@ class ThermalPagePayloadTests(unittest.TestCase):
         self.assertIn("r.thermal_note", block)
         self.assertIn("热几何 / 口径", block)
 
+    def test_four_step_navigation(self):
+        for token in ('class="flowNav"', 'href="#secWork"', 'href="#secGeom"',
+                      'href="#verdictSec"', 'href="#secReport"',
+                      'id="secWork"', 'id="secGeom"', 'id="secReport"'):
+            self.assertIn(token, HTML, token)
+
+    def test_wide_layout_defaults(self):
+        start = HTML.index("function defaults()")
+        end = HTML.index("const D=defaults()", start)
+        block = HTML[start:end]
+        self.assertIn("vw>=1280", block)
+        self.assertIn("340,520", block)
+        self.assertIn("280,420", block)
+
     def test_api_uses_page_origin(self):
         line = next(l for l in HTML.splitlines() if "const API=" in l)
         self.assertIn("location.origin", line)

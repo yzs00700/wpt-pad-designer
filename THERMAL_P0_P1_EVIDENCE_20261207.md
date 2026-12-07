@@ -29,7 +29,7 @@
 
 ```text
 python -m unittest discover -s tests -v
-Ran 68 tests ... OK
+Ran 70 tests ... OK
 
 python wpt_ci.py
 CI PASS: contract + interface + stored 2D/3D + chain evidence
