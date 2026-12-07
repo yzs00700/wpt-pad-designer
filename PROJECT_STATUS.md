@@ -262,7 +262,7 @@
 - 测试：`python -m unittest discover -s tests -v` 68 项 OK；`python wpt_ci.py` 通过（含 3D 与链路 `--check`）。
 - P1-1/TH-04：方/矩形改为实体方环；Maxwell TX `j3d_102300_1`/`j3d_102826_2`，Icepak `j3t_100820_9`/`j3t_101026_10`，同尺寸 250×250 / 300×200；证据 `validation_thermal_geometry_20261207.json`。
 - P1-4：补真实 2D gap30/gap20（72.60/85.93 µH）与 3D/热链路哈希；`wpt_chain_regression.py --run-2d` 重跑偏差 0.0%；计划任务 `WPT Pad Chain` 已注册并实跑（`LastTaskResult=0`，每日 13:30，下次 2026-12-07 13:30）；证据 `validation_chain_20261207.json`。3D 为 TX 单侧非图形，无场图；链路判定 DONE。
-- CL-02：三主题实机截图与悬停色已过（`ui_theme_dark/light/tech_20261207.jpeg`）；CL-03 仿真态闪电未录，P2-7 仍 `PARTIAL`。
+- CL-02：三主题实机截图与悬停色已过（`ui_theme_dark/light/tech_20261207.jpeg`）；CL-03 在真实全模型作业 `j3t_111505_1` 运行中完成三主题闪电截图（`ui_lightning_dark/light/tech_20261207.jpeg`；153.6 s、220.36 °C、`plausible=false`，仅视觉证据）；P2-7 仅剩 DD 引线（暂停）未看。
 - 证据：`THERMAL_P0_P1_EVIDENCE_20261207.md` + `simulation_outputs/thermal_p0_20261207/`（含 `manifest_sha256.json`）。
 - 热签核仍 `NOT_VERIFIED`：HTC 未标定、接触热阻为等效值、缺 k(T)/cp(T)、样机温度点与网格无关性。
 
