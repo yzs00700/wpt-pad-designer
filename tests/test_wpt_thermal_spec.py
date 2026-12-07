@@ -88,12 +88,74 @@ class ThermalSpecLayerTests(unittest.TestCase):
             for other in ("ins", "tim", "fer", "alu"):
                 self.assertEqual(s["layers"][other]["on"], other != name, (name, other))
 
-    def test_square_equivalence_is_reported(self):
+    def test_square_ferrite_uses_physical_box_dimensions(self):
         s = spec.build_thermal_spec(base(ferShape="square", Dfer=300, Dalu=291, timD=291))
-        eq = math.sqrt(4.0 / math.pi)
-        self.assertAlmostEqual(s["geometry"]["Dfer"], 300 * eq, places=6)
-        self.assertAlmostEqual(s["geometry"]["Dalu"], 291 * eq, places=6)
-        self.assertAlmostEqual(s["geometry"]["timD"], 291 * eq, places=6)
+        self.assertEqual(s["geometry"]["Dfer"], 300)
+        self.assertEqual(s["geometry"]["Dalu"], 291)
+        self.assertEqual(s["geometry"]["timD"], 291)
+        self.assertEqual(s["geometry"]["ferShape"], "square")
+        self.assertEqual(s["geometry_mode"], "as-drawn-shape")
+        self.assertEqual(s["geometry_build"]["plate_build"], "box")
+        self.assertIn("实体方板", s["geometry_note"])
+
+
+class ThermalSpecGeometryTests(unittest.TestCase):
+    def test_circular_coil_stays_as_drawn(self):
+        s = spec.build_thermal_spec(base(shape="circ", OD=250, ID=120))
+        self.assertEqual(s["geometry_mode"], "as-drawn-circle")
+        self.assertEqual(s["coil_shape"], "circ")
+        self.assertAlmostEqual(s["geometry"]["OD"], 250.0)
+        self.assertAlmostEqual(s["geometry"]["ID"], 120.0)
+        self.assertEqual(s["geometry_build"]["coil_build"], "cylinder-ring")
+        self.assertIn("圆形实际尺寸", s["geometry_note"])
+
+    def test_square_coil_uses_rectangular_ring(self):
+        s = spec.build_thermal_spec(base(
+            shape="sq", geomLout=250, geomWout=250, geomLin=100, geomWin=100))
+        od, id_ = s["geometry"]["OD"], s["geometry"]["ID"]
+        self.assertAlmostEqual(math.pi / 4.0 * (od * od - id_ * id_),
+                               250 * 250 - 100 * 100, places=3)
+        self.assertEqual(s["geometry"]["coil_lout"], 250.0)
+        self.assertEqual(s["geometry"]["coil_lin"], 100.0)
+        self.assertEqual(s["geometry_build"]["coil_shape"], "sq")
+        self.assertEqual(s["geometry_build"]["coil_build"], "rect-ring")
+        self.assertEqual(s["geometry_build"]["coil_source_outer_mm"], [250.0, 250.0])
+        self.assertEqual(s["geometry_mode"], "as-drawn-shape")
+        self.assertIn("实体方环", s["geometry_note"])
+
+    def test_rect_coil_uses_rectangular_ring(self):
+        s = spec.build_thermal_spec(base(
+            shape="rect", geomLout=300, geomWout=200, geomLin=150, geomWin=100))
+        od, id_ = s["geometry"]["OD"], s["geometry"]["ID"]
+        self.assertAlmostEqual(math.pi / 4.0 * (od * od - id_ * id_),
+                               300 * 200 - 150 * 100, places=3)
+        self.assertEqual(s["geometry"]["coil_lout"], 300.0)
+        self.assertEqual(s["geometry"]["coil_wout"], 200.0)
+        self.assertEqual(s["geometry_build"]["coil_build"], "rect-ring")
+        self.assertEqual(s["geometry_build"]["coil_source_outer_mm"], [300.0, 200.0])
+
+    def test_rect_requires_both_outer_dimensions(self):
+        with self.assertRaises(ValueError):
+            spec.build_thermal_spec(base(shape="rect", geomLout=300))
+
+    def test_square_rejects_mismatched_outer_dimensions(self):
+        with self.assertRaises(ValueError):
+            spec.build_thermal_spec(base(shape="sq", geomLout=300, geomWout=200))
+
+    def test_inner_window_must_be_inside_outer_envelope(self):
+        with self.assertRaises(ValueError):
+            spec.build_thermal_spec(base(shape="sq", geomLout=250, geomWout=250,
+                                         geomLin=250, geomWin=100))
+
+    def test_legacy_square_without_geom_dims_is_marked_fallback(self):
+        s = spec.build_thermal_spec(base(shape="sq", OD=250, ID=100))
+        self.assertIsNotNone(s["geometry_fallback"])
+        self.assertIn("OD/ID used", s["geometry_fallback"])
+        self.assertAlmostEqual(s["geometry"]["OD"], 250 * math.sqrt(4.0 / math.pi))
+
+    def test_invalid_shape_is_rejected(self):
+        with self.assertRaises(ValueError):
+            spec.build_thermal_spec(base(shape="triangle"))
 
 
 class ThermalSpecCoolingTests(unittest.TestCase):

@@ -92,13 +92,60 @@ def build_thermal_spec(q) -> dict:
     if not isinstance(q, Mapping):
         raise TypeError("thermal payload 必须是 JSON 对象")
 
-    raw_shape = str(q.get("ferShape") or "round").strip().lower()
-    eq = math.sqrt(4.0 / math.pi) if raw_shape in ("square", "sq") else 1.0
+    coil_shape = str(q.get("shape") or q.get("coilShape") or "circ").strip().lower()
+    coil_shape = {"circle": "circ", "round": "circ", "square": "sq",
+                  "rectangle": "rect"}.get(coil_shape, coil_shape)
+    if coil_shape not in ("circ", "sq", "rect"):
+        raise ValueError("shape 必须是 circ/sq/rect")
+    fer_shape = str(q.get("ferShape") or "round").strip().lower()
+    fer_shape = {"sq": "square", "rect": "square"}.get(fer_shape, fer_shape)
+    if fer_shape not in ("round", "square"):
+        raise ValueError("ferShape 必须是 round/square")
 
     od = _number(q, "OD", default=250.0, positive=True)
     id_ = _number(q, "ID", default=120.0, nonnegative=True)
-    if id_ >= od:
+    if coil_shape == "circ" and id_ >= od:
         raise ValueError("ID 必须小于 OD")
+
+    geom_lout = _number(q, "geomLout", default=None, positive=True)
+    geom_wout = _number(q, "geomWout", default=None, positive=True)
+    geom_lin = _number(q, "geomLin", default=None, nonnegative=True)
+    geom_win = _number(q, "geomWin", default=None, nonnegative=True)
+    geometry_fallback = None
+    if coil_shape == "circ":
+        coil_od, coil_id = od, id_
+        source_l, source_w = od, od
+        source_lin, source_win = id_, id_
+    else:
+        if geom_lout is None and geom_wout is None:
+            # Legacy square payloads only carried OD/ID.  Treat them as the
+            # outer/inner envelope, but record that this was a fallback.
+            geom_lout = geom_wout = od
+            geom_lin = geom_win = id_
+            geometry_fallback = "geomLout/geomWout missing; OD/ID used as envelope"
+        elif coil_shape == "sq" and geom_wout is None:
+            geom_wout = geom_lout
+        elif coil_shape == "sq" and geom_lout is None:
+            geom_lout = geom_wout
+        elif geom_lout is None or geom_wout is None:
+            raise ValueError("矩形线圈需要同时提供 geomLout/geomWout")
+        if (geom_lin is None) != (geom_win is None):
+            raise ValueError("geomLin/geomWin 需同时提供或同时省略")
+        if geom_lin is None:
+            geom_lin = geom_win = 0.0
+        if coil_shape == "sq" and abs(geom_lout - geom_wout) > 1e-6:
+            raise ValueError("方形线圈要求 geomLout == geomWout")
+        if geom_lin >= geom_lout or geom_win >= geom_wout:
+            raise ValueError("内窗 geomLin/geomWin 必须小于 geomLout/geomWout")
+        # Preserve the copper footprint: pi/4*(OD^2-ID^2) == L*W - Lin*Win.
+        coil_od = math.sqrt(4.0 * geom_lout * geom_wout / math.pi)
+        coil_id = math.sqrt(4.0 * geom_lin * geom_win / math.pi)
+        source_l, source_w = geom_lout, geom_wout
+        source_lin, source_win = geom_lin, geom_win
+        if coil_id >= coil_od:
+            raise ValueError("等效线圈内径必须小于外径")
+    coil_lout, coil_wout = source_l, source_w
+    coil_lin, coil_win = source_lin, source_win
     dfer = _number(q, "Dfer", default=300.0, positive=True)
     dfer_l = _number(q, "DferL", default=dfer, positive=True)
     dalu = _number(q, "Dalu", default=291.0, positive=True)
@@ -197,17 +244,50 @@ def build_thermal_spec(q) -> dict:
     full_model = _flag(q, "fullModel", False)
     label = str(q.get("label") or "core_live")
 
+    notes = []
+    if coil_shape != "circ":
+        notes.append("线圈按 %.1f×%.1f mm / 内窗 %.1f×%.1f mm 实体方环建（非逐匝螺旋；R 角未建）" % (
+            source_l, source_w, source_lin, source_win))
+    if fer_shape == "square":
+        notes.append("方形磁板/铝板/绝缘按 %.1f×%.1f mm 实体方板建（R 角未建）" % (
+            dfer_l, dfer))
+    if not notes:
+        notes.append("热几何按圆形实际尺寸建")
+    geometry_note = "；".join(notes)
+    geometry_mode = ("as-drawn-circle"
+                     if coil_shape == "circ" and fer_shape == "round"
+                     else "as-drawn-shape")
+    geometry_build = {
+        "mode": geometry_mode,
+        "coil_shape": coil_shape,
+        "ferrite_shape": fer_shape,
+        "coil_build": "cylinder-ring" if coil_shape == "circ" else "rect-ring",
+        "plate_build": "cylinder" if fer_shape == "round" else "box",
+        "coil_source_outer_mm": [source_l, source_w],
+        "coil_source_inner_mm": [source_lin, source_win],
+        "equal_area_reference_diameter_mm": [coil_od, coil_id],
+        "fallback": geometry_fallback,
+    }
+
     geometry = {
-        "OD": od,
-        "ID": id_,
-        "Dfer": dfer * eq,
-        "DferL": dfer_l * eq,
-        "Dalu": dalu * eq,
-        "DaluL": dalu_l * eq,
-        "timD": tim_d * eq,
-        "timL": tim_l * eq,
-        "ferShape": "round",
-        "raw_shape": raw_shape,
+        "OD": coil_od,
+        "ID": coil_id,
+        "Dfer": dfer,
+        "DferL": dfer_l,
+        "Dalu": dalu,
+        "DaluL": dalu_l,
+        "timD": tim_d,
+        "timL": tim_l,
+        "ferShape": fer_shape,
+        "raw_shape": coil_shape,
+        "coil_shape": coil_shape,
+        "coil_lout": coil_lout,
+        "coil_wout": coil_wout,
+        "coil_lin": coil_lin,
+        "coil_win": coil_win,
+        "fer_shape": fer_shape,
+        "geometry_mode": geometry_mode,
+        "geometry_fallback": geometry_fallback,
         "ferR": fer_r,
         "coil_h": coil_h,
         "gap": gap,
@@ -242,5 +322,11 @@ def build_thermal_spec(q) -> dict:
         "full_model": full_model,
         "label": label,
         "input_snapshot": copy.deepcopy(dict(q)),
-        "raw_shape": raw_shape,
+        "raw_shape": coil_shape,
+        "coil_shape": coil_shape,
+        "fer_shape": fer_shape,
+        "geometry_mode": geometry_mode,
+        "geometry_note": geometry_note,
+        "geometry_fallback": geometry_fallback,
+        "geometry_build": geometry_build,
     }

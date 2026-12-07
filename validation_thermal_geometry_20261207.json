@@ -1,0 +1,388 @@
+{
+  "date": "2026-12-07",
+  "purpose": "P1-1/TH-04 thermal-electromagnetic geometry contract evidence",
+  "thermal": [
+    {
+      "label": "p1_square_actual",
+      "job_id": "j3t_100820_9",
+      "status": "done",
+      "seconds": 123.9,
+      "req_sha256": "69d17859a34041979e33c5b8b2c5ec5cf69a46fa72a465032b79ce7c530d2cba",
+      "res_sha256": "5313783eab852bebb3f894b515d609e0446d80d8be08fba76a795d08cdc52b28",
+      "geometry_mode": "as-drawn-shape",
+      "coil_shape": "sq",
+      "fer_shape": "round",
+      "geometry_build": {
+        "mode": "as-drawn-shape",
+        "coil_shape": "sq",
+        "ferrite_shape": "round",
+        "coil_build": "rect-ring",
+        "plate_build": "cylinder",
+        "coil_source_outer_mm": [
+          250.0,
+          250.0
+        ],
+        "coil_source_inner_mm": [
+          100.0,
+          100.0
+        ],
+        "equal_area_reference_diameter_mm": [
+          282.09479177387817,
+          112.83791670955127
+        ],
+        "fallback": null
+      },
+      "thermal_note": "TX+RX 双侧全模型（分侧铜损，铝/铁对称分摊）；显式外表面辐射；接触热阻已折算；线圈按 250.0×250.0 mm / 内窗 100.0×100.0 mm 实体方环建（非逐匝螺旋；R 角未建）",
+      "hottest_C": 40.7850280761719,
+      "ambient_C": 25.0,
+      "objects": [
+        "AluminumPlate_TX",
+        "TIM_TX",
+        "Ferrite_TX",
+        "PI_TX",
+        "Coil_TX",
+        "Coil_RX",
+        "PI_RX",
+        "Ferrite_RX",
+        "TIM_RX",
+        "AluminumPlate_RX"
+      ],
+      "project": "E:\\Personal\\Temp\\wpt_sim\\icepak\\wpt_thermal_full_p1_square_actual_100821.aedt",
+      "image_url": "/artifacts/thermal_p1_square_actual_101009/thermal_hotspot.png",
+      "htc_source": "hEff-analytical",
+      "htc_status": "NOT_VERIFIED"
+    },
+    {
+      "label": "p1_rect_actual",
+      "job_id": "j3t_101026_10",
+      "status": "done",
+      "seconds": 119.3,
+      "req_sha256": "a919cc1d1bf751c0f89c4c826f215cab4be49d14dfb5a20236716884eef47297",
+      "res_sha256": "2d445faa66d95a98f2ac8246aa3d0e79969c299c670823fad1ccbd05c0221d1b",
+      "geometry_mode": "as-drawn-shape",
+      "coil_shape": "rect",
+      "fer_shape": "round",
+      "geometry_build": {
+        "mode": "as-drawn-shape",
+        "coil_shape": "rect",
+        "ferrite_shape": "round",
+        "coil_build": "rect-ring",
+        "plate_build": "cylinder",
+        "coil_source_outer_mm": [
+          300.0,
+          200.0
+        ],
+        "coil_source_inner_mm": [
+          150.0,
+          100.0
+        ],
+        "equal_area_reference_diameter_mm": [
+          276.3953195770684,
+          138.1976597885342
+        ],
+        "fallback": null
+      },
+      "thermal_note": "TX+RX 双侧全模型（分侧铜损，铝/铁对称分摊）；显式外表面辐射；接触热阻已折算；线圈按 300.0×200.0 mm / 内窗 150.0×100.0 mm 实体方环建（非逐匝螺旋；R 角未建）",
+      "hottest_C": 36.41082153320315,
+      "ambient_C": 25.0,
+      "objects": [
+        "AluminumPlate_TX",
+        "TIM_TX",
+        "Ferrite_TX",
+        "PI_TX",
+        "Coil_TX",
+        "Coil_RX",
+        "PI_RX",
+        "Ferrite_RX",
+        "TIM_RX",
+        "AluminumPlate_RX"
+      ],
+      "project": "E:\\Personal\\Temp\\wpt_sim\\icepak\\wpt_thermal_full_p1_rect_actual_101027.aedt",
+      "image_url": "/artifacts/thermal_p1_rect_actual_101213/thermal_hotspot.png",
+      "htc_source": "hEff-analytical",
+      "htc_status": "NOT_VERIFIED"
+    }
+  ],
+  "maxwell": [
+    {
+      "label": "p1_square_maxwell_tx",
+      "job_id": "j3d_102300_1",
+      "status": "done",
+      "seconds": 322.3,
+      "req_sha256": "4f7663ecd6f9540d7f190c08e738ecd0e93d5cf52d466c10f6723abb6ec69e4b",
+      "res_sha256": "0a5facec50ba3eda2150663026926910c156ee6bdca749fe54d6674954cae886",
+      "L_uH": 58.78,
+      "M_uH": null,
+      "k": null,
+      "side": "tx",
+      "model_objects": [
+        {
+          "name": "Region",
+          "dx": 410.0,
+          "dy": 410.0,
+          "dz": 390.04,
+          "zmin": -191.25
+        },
+        {
+          "name": "alu_tx",
+          "dx": 291.0,
+          "dy": 291.0,
+          "dz": 3.0,
+          "zmin": -6.75
+        },
+        {
+          "name": "tim_tx",
+          "dx": 291.0,
+          "dy": 291.0,
+          "dz": 0.5,
+          "zmin": -3.75
+        },
+        {
+          "name": "fer_tx",
+          "dx": 300.0,
+          "dy": 300.0,
+          "dz": 3.0,
+          "zmin": -3.25
+        },
+        {
+          "name": "pi_tx",
+          "dx": 300.0,
+          "dy": 300.0,
+          "dz": 0.25,
+          "zmin": -0.25
+        },
+        {
+          "name": "tx_spiral",
+          "dx": 243.85,
+          "dy": 326.92,
+          "dz": 8.96,
+          "zmin": 0.0
+        }
+      ],
+      "audit": {
+        "case_id": "3d_rect_102301",
+        "base_url": "",
+        "artifacts": {},
+        "errors": [
+          "3D 图像导出需要 AEDT 图形模式；本次已回退到非图形求解，L/M/k 仍有效"
+        ]
+      },
+      "solve_quality": {
+        "passes": 2,
+        "max_passes": 4,
+        "status": "Normal Completion",
+        "converged": true,
+        "elapsed_s": 243.0
+      },
+      "params": {
+        "shape": "sq",
+        "geomLout": 250.0,
+        "geomWout": 250.0,
+        "geomLin": 100.0,
+        "geomWin": 100.0,
+        "N": 12,
+        "gap": 30.0,
+        "tf": 3.0,
+        "ta": 3.0,
+        "Dfer": 300.0,
+        "DferL": 300.0,
+        "Dalu": 291.0,
+        "DaluL": 291.0,
+        "timD": 291.0,
+        "timL": 291.0,
+        "ferShape": "round",
+        "ferMode": "tiled",
+        "ferR": 0.0,
+        "ins": 0.25,
+        "tim": 0.5,
+        "ferMu": 3300.0,
+        "aluSig": 35500000.0,
+        "coilH": 7.535489458759964,
+        "RB": 205.0,
+        "wireD": 1.14,
+        "side": "tx",
+        "bp": false,
+        "turnsPerCoil": null,
+        "bpPitch": null,
+        "bpCenterL": null,
+        "bpCenterW": null,
+        "bundleOD": null,
+        "ferTiles3D": 0,
+        "L1": null,
+        "L2": null
+      }
+    },
+    {
+      "label": "p1_rect_maxwell_tx",
+      "job_id": "j3d_102826_2",
+      "status": "done",
+      "seconds": 361.1,
+      "req_sha256": "2867f12982e48825551c2370b77a7cb1a6ae8da670cc3ca403c9d3749fadac41",
+      "res_sha256": "ba6a5df4399b44c8709599a687b53e36583f807723cb2d50101bc0d3ca652b29",
+      "L_uH": 69.91,
+      "M_uH": null,
+      "k": null,
+      "side": "tx",
+      "model_objects": [
+        {
+          "name": "Region",
+          "dx": 360.0,
+          "dy": 360.0,
+          "dz": 381.04,
+          "zmin": -186.75
+        },
+        {
+          "name": "alu_tx",
+          "dx": 291.0,
+          "dy": 291.0,
+          "dz": 3.0,
+          "zmin": -6.75
+        },
+        {
+          "name": "tim_tx",
+          "dx": 291.0,
+          "dy": 291.0,
+          "dz": 0.5,
+          "zmin": -3.75
+        },
+        {
+          "name": "fer_tx",
+          "dx": 300.0,
+          "dy": 300.0,
+          "dz": 3.0,
+          "zmin": -3.25
+        },
+        {
+          "name": "pi_tx",
+          "dx": 300.0,
+          "dy": 300.0,
+          "dz": 0.25,
+          "zmin": -0.25
+        },
+        {
+          "name": "tx_spiral",
+          "dx": 293.85,
+          "dy": 277.96,
+          "dz": 8.96,
+          "zmin": 0.0
+        }
+      ],
+      "audit": {
+        "case_id": "3d_rect_102827",
+        "base_url": "",
+        "artifacts": {},
+        "errors": [
+          "3D 图像导出需要 AEDT 图形模式；本次已回退到非图形求解，L/M/k 仍有效"
+        ]
+      },
+      "solve_quality": {
+        "passes": 2,
+        "max_passes": 4,
+        "status": "Normal Completion",
+        "converged": true,
+        "elapsed_s": 273.0
+      },
+      "params": {
+        "shape": "rect",
+        "geomLout": 300.0,
+        "geomWout": 200.0,
+        "geomLin": 150.0,
+        "geomWin": 100.0,
+        "N": 12,
+        "gap": 30.0,
+        "tf": 3.0,
+        "ta": 3.0,
+        "Dfer": 300.0,
+        "DferL": 300.0,
+        "Dalu": 291.0,
+        "DaluL": 291.0,
+        "timD": 291.0,
+        "timL": 291.0,
+        "ferShape": "round",
+        "ferMode": "tiled",
+        "ferR": 0.0,
+        "ins": 0.25,
+        "tim": 0.5,
+        "ferMu": 3300.0,
+        "aluSig": 35500000.0,
+        "coilH": 7.535489458759964,
+        "RB": 180.0,
+        "wireD": 1.14,
+        "side": "tx",
+        "bp": false,
+        "turnsPerCoil": null,
+        "bpPitch": null,
+        "bpCenterL": null,
+        "bpCenterW": null,
+        "bundleOD": null,
+        "ferTiles3D": 0,
+        "L1": null,
+        "L2": null
+      }
+    }
+  ],
+  "intermediate_equivalent_jobs": [
+    {
+      "label": "p1_square_coil",
+      "job_id": "j3t_100115_7",
+      "status": "done",
+      "seconds": 128.7,
+      "req_sha256": "a1685ac7569e18e12f008fddb5c6832bd77cb398932d53811b0da736a90c7a64",
+      "res_sha256": "938783b237d06b902f3b2d96e88320d538fb9040ebb796526630b116903d5eb3",
+      "geometry_mode": "equivalent-circle",
+      "coil_shape": "sq",
+      "fer_shape": "round",
+      "geometry_build": null,
+      "thermal_note": "TX+RX 双侧全模型（分侧铜损，铝/铁对称分摊）；显式外表面辐射；接触热阻已折算；线圈 250.0×250.0 mm / 内窗 100.0×100.0 mm 按等面积圆环等效（Ø282.09/Ø112.84 mm），非 Maxwell 实际轮廓",
+      "hottest_C": 40.7672058105469,
+      "ambient_C": 25.0,
+      "objects": [
+        "AluminumPlate_TX",
+        "TIM_TX",
+        "Ferrite_TX",
+        "PI_TX",
+        "Coil_TX",
+        "Coil_RX",
+        "PI_RX",
+        "Ferrite_RX",
+        "TIM_RX",
+        "AluminumPlate_RX"
+      ],
+      "project": "E:\\Personal\\Temp\\wpt_sim\\icepak\\wpt_thermal_full_p1_square_coil_100116.aedt",
+      "image_url": "/artifacts/thermal_p1_square_coil_100313/thermal_hotspot.png",
+      "htc_source": "hEff-analytical",
+      "htc_status": "NOT_VERIFIED"
+    },
+    {
+      "label": "p1_rect_coil",
+      "job_id": "j3t_100337_8",
+      "status": "done",
+      "seconds": 124.9,
+      "req_sha256": "f10099ed65d210ba9235ab0f5eb33d1917b15c99e655952d5793fa7b94f1033c",
+      "res_sha256": "e863d121a3e044250abf843067e687664b6baeba106cf6d5d09e89df6927c43d",
+      "geometry_mode": "equivalent-circle",
+      "coil_shape": "rect",
+      "fer_shape": "round",
+      "geometry_build": null,
+      "thermal_note": "TX+RX 双侧全模型（分侧铜损，铝/铁对称分摊）；显式外表面辐射；接触热阻已折算；线圈 300.0×200.0 mm / 内窗 150.0×100.0 mm 按等面积圆环等效（Ø276.40/Ø138.20 mm），非 Maxwell 实际轮廓",
+      "hottest_C": 36.2670837402344,
+      "ambient_C": 25.0,
+      "objects": [
+        "AluminumPlate_TX",
+        "TIM_TX",
+        "Ferrite_TX",
+        "PI_TX",
+        "Coil_TX",
+        "Coil_RX",
+        "PI_RX",
+        "Ferrite_RX",
+        "TIM_RX",
+        "AluminumPlate_RX"
+      ],
+      "project": "E:\\Personal\\Temp\\wpt_sim\\icepak\\wpt_thermal_full_p1_rect_coil_100339.aedt",
+      "image_url": "/artifacts/thermal_p1_rect_coil_100531/thermal_hotspot.png",
+      "htc_source": "hEff-analytical",
+      "htc_status": "NOT_VERIFIED"
+    }
+  ]
+}

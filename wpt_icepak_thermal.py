@@ -149,6 +149,29 @@ def _plate(mdl, name, xlen, ylen, z0, h, material, shape="round", r=0.0):
             pass
     return obj
 
+def _coil(mdl, name, z, h, material):
+    """Build the coil envelope: round annulus or rectangular ring."""
+    shape = str(GEOM.get("coil_shape") or GEOM.get("raw_shape") or "circ").lower()
+    if shape in ("sq", "rect", "square"):
+        lout = float(GEOM.get("coil_lout") or GEOM["OD"])
+        wout = float(GEOM.get("coil_wout") or lout)
+        lin = float(GEOM.get("coil_lin") or 0.0)
+        win = float(GEOM.get("coil_win") or 0.0)
+        outer = mdl.create_box([-lout / 2.0, -wout / 2.0, z], [lout, wout, h],
+                               name=name, material=material)
+        if lin > 0 and win > 0:
+            hole = mdl.create_box([-lin / 2.0, -win / 2.0, z], [lin, win, h],
+                                  name=name + "_hole", material="air")
+            mdl.subtract(outer, hole, keep_originals=False)
+        return mdl[name]
+    outer = mdl.create_cylinder("Z", [0, 0, z], GEOM["OD"] / 2.0, h,
+                                name=name, material=material)
+    hole = mdl.create_cylinder("Z", [0, 0, z], GEOM["ID"] / 2.0, h,
+                               name=name + "_hole", material="air")
+    mdl.subtract(outer, hole, keep_originals=False)
+    return mdl[name]
+
+
 def solve_case(label, core_total_w):
     tag = time.strftime("%H%M%S")
     project = os.path.join(OUT, "wpt_thermal_%s_%s.aedt" % (label, tag))
@@ -171,8 +194,6 @@ def solve_case(label, core_total_w):
         mdl = ipk.modeler
         shape = str(GEOM.get("ferShape", "round")).lower()
         ferr = float(GEOM.get("ferR", 0) or 0)
-        r_out = GEOM["OD"] / 2.0
-        r_in = GEOM["ID"] / 2.0
 
         alu = _plate(mdl, "AluminumPlate", GEOM["DaluL"], GEOM["Dalu"],
                      0, GEOM["alu_t"], alu_mat, shape, ferr) if _layer_on("alu") else None
@@ -191,12 +212,7 @@ def solve_case(label, core_total_w):
                     z, GEOM["pi_t"], pi_mat, shape, ferr) if _layer_on("ins") else None
         if pi is not None:
             z += GEOM["pi_t"]
-        coil_outer = mdl.create_cylinder("Z", [0, 0, z], r_out, GEOM["coil_h"],
-                                         name="Coil", material=litz_mat)
-        coil_hole = mdl.create_cylinder("Z", [0, 0, z], r_in, GEOM["coil_h"],
-                                        name="CoilHole", material="air")
-        mdl.subtract(coil_outer, coil_hole, keep_originals=False)
-        coil = mdl["Coil"]
+        coil = _coil(mdl, "Coil", z, GEOM["coil_h"], litz_mat)
 
         # 关键：HTC 必须挂在机柜（Region）外表面，代表铝板/散热筋向环境散热。
         # 给固体表面挂 HTC 只是“固体↔机柜内空气”的换热，封闭机柜没有热沉，
@@ -320,16 +336,11 @@ def solve_case_full(label, core_total_w):
         mdl = ipk.modeler
         shape = str(GEOM.get("ferShape", "round")).lower()
         ferr = float(GEOM.get("ferR", 0) or 0)
-        r_out = GEOM["OD"] / 2.0
-        r_in = GEOM["ID"] / 2.0
         alu_t, tim_t, fer_t, pi_t = GEOM["alu_t"], GEOM["tim_t"], GEOM["fer_t"], GEOM["pi_t"]
         coil_h, gap = GEOM["coil_h"], GEOM.get("gap", 30.0)
 
         def coil(name, z):
-            outer = mdl.create_cylinder("Z", [0, 0, z], r_out, coil_h, name=name, material=litz_mat)
-            hole = mdl.create_cylinder("Z", [0, 0, z], r_in, coil_h, name=name + "_hole", material="air")
-            mdl.subtract(outer, hole, keep_originals=False)
-            return mdl[name]
+            return _coil(mdl, name, z, coil_h, litz_mat)
 
         z = 0.0
         alu_tx = _plate(mdl, "AluminumPlate_TX", GEOM["DaluL"], GEOM["Dalu"], z, alu_t, alu_mat, shape, ferr) if _layer_on("alu") else None
@@ -502,8 +513,16 @@ def solve_payload(q):
     r["alu_type"] = spec["alu_type"]
     r["tim_size_mm"] = round(geometry["timD"], 2)
     r["tim_k_W_mK"] = TIM_K
-    if geometry["raw_shape"] in ("square", "sq"):
-        r["thermal_note"] = (r.get("thermal_note") or "") + "；方形磁板按等面积圆等效，R 角未建"
+    note = r.get("thermal_note") or ""
+    if spec.get("geometry_note"):
+        note = (note + "；" if note else "") + spec["geometry_note"]
+    r["thermal_note"] = note
+    r["geometry_mode"] = spec["geometry_mode"]
+    r["geometry_note"] = spec["geometry_note"]
+    r["coil_shape"] = spec["coil_shape"]
+    r["fer_shape"] = spec["fer_shape"]
+    r["geometry_fallback"] = spec["geometry_fallback"]
+    r["geometry_build"] = spec["geometry_build"]
     r["contact_R_m2K_W"] = CONTACT_R
     r["radiation"] = RADIATION
     r["htc_convection_W_m2K"] = HTC_CONV

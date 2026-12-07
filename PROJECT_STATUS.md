@@ -7,7 +7,7 @@
 
 ## 0. 一句话结论
 
-核心设计流程、2D/3D Maxwell、PDF 报告、仿真锁/中止/清理、候选搜索和开源发布已经完成并有实测证据。**2026-12-04 追加**：DD / DDQ / BP 暂停（延期，入口锁定）；圆形 TX+RX 3D→Icepak 全模型已跑通（`j3d_112501_1` / `j3t_113338_2`，L 42.07 µH、M 28.57 µH、k 0.6791、最高 43.87 °C，17 页 Edge PDF）；无 AEDT CI 12 项通过；4K/Edge PDF 目视通过。**2026-12-07 追加**：P0-1（热模型 0 值/安装状态）、P0-2（主动风冷进入 Icepak 边界）、P1-2（NaN/Infinity 校验）、P1-3（备用端口）已完成真实 job 收口，证据见 `THERMAL_P0_P1_EVIDENCE_20261207.md`；TH-01–TH-03、TH-05–TH-06 通过。**仍未完成**：P1-1/TH-04（热/电磁几何契约）、P1-4（回归补物理路径）、完整热签核（k(T)/cp(T)、接触热阻实测、样机温度点、网格无关性）、Firefox/Safari PDF、GitHub Actions、DD 系列（延期）。
+核心设计流程、2D/3D Maxwell、PDF 报告、仿真锁/中止/清理、候选搜索和开源发布已经完成并有实测证据。**2026-12-04 追加**：DD / DDQ / BP 暂停（延期，入口锁定）；圆形 TX+RX 3D→Icepak 全模型已跑通（`j3d_112501_1` / `j3t_113338_2`，L 42.07 µH、M 28.57 µH、k 0.6791、最高 43.87 °C，17 页 Edge PDF）；无 AEDT CI 12 项通过；4K/Edge PDF 目视通过。**2026-12-07 追加**：P0-1（热模型 0 值/安装状态）、P0-2（主动风冷进入 Icepak 边界）、P1-1（热/电磁几何契约）、P1-2（NaN/Infinity 校验）、P1-3（备用端口）已完成真实 job 收口，证据见 `THERMAL_P0_P1_EVIDENCE_20261207.md` 与 `validation_thermal_geometry_20261207.json`；TH-01–TH-06 通过。**仍未完成**：P1-4（回归补物理路径，`PARTIAL`）、完整热签核（k(T)/cp(T)、接触热阻实测、样机温度点、网格无关性）、Firefox/Safari PDF、GitHub Actions、DD 系列（延期）。
 
 当前项目应定位为：**设计初选 + 2D/3D 电磁校核 + Icepak 全模型筛查的开源工具**，不是“全工况签核 / 量产批准”工具。
 
@@ -100,7 +100,7 @@
 - 铝板/磁板取“半模型损耗”，不是完整 TX+RX 工作点。
 - 未建外壳、散热筋实体、辐射、温度相关材料（PC95 B-P、铜/铝电阻率随温度变化）。
 - 未做网格无关性、收敛敏感性、瞬态和样机温升标定。
-- 页面/PDF 已能取到本次 `/thermal` 结果与温度图（`j3t_132426_1`）；独立 CLI `wpt_icepak_thermal.py` 仍保留硬编码默认损耗。P0-1/P0-2 已于 2026-12-07 修复并实跑；P1-1（热/电磁几何契约）仍 OPEN。
+- 页面/PDF 已能取到本次 `/thermal` 结果与温度图（`j3t_132426_1`）；独立 CLI `wpt_icepak_thermal.py` 仍保留硬编码默认损耗。P0-1/P0-2 已于 2026-12-07 修复并实跑；P1-1 已改为方/矩形实体环并完成同尺寸 Maxwell/Icepak 对照。
 
 ## 3. 已实现但未充分测试 / 有限验证
 
@@ -123,10 +123,10 @@
 |---|---|---|
 | ~~P0~~ | ~~热模型 0 值 / 安装状态~~ | **DONE（2026-12-07）**：`wpt_thermal_spec.py` 区分缺字段与 0；`insOn/ferOn/timOn/aluOn`；真实 job `j3t_092131_3` / `j3t_094024_2` / `j3t_094223_3` / `j3t_094632_4` / `j3t_094837_5` / `j3t_095048_6` |
 | ~~P0~~ | ~~主动风冷进入 Icepak~~ | **DONE（边界接线，2026-12-07）**：低/高风量 `j3t_091109_1` / `j3t_091840_2`；HTC 来源与状态随 job/页面返回；热签核仍 `NOT_VERIFIED` |
-| P1 | 热/电磁几何契约 | 热 payload 未传形状，方形按等面积圆、`ferShape` 强制 `round`；需统一几何或明确标“等效圆”（TH-04，OPEN） |
+| ~~P1~~ | ~~热/电磁几何契约~~ | **DONE（2026-12-07）**：`shape/geom*` 进入热 payload；方/矩形实体方环；Maxwell `j3d_102300_1`/`j3d_102826_2` 与 Icepak `j3t_100820_9`/`j3t_101026_10` 同尺寸对照 |
 | ~~P1~~ | ~~3D payload 数值校验~~ | **DONE（2026-12-07）**：`math.isfinite` + 范围/整数/尺寸关系；3D、热 payload 非法值均 400 且不创建 job |
 | ~~P1~~ | ~~备用端口~~ | **DONE（2026-12-07）**：页面用 `location.origin`；桥接按实际端口放行 Origin；8765/8766 真实 job 与非法 Origin 403 |
-| P1 | 回归物理覆盖 | 2D 回归用脚本常数，3D `--check` 只核存档/哈希；需补 0 值、风冷、端口与真实链路 |
+| P1 | 回归物理覆盖 | **PARTIAL（2026-12-07）**：`wpt_ci.py` 已加 3D `--check`；新增热/几何真实链路证据 `validation_thermal_geometry_20261207.json`；仍缺夜间自动重跑与 2D 真链路 |
 | P1 | 完整热签核 | 已有 TX+RX 全模型/辐射/接触热阻；仍缺 k(T)/cp(T)、接触热阻实测、样机温度点、网格无关性 |
 | P1 | 拼块磁板 3D 拼缝 | 3D 磁板按整块建模，L/k 相对实际拼块偏高 |
 | P2 | 样机与实测 | 无物理样机、温升、Rac/Q、EMC/ICNIRP 实测 |
@@ -181,7 +181,7 @@
 2. **P0-2 主动风冷**：把 `cool/fanQ/hEff` 或标定 HTC 写入 `/thermal` payload 与报告；验收 TH-03。
 3. **P1-2 数值校验**：`validate_3d_payload` 加 `isfinite`/范围检查，非法输入结构化 400；验收 TH-05。
 4. **P1-3 备用端口**：页面改用同源 `location.origin`，桥接按实际端口构造 Origin；验收 TH-06。
-5. **P1-1 热/电磁几何**：统一形状契约，或明确标“等效圆”；验收 TH-04。
+5. **P1-1 热/电磁几何**：DONE（方/矩形实体环 + 同尺寸 Maxwell/Icepak 对照）。
 6. **P1-4 回归补物理路径**：0 值、风冷、端口、真实 2D/3D/热各一条；更新 CI。
 7. **真实链路复跑**：圆形 TX+RX 3D→Icepak，保存 job/温度图/PDF；热签核等实测数据。
 8. **文档收口**：按 `WPT_Pad_主计划与验收_20261204.md` 统一基线、数值、勾选表；修复编码损坏。
@@ -219,17 +219,17 @@
 - [x] WEVJ 2021 DD/DDQ 参考设计收录（`964ca82`）
 - [x] P0-1 热模型 0 值/安装状态（`j3t_092131_3` 等 6 条真实 job）
 - [x] P0-2 主动风冷进入 Icepak 边界（`j3t_091109_1` / `j3t_091840_2`；HTC 未标定）
-- [ ] P1-1 热/电磁几何契约（TH-04）
+- [x] P1-1 热/电磁几何契约（TH-04；`j3d_102300_1`/`j3d_102826_2` 与 `j3t_100820_9`/`j3t_101026_10`）
 - [x] P1-2 `NaN/Infinity` 数值校验（49 项 unittest + 双端口 400）
 - [x] P1-3 备用端口页面求解（`j3t_093218_1` / `j3t_092818_1`）
-- [ ] P1-4 回归补物理路径
+- [~] P1-4 回归补物理路径（CI 已加 3D `--check`；真实链路证据已存，夜间重跑未接）
 - [ ] 完整热签核：k(T)/cp(T)、接触热阻实测、样机温度点
 - [~] DD / DDQ / BP：2026-12-04 暂停（延期），入口锁定，历史只读
 - [x] 3D 参数扫描 UI（19 项）
 - [ ] 拼块磁板 3D 拼缝
 - [ ] 样机温升 / Rac/Q / EMC 实测
 - [ ] PDF 在 Firefox/Safari 的兼容性
-- [x] 本地 CI 自动回归（`python wpt_ci.py`，12 项通过）
+- [x] 本地 CI 自动回归（`python wpt_ci.py`：unittest 61 项 + 2D/3D 存档回归通过）
 - [ ] GitHub Actions 托管运行（当前 token 缺 `workflow` scope，未接入）
 
 
@@ -258,7 +258,9 @@
 
 - P0-1/P0-2/P1-2/P1-3 收口：新增 `wpt_thermal_spec.py`，`solve_payload` 改为 spec 驱动；层开关/零值/风冷/HTC 来源进入 job 与页面结果。
 - 真实 Icepak job：零值 `j3t_092131_3`、负环境 `j3t_094024_2`、逐层关闭 `j3t_094223_3`/`j3t_094632_4`/`j3t_094837_5`/`j3t_095048_6`、低/高风量 `j3t_091109_1`/`j3t_091840_2`、双端口 `j3t_093218_1`/`j3t_092818_1`。
-- 测试：`python -m unittest discover -s tests -v` 49 项 OK；`python wpt_ci.py` 通过。
+- 测试：`python -m unittest discover -s tests -v` 64 项 OK；`python wpt_ci.py` 通过（含 3D `--check`）。
+- P1-1/TH-04：方/矩形改为实体方环；Maxwell TX `j3d_102300_1`/`j3d_102826_2`，Icepak `j3t_100820_9`/`j3t_101026_10`，同尺寸 250×250 / 300×200；证据 `validation_thermal_geometry_20261207.json`。
+- P1-4：`wpt_ci.py` 增加 3D `--check`；夜间自动重跑未接，仍 `PARTIAL`。
 - 证据：`THERMAL_P0_P1_EVIDENCE_20261207.md` + `simulation_outputs/thermal_p0_20261207/`（含 `manifest_sha256.json`）。
 - 热签核仍 `NOT_VERIFIED`：HTC 未标定、接触热阻为等效值、缺 k(T)/cp(T)、样机温度点与网格无关性。
 

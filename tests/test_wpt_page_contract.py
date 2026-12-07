@@ -41,6 +41,18 @@ class ThermalPagePayloadTests(unittest.TestCase):
         self.assertIn("htc_source", block)
         self.assertIn("htc_status", block)
 
+    def test_payload_sends_geometry_shape(self):
+        block = thermal_payload_block()
+        for token in ("shape:d.shape", "geomLout:", "geomWout:", "geomLin:", "geomWin:"):
+            self.assertIn(token, block, token)
+
+    def test_result_panel_shows_thermal_note(self):
+        start = HTML.index("function renderThermal(r, src)")
+        end = HTML.index("function ", start + 10)
+        block = HTML[start:end]
+        self.assertIn("r.thermal_note", block)
+        self.assertIn("热几何 / 口径", block)
+
     def test_api_uses_page_origin(self):
         line = next(l for l in HTML.splitlines() if "const API=" in l)
         self.assertIn("location.origin", line)

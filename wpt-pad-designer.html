@@ -5595,7 +5595,7 @@ function renderThermal(r, src){
     `<tr><td>环境 / HTC</td><td>${r.ambient_C} °C / ${(+r.effective_htc_W_m2K).toFixed(1)} W/m²K</td><td>对流 ${(+r.htc_convection_W_m2K||+r.effective_htc_W_m2K).toFixed(1)} · 接触热阻 ${(+(r.contact_R_m2K_W||0)).toFixed(4)} m²K/W · 来源 ${r.htc_source||'—'} · ${r.htc_status||'NOT_VERIFIED'}</td></tr>`+
     `<tr><td>辐射</td><td>${r.radiation?'显式外表面辐射':'HTC 等效'}</td><td>${r.radiation?'Steel-oxidised-surface / 视角系数 1；与对流 HTC 叠加':'辐射并入 HTC，未显式建模'}</td></tr>`+
     `<tr><td>网格</td><td>${r.mesh_type||3}（1粗 / 2标准 / 3细）</td><td>薄层必须细网格；粗网格会严重高估</td></tr>`+
-    `<tr><td>模型口径</td><td>${r.thermal_note||modelTxt}${offLayers.length?'；未安装 '+offLayers.join('/'):''}</td><td>${full?'TX+RX 全模型；接触热阻为等效折算':'不是 Icepak 全模型热签核'}</td></tr>`+
+    `<tr><td>热几何 / 口径</td><td>${r.thermal_note||modelTxt}${offLayers.length?'；未安装 '+offLayers.join('/'):''}</td><td>${full?'TX+RX 全模型；接触热阻为等效折算':'不是 Icepak 全模型热签核'}</td></tr>`+
     `<tr><td>Icepak job_id</td><td>${state.thermalJobId||'—'}</td><td>本次温度作业标识；报告和日志应对应同一 job</td></tr>`+
     `<tr><td>接触热阻来源</td><td>${state.contactRSource==='measured'?'实测标定':'等效 / 未标定'}</td><td>${state.contactRSource==='measured'?'按实测接触热阻输入':'未实测，热签核 NOT_VERIFIED'}</td></tr>`+
     `<tr><td>样机温度点</td><td>${calPts.length?calPts.length+' 点':'未导入'}</td><td>${calStatus.text}</td></tr>`+
@@ -5712,7 +5712,7 @@ async function startThermal(d, src){
   const fullModel=!!(md&&md.dataset.v==='full');
   const rd=[...$('thermalRadSel').children].find(b=>b.classList.contains('on'));
   const radiation=!!(rd&&rd.dataset.v==='1');
-  const payload={OD:d.OD,ID:d.ID,gap:d.gap,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,
+  const payload={OD:d.OD,ID:d.ID,shape:d.shape,geomLout:d.geomLout||0,geomWout:d.geomWout||0,geomLin:d.geomLin||0,geomWin:d.geomWin||0,gap:d.gap,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,
     timD:d.timD,timL:d.timL,tf:d.tf,ta:d.ta,tim:d.tim,timK:d.timK,ins:d.ins,coilH:d.coilH,ferShape:d.ferShape,ferR:d.ferR,
     aluType:d.aluType,finH:d.finH,finW:d.finW,finPitch:d.finP,areaFactor:d.finFactor,baseHtc:10,
     insOn:!!d.insOn,timOn:!!d.timOn,ferOn:!!d.ferOn,aluOn:!!d.aluOn,

@@ -23,7 +23,8 @@ def run(cmd):
 def main():
     run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"])
     run([sys.executable, "wpt_regression.py"])
-    print("\nCI PASS: contract + interface + stored 2D FEM regression", flush=True)
+    run([sys.executable, "wpt_3d_regression.py", "--check"])
+    print("\nCI PASS: contract + interface + stored 2D/3D regression", flush=True)
 
 
 if __name__ == "__main__":

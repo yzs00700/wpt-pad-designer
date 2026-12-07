@@ -1,34 +1,36 @@
 # WPT Pad 热模型 P0 / P1 证据（2026-12-07）
 
-> 结论：`P0-1`、`P0-2`、`P1-2`、`P1-3` 已用本机 AEDT 2025 R2 + Icepak 真实 job 收口；`TH-01–TH-03`、`TH-05–TH-06` 有证据。  
+> 结论：`P0-1`、`P0-2`、`P1-1`、`P1-2`、`P1-3` 已用本机 AEDT 2025 R2 真实作业收口；`TH-01–TH-06` 均有 job 证据。  
 > **热签核仍是 `NOT_VERIFIED`**：HTC 为页面解析估算，未标定；接触热阻为等效值；缺 `k(T)/cp(T)`、样机温度点、网格无关性。  
-> `TH-04` / `P1-1`（热/电磁几何契约）与 `P1-4`（回归补物理路径）仍未完成。
+> `P1-4`（回归补物理路径）仍为 `PARTIAL`：CI 已加 3D `--check`，夜间自动重跑未接。
 
 ## 1. 代码与测试
 
 | 文件 | 变更 |
 |---|---|
 | `wpt_thermal_spec.py` | 新增纯 payload → 热模型 spec；合法 `0` 不再回填；`insOn/timOn/ferOn/aluOn`；`cool/fan/fanQ/hEff`；NaN/Inf/负数/尺寸关系校验；`input_snapshot` |
-| `wpt_icepak_thermal.py` | `solve_payload` 改为调用 `build_thermal_spec`；按层创建/跳过 Icepak 对象；结果返回 `layers`、`objects`、`input_snapshot`、`htc`、`htc_source/status` |
-| `wpt-pad-designer.html` | `/thermal` payload 增加层开关与 `cool/fan/fanQ/hEff`；结果栏显示 HTC 来源/状态与未安装层；`API` 改用 `location.origin` |
+| `wpt_icepak_thermal.py` | `solve_payload` 改为调用 `build_thermal_spec`；按层创建/跳过 Icepak 对象；圆形用圆环、方形/矩形用实体方环；结果返回 `layers`、`objects`、`input_snapshot`、`htc`、`geometry_build` |
+| `wpt-pad-designer.html` | `/thermal` payload 增加层开关、`cool/fan/fanQ/hEff`、`shape/geomLout/geomWout/geomLin/geomWin`；结果栏显示 HTC 来源/状态、未安装层与热几何口径；`API` 改用 `location.origin` |
 | `wpt_contract.py` | 3D 数值先 `isfinite`；热 payload 复用 `build_thermal_spec`；非法值返回结构化错误 |
 | `wpt_bridge.py` | `/thermal` 先做契约检查再建 job；Origin 白名单按实际监听端口生成；日志补风冷/层开关 |
-| `tests/test_wpt_thermal_spec.py` | 19 项：零值、层开关独立性、风冷、板/散热器、NaN/Inf、快照 |
-| `tests/test_wpt_icepak_payload.py` | 8 项：solver 接线、0 值、层开关、低/高风量、全模型分派、证据字段 |
-| `tests/test_wpt_page_contract.py` | 4 项：页面 payload、层开关、HTC 状态栏、`location.origin` |
+| `wpt_ci.py` | 除 unittest + 2D 回归外，新增 3D `--check` |
+| `wpt_thermal_spec.py` | 19 项：零值、层开关独立性、风冷、板/散热器、NaN/Inf、快照 |
+| `tests/test_wpt_icepak_payload.py` | 10 项：solver 接线、0 值、层开关、低/高风量、全模型分派、圆/方/矩形几何、证据字段 |
+| `tests/test_wpt_page_contract.py` | 6 项：页面 payload、层开关、HTC 状态栏、热几何字段、`location.origin` |
 | `tests/test_wpt_ci.py` | 增补 3D/热 NaN/Inf/负数/尺寸、两端口 400、Origin 动态端口 |
+| `tests/test_wpt_geometry_evidence.py` | 3 项：热/电磁 job 完成、方/矩形环、同源尺寸对照 |
 
 验证命令与结果：
 
 ```text
 python -m unittest discover -s tests -v
-Ran 49 tests ... OK
+Ran 64 tests ... OK
 
 python wpt_ci.py
-CI PASS: contract + interface + stored 2D FEM regression
+CI PASS: contract + interface + stored 2D/3D regression
 ```
 
-证据：`simulation_outputs/thermal_p0_20261207/unittest_all3.log`、`contract_green.log`、`port_green.log`、`wpt_ci.log`。
+证据：`simulation_outputs/thermal_p0_20261207/unittest_all3.log`、`contract_green.log`、`port_green.log`、`wpt_ci_p11.log`、`validation_thermal_geometry_20261207.json`。
 
 ## 2. P0-1 / TH-01 / TH-02：零值与安装状态
 
@@ -101,16 +103,40 @@ POST /solve3d {"freq": NaN, ...}               -> 400
 
 判定：**P1-3 / TH-06：DONE。**
 
-## 6. 仍未完成 / 不得写成签核
+## 6. P1-1 / TH-04：热/电磁几何契约
+
+方/矩形不再强制等面积圆：`build_thermal_spec` 读取 `shape/geomLout/geomWout/geomLin/geomWin`，`_coil` 用 `create_box` + `Substract` 建实体方环；圆线圈仍为圆柱环。`ferShape=square` 时磁板/铝板/绝缘也按实体方板建。
+
+| 项目 | 方形 | 矩形 |
+|---|---|---|
+| 页面源尺寸 | 250×250 / 内窗 100×100 mm | 300×200 / 内窗 150×100 mm |
+| Maxwell 3D job | `j3d_102300_1`（TX） | `j3d_102826_2`（TX） |
+| Maxwell 参数 | `shape=sq`, 250/250 | `shape=rect`, 300/200 |
+| Maxwell L | 58.78 µH | 69.91 µH |
+| Maxwell 收敛 | 2 passes / Normal Completion | 2 passes / Normal Completion |
+| Icepak job | `j3t_100820_9` | `j3t_101026_10` |
+| Icepak `.aedt` Coil_TX | Box 250×250，内窗洞 100×100 | Box 300×200，内窗洞 150×100 |
+| 最高温 | 40.785 °C | 36.411 °C |
+| `geometry_mode` | `as-drawn-shape` | `as-drawn-shape` |
+
+边界说明：
+
+- Maxwell 是 TX 单侧、非图形求解；没有 M/k 与截面截图，本项只对照源尺寸与 L。
+- Icepak 线圈是“实体方环”，不是逐匝螺旋；R 角未建。结果 `thermal_note` 已写明。
+- 过渡实现（等面积圆）的两条 job `j3t_100115_7` / `j3t_100337_8` 保留在证据 JSON 的 `intermediate_equivalent_jobs`，不作为最终口径。
+- 判定：**P1-1 / TH-04：DONE（尺寸契约）；热签核仍 `NOT_VERIFIED`。**
+
+证据：`validation_thermal_geometry_20261207.json`；测试 `tests/test_wpt_geometry_evidence.py`。
+
+## 7. 仍未完成 / 不得写成签核
 
 | 项 | 状态 | 原因 |
 |---|---|---|
-| `TH-04` / `P1-1` 热/电磁几何契约 | OPEN | 方形/矩形热模型仍按等面积圆；未跑矩形真实 Icepak 对照 |
-| `P1-4` 回归补物理路径 | OPEN | 2D 回归仍是存档 FEM 包络；3D `--check` 只核哈希；未覆盖完整热/几何链路 |
+| `P1-4` 回归补物理路径 | `PARTIAL` | CI 已加 3D `--check`；真实热/几何链路证据已存；夜间自动重跑与 2D 真链路未接 |
 | 完整热签核 | `NOT_VERIFIED` | HTC 未标定；接触热阻 0.0005 m²K/W 为等效值；缺 `k(T)/cp(T)`、样机温度点、网格无关性 |
 | 页面提交 | 未提交 | `wpt-pad-designer.html` 含用户此前未提交改动；本轮不把整文件提交，避免混入用户工作 |
 
-## 7. 复现
+## 8. 复现
 
 ```powershell
 cd 'E:\Personal\Documents\Trae-CN\default'
@@ -119,11 +145,12 @@ python wpt_ci.py
 
 & 'D:\ANSYS2025R2\ANSYS Inc\v252\AnsysEM\commonfiles\CPython\3_10\winx64\Release\python\python.exe' wpt_bridge.py 8765
 # 另一个终端：按 p0_fan_low.req.json / p0_fan_high.req.json POST /thermal
+# 方/矩形：python run_geometry_actual.py；Maxwell TX：python run_3d_geometry_tx.py
 ```
 
-本目录 `thermal_p0_20261207` 保留了请求/结果 JSON、测试日志和 `manifest_sha256.json`；运行脚本在 `E:\Personal\Temp\opencode\wpt-pad-sdd-20261207\`。
+本目录 `thermal_p0_20261207` 保留了请求/结果 JSON、测试日志和 `manifest_sha256.json`；运行脚本在 `E:\Personal\Temp\opencode\wpt-pad-sdd-20261207\`。方/矩形几何证据汇总在仓库根 `validation_thermal_geometry_20261207.json`。
 
-## 8. 证据哈希（关键文件）
+## 9. 证据哈希（关键文件）
 
 | 文件 | SHA256 |
 |---|---|

@@ -101,6 +101,27 @@ class SolvePayloadCoolingTests(unittest.TestCase):
         self.assertEqual(r["alu_type"], "plate")
 
 
+class SolvePayloadGeometryTests(unittest.TestCase):
+    def test_square_coil_uses_rectangular_ring_and_reports_note(self):
+        with mock.patch.object(thermal, "solve_case", return_value={"hottest_C": 30.0}):
+            r = thermal.solve_payload(payload(
+                shape="sq", geomLout=250, geomWout=250, geomLin=100, geomWin=100))
+        self.assertEqual(thermal.GEOM["coil_lout"], 250.0)
+        self.assertEqual(thermal.GEOM["coil_lin"], 100.0)
+        self.assertEqual(r["geometry_mode"], "as-drawn-shape")
+        self.assertEqual(r["coil_shape"], "sq")
+        self.assertIn("实体方环", r["thermal_note"])
+        self.assertEqual(r["geometry_build"]["coil_build"], "rect-ring")
+        self.assertEqual(r["geometry_build"]["coil_source_outer_mm"], [250.0, 250.0])
+
+    def test_circular_geometry_has_no_rectangular_note(self):
+        with mock.patch.object(thermal, "solve_case", return_value={"hottest_C": 30.0}):
+            r = thermal.solve_payload(payload(shape="circ", OD=250, ID=120))
+        self.assertEqual(r["geometry_mode"], "as-drawn-circle")
+        self.assertIn("圆形实际尺寸", r["thermal_note"])
+        self.assertNotIn("实体方环", r["thermal_note"])
+
+
 class SolvePayloadDispatchTests(unittest.TestCase):
     def test_full_model_flag_dispatches_to_full_solver(self):
         with mock.patch.object(thermal, "solve_case_full", return_value={"hottest_C": 30.0}) as full:
