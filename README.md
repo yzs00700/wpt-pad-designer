@@ -60,6 +60,17 @@
 & "D:\ANSYS2025R2\ANSYS Inc\v252\AnsysEM\commonfiles\CPython\3_10\winx64\Release\python\python.exe" wpt_bridge.py
 ```
 
+### 安装快捷方式
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install_wpt.ps1
+```
+
+- 检查 `launch_wpt.bat`、`wpt_bridge.py` 和 AEDT CPython
+- 在桌面和开始菜单创建 `WPT Pad Designer` 快捷方式
+- `-NoShortcut` 只检查不创建；`-Uninstall` 删除快捷方式
+- 不打包 AEDT/Python；没有 AEDT 仍可用页面做解析筛查
+
 然后打开：
 
 ```text
