@@ -16,6 +16,8 @@ import time
 
 from ansys.aedt.core import Icepak
 
+from wpt_thermal_spec import build_thermal_spec
+
 OUT = os.path.join(os.environ.get("TEMP", r"E:\Personal\Temp"), "wpt_sim", "icepak")
 AUDIT_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "simulation_outputs")
 os.makedirs(OUT, exist_ok=True)
@@ -97,6 +99,17 @@ def add_material(ipk, name, k, rho, cp):
     return name
 
 
+def _max_optional(*values):
+    vals = [v for v in values if v is not None]
+    return max(vals) if vals else None
+
+
+def _layer_on(name):
+    """True unless solve_payload explicitly turned the layer off."""
+    layer = (GEOM.get("layers") or {}).get(name)
+    return True if layer is None else bool(layer.get("on", True))
+
+
 def _plate(mdl, name, xlen, ylen, z0, h, material, shape="round", r=0.0):
     """Create a round or square/rounded-square plate in Icepak."""
     if shape != "square":
@@ -162,19 +175,22 @@ def solve_case(label, core_total_w):
         r_in = GEOM["ID"] / 2.0
 
         alu = _plate(mdl, "AluminumPlate", GEOM["DaluL"], GEOM["Dalu"],
-                     0, GEOM["alu_t"], alu_mat, shape, ferr)
+                     0, GEOM["alu_t"], alu_mat, shape, ferr) if _layer_on("alu") else None
         # 散热筋不显式建模；用面积增益2.83×折算到外表面HTC，保留叠层3D导热。
 
-        z = GEOM["alu_t"]
+        z = GEOM["alu_t"] if alu is not None else 0.0
         tim = _plate(mdl, "TIM", GEOM["timL"], GEOM["timD"],
-                     z, GEOM["tim_t"], tim_mat, shape, ferr)
-        z += GEOM["tim_t"]
+                     z, GEOM["tim_t"], tim_mat, shape, ferr) if _layer_on("tim") else None
+        if tim is not None:
+            z += GEOM["tim_t"]
         ferrite = _plate(mdl, "Ferrite", GEOM["DferL"], GEOM["Dfer"],
-                         z, GEOM["fer_t"], fer_mat, shape, ferr)
-        z += GEOM["fer_t"]
+                         z, GEOM["fer_t"], fer_mat, shape, ferr) if _layer_on("fer") else None
+        if ferrite is not None:
+            z += GEOM["fer_t"]
         pi = _plate(mdl, "PI", GEOM["DferL"], GEOM["Dfer"],
-                    z, GEOM["pi_t"], pi_mat, shape, ferr)
-        z += GEOM["pi_t"]
+                    z, GEOM["pi_t"], pi_mat, shape, ferr) if _layer_on("ins") else None
+        if pi is not None:
+            z += GEOM["pi_t"]
         coil_outer = mdl.create_cylinder("Z", [0, 0, z], r_out, GEOM["coil_h"],
                                          name="Coil", material=litz_mat)
         coil_hole = mdl.create_cylinder("Z", [0, 0, z], r_in, GEOM["coil_h"],
@@ -192,11 +208,16 @@ def solve_case(label, core_total_w):
             ["Absolute Offset"] * 6,
             direction=["+X", "-X", "+Y", "-Y", "+Z", "-Z"])
 
-        ipk.assign_solid_block(coil.name, "%gW" % LOSSES["coil_tx_W"], boundary_name="CoilLoss")
-        ipk.assign_solid_block(ferrite.name, "%gW" % (core_total_w / 2.0), boundary_name="FerriteLoss")
-        ipk.assign_solid_block(alu.name, "%gW" % (LOSSES["aluminum_both_W"] / 2.0), boundary_name="AluminumLoss")
-        ipk.assign_solid_block(tim.name, "0W", boundary_name="TIMPassive")
-        ipk.assign_solid_block(pi.name, "0W", boundary_name="PIPassive")
+        if coil is not None:
+            ipk.assign_solid_block(coil.name, "%gW" % LOSSES["coil_tx_W"], boundary_name="CoilLoss")
+        if ferrite is not None:
+            ipk.assign_solid_block(ferrite.name, "%gW" % (core_total_w / 2.0), boundary_name="FerriteLoss")
+        if alu is not None:
+            ipk.assign_solid_block(alu.name, "%gW" % (LOSSES["aluminum_both_W"] / 2.0), boundary_name="AluminumLoss")
+        if tim is not None:
+            ipk.assign_solid_block(tim.name, "0W", boundary_name="TIMPassive")
+        if pi is not None:
+            ipk.assign_solid_block(pi.name, "0W", boundary_name="PIPassive")
 
         # 机柜底面作为唯一热沉：铝板底面与其接触，HTC 代表散热筋折算后的
         # 自然对流+辐射等效换热系数。不要给铝板表面再挂 HTC。
@@ -237,6 +258,8 @@ def solve_case(label, core_total_w):
         sweep = ipk.existing_analysis_sweeps[0]
         setup_name = sweep.split(" : ")[0]
         def tmax(obj):
+            if obj is None:
+                return None
             # Icepak 原生取温接口（内部量名 Temp）；不要用 get_scalar_field_value
             # 的 "Temperature"+volume，该路径会回退到 Stack 并返回无效值。
             _pos, val = ipk.post.get_temperature_extremum(
@@ -255,13 +278,15 @@ def solve_case(label, core_total_w):
                 "显式外表面辐射" if RADIATION else "HTC 等效对流+辐射",
                 "；接触热阻已折算" if CONTACT_R > 0 else ""),
         }
-        hottest = max(result["coil_max_C"], result["ferrite_max_C"], result["aluminum_max_C"])
+        hottest = max(v for v in (result["coil_max_C"], result["ferrite_max_C"],
+                                  result["aluminum_max_C"]) if v is not None)
         result["hottest_C"] = hottest
+        result["objects"] = [o.name for o in (alu, tim, ferrite, pi, coil) if o is not None]
         result["plausible"] = bool(AMBIENT_C - 5 <= hottest <= 200)
         if not result["plausible"]:
             result["warning"] = "温度超出合理筛查范围，HTC/边界仍未生效，不得作为热结论"
         img_url, img_path, img_err = export_temperature_image(
-            ipk, [coil, ferrite, alu], setup_name, label)
+            ipk, [o for o in (coil, ferrite, alu) if o is not None], setup_name, label)
         result["image_url"] = img_url
         result["image_path"] = img_path
         if img_err:
@@ -307,25 +332,32 @@ def solve_case_full(label, core_total_w):
             return mdl[name]
 
         z = 0.0
-        alu_tx = _plate(mdl, "AluminumPlate_TX", GEOM["DaluL"], GEOM["Dalu"], z, alu_t, alu_mat, shape, ferr)
-        z += alu_t
-        tim_tx = _plate(mdl, "TIM_TX", GEOM["timL"], GEOM["timD"], z, tim_t, tim_mat, shape, ferr)
-        z += tim_t
-        fer_tx = _plate(mdl, "Ferrite_TX", GEOM["DferL"], GEOM["Dfer"], z, fer_t, fer_mat, shape, ferr)
-        z += fer_t
-        pi_tx = _plate(mdl, "PI_TX", GEOM["DferL"], GEOM["Dfer"], z, pi_t, pi_mat, shape, ferr)
-        z += pi_t
+        alu_tx = _plate(mdl, "AluminumPlate_TX", GEOM["DaluL"], GEOM["Dalu"], z, alu_t, alu_mat, shape, ferr) if _layer_on("alu") else None
+        if alu_tx is not None:
+            z += alu_t
+        tim_tx = _plate(mdl, "TIM_TX", GEOM["timL"], GEOM["timD"], z, tim_t, tim_mat, shape, ferr) if _layer_on("tim") else None
+        if tim_tx is not None:
+            z += tim_t
+        fer_tx = _plate(mdl, "Ferrite_TX", GEOM["DferL"], GEOM["Dfer"], z, fer_t, fer_mat, shape, ferr) if _layer_on("fer") else None
+        if fer_tx is not None:
+            z += fer_t
+        pi_tx = _plate(mdl, "PI_TX", GEOM["DferL"], GEOM["Dfer"], z, pi_t, pi_mat, shape, ferr) if _layer_on("ins") else None
+        if pi_tx is not None:
+            z += pi_t
         coil_tx = coil("Coil_TX", z)
         z += coil_h + gap
         coil_rx = coil("Coil_RX", z)
         z += coil_h
-        pi_rx = _plate(mdl, "PI_RX", GEOM["DferL"], GEOM["Dfer"], z, pi_t, pi_mat, shape, ferr)
-        z += pi_t
-        fer_rx = _plate(mdl, "Ferrite_RX", GEOM["DferL"], GEOM["Dfer"], z, fer_t, fer_mat, shape, ferr)
-        z += fer_t
-        tim_rx = _plate(mdl, "TIM_RX", GEOM["timL"], GEOM["timD"], z, tim_t, tim_mat, shape, ferr)
-        z += tim_t
-        alu_rx = _plate(mdl, "AluminumPlate_RX", GEOM["DaluL"], GEOM["Dalu"], z, alu_t, alu_mat, shape, ferr)
+        pi_rx = _plate(mdl, "PI_RX", GEOM["DferL"], GEOM["Dfer"], z, pi_t, pi_mat, shape, ferr) if _layer_on("ins") else None
+        if pi_rx is not None:
+            z += pi_t
+        fer_rx = _plate(mdl, "Ferrite_RX", GEOM["DferL"], GEOM["Dfer"], z, fer_t, fer_mat, shape, ferr) if _layer_on("fer") else None
+        if fer_rx is not None:
+            z += fer_t
+        tim_rx = _plate(mdl, "TIM_RX", GEOM["timL"], GEOM["timD"], z, tim_t, tim_mat, shape, ferr) if _layer_on("tim") else None
+        if tim_rx is not None:
+            z += tim_t
+        alu_rx = _plate(mdl, "AluminumPlate_RX", GEOM["DaluL"], GEOM["Dalu"], z, alu_t, alu_mat, shape, ferr) if _layer_on("alu") else None
 
         ipk.modeler.change_region_padding(
             ["50mm", "50mm", "50mm", "50mm", "2mm", "2mm"],
@@ -338,12 +370,17 @@ def solve_case_full(label, core_total_w):
         fer_each = core_total_w / 2.0
         ipk.assign_solid_block(coil_tx.name, "%gW" % coil_tx_w, boundary_name="CoilTxLoss")
         ipk.assign_solid_block(coil_rx.name, "%gW" % coil_rx_w, boundary_name="CoilRxLoss")
-        ipk.assign_solid_block(fer_tx.name, "%gW" % fer_each, boundary_name="FerriteTxLoss")
-        ipk.assign_solid_block(fer_rx.name, "%gW" % fer_each, boundary_name="FerriteRxLoss")
-        ipk.assign_solid_block(alu_tx.name, "%gW" % alu_each, boundary_name="AluTxLoss")
-        ipk.assign_solid_block(alu_rx.name, "%gW" % alu_each, boundary_name="AluRxLoss")
+        if fer_tx is not None:
+            ipk.assign_solid_block(fer_tx.name, "%gW" % fer_each, boundary_name="FerriteTxLoss")
+        if fer_rx is not None:
+            ipk.assign_solid_block(fer_rx.name, "%gW" % fer_each, boundary_name="FerriteRxLoss")
+        if alu_tx is not None:
+            ipk.assign_solid_block(alu_tx.name, "%gW" % alu_each, boundary_name="AluTxLoss")
+        if alu_rx is not None:
+            ipk.assign_solid_block(alu_rx.name, "%gW" % alu_each, boundary_name="AluRxLoss")
         for obj in (tim_tx, tim_rx, pi_tx, pi_rx):
-            ipk.assign_solid_block(obj.name, "0W", boundary_name="Passive_" + obj.name)
+            if obj is not None:
+                ipk.assign_solid_block(obj.name, "0W", boundary_name="Passive_" + obj.name)
 
         region = ipk.modeler["Region"]
         bb = list(region.bounding_box)
@@ -378,6 +415,8 @@ def solve_case_full(label, core_total_w):
         setup_name = sweep.split(" : ")[0]
 
         def tmax(obj):
+            if obj is None:
+                return None
             _pos, val = ipk.post.get_temperature_extremum(
                 assignment=obj.name, max_min="Max", location="Volume", setup=setup_name)
             return val
@@ -392,23 +431,27 @@ def solve_case_full(label, core_total_w):
             "htc_convection_W_m2K": HTC_CONV,
             "effective_htc_W_m2K": HTC, "mesh_type": int(MESH_TYPE),
             "coil_tx_max_C": tx_t, "coil_rx_max_C": rx_t,
-            "coil_max_C": max(tx_t, rx_t),
+            "coil_max_C": _max_optional(tx_t, rx_t),
             "ferrite_tx_max_C": ft, "ferrite_rx_max_C": fr,
-            "ferrite_max_C": max(ft, fr),
+            "ferrite_max_C": _max_optional(ft, fr),
             "aluminum_tx_max_C": at, "aluminum_rx_max_C": ar,
-            "aluminum_max_C": max(at, ar),
+            "aluminum_max_C": _max_optional(at, ar),
             "losses_W": {"coil": coil_tx_w, "coil_tx": coil_tx_w, "coil_rx": coil_rx_w,
                          "ferrite": fer_each, "aluminum": alu_each},
             "project": project,
+            "objects": [o.name for o in (alu_tx, tim_tx, fer_tx, pi_tx, coil_tx,
+                                          coil_rx, pi_rx, fer_rx, tim_rx, alu_rx)
+                        if o is not None],
             "thermal_note": "TX+RX 双侧全模型（分侧铜损，铝/铁对称分摊）；%s%s" % (
                 "显式外表面辐射" if RADIATION else "HTC 等效对流+辐射，未显式辐射",
                 "；接触热阻已折算" if CONTACT_R > 0 else ""),
         }
-        result["hottest_C"] = max(result["coil_max_C"], result["ferrite_max_C"], result["aluminum_max_C"])
+        result["hottest_C"] = _max_optional(
+            result["coil_max_C"], result["ferrite_max_C"], result["aluminum_max_C"])
         result["plausible"] = bool(AMBIENT_C - 5 <= result["hottest_C"] <= 200)
         img_url, img_path, img_err = export_temperature_image(
-            ipk, [coil_tx, coil_rx, fer_tx, fer_rx, alu_tx, alu_rx],
-            setup_name, label)
+            ipk, [o for o in (coil_tx, coil_rx, fer_tx, fer_rx, alu_tx, alu_rx)
+                 if o is not None], setup_name, label)
         result["image_url"] = img_url
         result["image_path"] = img_path
         if img_err:
@@ -423,67 +466,61 @@ def solve_case_full(label, core_total_w):
 
 
 def solve_payload(q):
-    """Run a single thermal screening case from a page/bridge payload."""
+    """Run a single thermal screening case from a page/bridge payload.
+
+    Normalization lives in wpt_thermal_spec: legal numeric zeros are preserved,
+    layer switches are explicit, and the original request is returned as
+    ``input_snapshot`` evidence.
+    """
     global GEOM, LOSSES, AMBIENT_C, BASE_HTC, AREA_FACTOR, CONTACT_R, RADIATION
     global HTC_CONV, HTC, TIM_K, MESH_TYPE
-    raw_shape = str(q.get("ferShape") or "round").lower()
-    # Icepak 方形叠层在本机会在求解器启动阶段卡住；用等面积圆等效，
-    # 面积与方板一致，热结果只作筛查（3D 电磁仍保留真实方板/R 角）。
-    eq = math.sqrt(4.0 / math.pi) if raw_shape == "square" else 1.0
-    tim_d = max(2.0, float(q.get("timD") or q.get("Dalu") or 291) * eq)
-    tim_l = max(2.0, float(q.get("timL") or q.get("timD") or q.get("Dalu") or 291) * eq)
-    GEOM.update({
-        "OD": float(q.get("OD") or 250),
-        "ID": float(q.get("ID") or 120),
-        "Dfer": float(q.get("Dfer") or 300) * eq,
-        "DferL": float(q.get("DferL") or q.get("Dfer") or 300) * eq,
-        "Dalu": float(q.get("Dalu") or 291) * eq,
-        "DaluL": float(q.get("DaluL") or q.get("Dalu") or 291) * eq,
-        "timD": tim_d,
-        "timL": tim_l,
-        "ferShape": "round",
-        "ferR": 0.0,
-        "coil_h": float(q.get("coilH") or q.get("coil_h") or 4.0),
-        "gap": float(q.get("gap") or 30.0),
-        "pi_t": float(q.get("ins") or 0.25),
-        "fer_t": float(q.get("tf") or 3.0),
-        "tim_t": float(q.get("tim") or 0.5),
-        "alu_t": max(0.5, float(q.get("ta") or 3.0)),
-    })
-    TIM_K = max(0.05, float(q.get("timK") or 1.5))
-    MESH_TYPE = int(q.get("meshType") or 3)
-    loss_coil = float(q.get("loss_coil") or 0.0)
-    loss_alu = float(q.get("loss_alu") or 0.0)
-    loss_fer = float(q.get("loss_fer") or 0.0)
-    LOSSES = {"coil_tx_W": loss_coil,
-              "coil_rx_W": float(q.get("loss_coil_rx") or loss_coil),
-              "aluminum_both_W": loss_alu * 2.0,
-              "core_both_range_W": [loss_fer * 2.0, loss_fer * 2.0]}
-    AMBIENT_C = float(q.get("ambient") or 25.0)
-    BASE_HTC = float(q.get("baseHtc") or 10.0)
-    alu_type = str(q.get("aluType") or "heatsink").lower()
-    AREA_FACTOR = 1.0 if alu_type == "plate" else float(q.get("areaFactor") or 2.83)
-    CONTACT_R = max(0.0, float(q.get("contactR") or 0.0))
-    RADIATION = str(q.get("radiation", "0")).lower() in ("1", "true", "yes", "on")
-    HTC_CONV = BASE_HTC * AREA_FACTOR
+    spec = build_thermal_spec(q)
+    geometry = dict(spec["geometry"])
+    GEOM.update(geometry)
+    GEOM["pi_t"] = geometry["ins_t"]
+    GEOM["layers"] = spec["layers"]
+    TIM_K = spec["tim_k_W_mK"]
+    MESH_TYPE = spec["mesh_type"]
+    LOSSES = dict(spec["losses"])
+    AMBIENT_C = spec["ambient_C"]
+    BASE_HTC = spec["base_htc_W_m2K"]
+    AREA_FACTOR = spec["area_factor"]
+    CONTACT_R = spec["contact_R_m2K_W"]
+    RADIATION = bool(spec["radiation"])
+    HTC_CONV = spec["htc_convection_W_m2K"]
     # Contact resistance is not a separate solid layer here: fold it into the
     # series resistance of the external convection path.  This is a screening
     # approximation and is reported explicitly in the result.
-    HTC = 1.0 / (1.0 / max(HTC_CONV, 1e-6) + CONTACT_R)
-    if str(q.get("fullModel", "0")).lower() in ("1", "true", "yes", "on"):
-        r = solve_case_full(str(q.get("label") or "core_live"), loss_fer * 2.0)
+    HTC = spec["effective_htc_W_m2K"]
+    core_total_w = float(spec["losses"]["core_both_range_W"][1])
+    label = spec["label"]
+    if spec["full_model"]:
+        r = solve_case_full(label, core_total_w)
     else:
-        r = solve_case(str(q.get("label") or "core_live"), loss_fer * 2.0)
+        r = solve_case(label, core_total_w)
     r["loss_src"] = q.get("loss_src") or {}
-    r["alu_type"] = "plate" if alu_type == "plate" else "heatsink"
-    r["tim_size_mm"] = round(tim_d, 2)
+    r["alu_type"] = spec["alu_type"]
+    r["tim_size_mm"] = round(geometry["timD"], 2)
     r["tim_k_W_mK"] = TIM_K
-    if raw_shape == "square":
+    if geometry["raw_shape"] in ("square", "sq"):
         r["thermal_note"] = (r.get("thermal_note") or "") + "；方形磁板按等面积圆等效，R 角未建"
     r["contact_R_m2K_W"] = CONTACT_R
     r["radiation"] = RADIATION
     r["htc_convection_W_m2K"] = HTC_CONV
     r["effective_htc_W_m2K"] = HTC
+    r["base_htc_W_m2K"] = BASE_HTC
+    r["area_factor"] = AREA_FACTOR
+    r["htc"] = spec["htc"]
+    r["htc_source"] = spec["htc_source"]
+    r["htc_status"] = spec["htc_status"]
+    r["htc_calibrated"] = spec["htc_calibrated"]
+    r["cool"] = spec["cool"]
+    r["fan"] = spec["fan"]
+    r["fanQ_m3h"] = spec["fanQ_m3h"]
+    r["hEff_W_m2K"] = spec["hEff_W_m2K"]
+    r["layers"] = spec["layers"]
+    r["input_snapshot"] = spec["input_snapshot"]
+    r["full_model"] = spec["full_model"]
     return r
 
 

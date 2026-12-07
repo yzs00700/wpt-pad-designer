@@ -5566,6 +5566,7 @@ function renderThermal(r, src){
   st.className='stat '+(r.plausible===false?'err':'on');
   const ls=r.loss_src||{}, full=!!r.full_model;
   const modelTxt=full?'TX+RX 双侧全模型':'单侧半模型';
+  const offLayers=Object.entries(r.layers||{}).filter(([,v])=>v&&v.on===false).map(([k])=>k);
   const calPts=thermalCalPoints(), calStatus=thermalCalStatus();
   st.textContent=(r.plausible===false?'✖ ':'✔ ')+'Icepak 温度筛查完成（'+src+' '+modelTxt+' · 网格 '+(r.mesh_type||3)+'）· 最高 '+
     (+r.hottest_C).toFixed(1)+' °C · 用时 '+(r.seconds||'—')+' s · 热签核 NOT_VERIFIED';
@@ -5591,10 +5592,10 @@ function renderThermal(r, src){
   tb.innerHTML=
     `<tr><th>项目</th><th>数值</th><th>说明</th></tr>`+tempRows+
     `<tr><td>损耗映射</td><td colspan="2">铜损 ${ls.coil||'—'} / RX ${ls.coilRx||'—'} · 铝损 ${ls.alu||'—'} · 铁损 ${ls.fer||'—'}；${full?'TX/RX 分侧铜损，铝/铁损按对称分摊':'混合口径，TX+RX 全模型未建'}</td></tr>`+
-    `<tr><td>环境 / HTC</td><td>${r.ambient_C} °C / ${(+r.effective_htc_W_m2K).toFixed(1)} W/m²K</td><td>对流 ${(+r.htc_convection_W_m2K||+r.effective_htc_W_m2K).toFixed(1)} · 接触热阻 ${(+(r.contact_R_m2K_W||0)).toFixed(4)} m²K/W</td></tr>`+
+    `<tr><td>环境 / HTC</td><td>${r.ambient_C} °C / ${(+r.effective_htc_W_m2K).toFixed(1)} W/m²K</td><td>对流 ${(+r.htc_convection_W_m2K||+r.effective_htc_W_m2K).toFixed(1)} · 接触热阻 ${(+(r.contact_R_m2K_W||0)).toFixed(4)} m²K/W · 来源 ${r.htc_source||'—'} · ${r.htc_status||'NOT_VERIFIED'}</td></tr>`+
     `<tr><td>辐射</td><td>${r.radiation?'显式外表面辐射':'HTC 等效'}</td><td>${r.radiation?'Steel-oxidised-surface / 视角系数 1；与对流 HTC 叠加':'辐射并入 HTC，未显式建模'}</td></tr>`+
     `<tr><td>网格</td><td>${r.mesh_type||3}（1粗 / 2标准 / 3细）</td><td>薄层必须细网格；粗网格会严重高估</td></tr>`+
-    `<tr><td>模型口径</td><td>${r.thermal_note||modelTxt}</td><td>${full?'TX+RX 全模型；接触热阻为等效折算':'不是 Icepak 全模型热签核'}</td></tr>`+
+    `<tr><td>模型口径</td><td>${r.thermal_note||modelTxt}${offLayers.length?'；未安装 '+offLayers.join('/'):''}</td><td>${full?'TX+RX 全模型；接触热阻为等效折算':'不是 Icepak 全模型热签核'}</td></tr>`+
     `<tr><td>Icepak job_id</td><td>${state.thermalJobId||'—'}</td><td>本次温度作业标识；报告和日志应对应同一 job</td></tr>`+
     `<tr><td>接触热阻来源</td><td>${state.contactRSource==='measured'?'实测标定':'等效 / 未标定'}</td><td>${state.contactRSource==='measured'?'按实测接触热阻输入':'未实测，热签核 NOT_VERIFIED'}</td></tr>`+
     `<tr><td>样机温度点</td><td>${calPts.length?calPts.length+' 点':'未导入'}</td><td>${calStatus.text}</td></tr>`+
@@ -5714,6 +5715,8 @@ async function startThermal(d, src){
   const payload={OD:d.OD,ID:d.ID,gap:d.gap,Dfer:d.Dfer,DferL:d.DferL,Dalu:d.Dalu,DaluL:d.DaluL,
     timD:d.timD,timL:d.timL,tf:d.tf,ta:d.ta,tim:d.tim,timK:d.timK,ins:d.ins,coilH:d.coilH,ferShape:d.ferShape,ferR:d.ferR,
     aluType:d.aluType,finH:d.finH,finW:d.finW,finPitch:d.finP,areaFactor:d.finFactor,baseHtc:10,
+    insOn:!!d.insOn,timOn:!!d.timOn,ferOn:!!d.ferOn,aluOn:!!d.aluOn,
+    cool:d.cool,fan:d.fan,fanQ:d.fanQ,hEff:d.hEff,htcCalibrated:false,
     loss_coil:L.coil,loss_coil_rx:L.coilRx,loss_alu:L.alu,loss_fer:L.fer,loss_src:L.src,
     meshType:meshType,fullModel:fullModel?1:0,contactR:+($('contactR')?$('contactR').value:0),contactRSource:state.contactRSource||'equiv',
     radiation:radiation?1:0,ambient:d.amb,label:'live_'+src.toLowerCase()};
@@ -5815,7 +5818,7 @@ if(simAbortBtn) simAbortBtn.addEventListener('click',()=>{
 });
 
 /* ---- ANSYS 桥接 ---- */
-const API='http://localhost:8765';
+const API=(location.protocol==='http:'||location.protocol==='https:')?location.origin:'http://localhost:8765';
 /* ---- 本机 AEDT 自动探测 ---- */
 let aedtReady=false;
 async function detectAedt(){

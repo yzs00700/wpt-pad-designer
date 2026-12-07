@@ -1,0 +1,123 @@
+# -*- coding: utf-8 -*-
+"""Wiring tests for solve_payload without launching AEDT.
+
+pyAEDT is imported at module level by wpt_icepak_thermal, so this test installs
+a minimal fake ``ansys.aedt.core`` module.  The actual Icepak solve functions
+are replaced, which lets the test inspect the model spec and returned evidence.
+"""
+from __future__ import annotations
+
+import sys
+import types
+import unittest
+from unittest import mock
+
+if "ansys" not in sys.modules:
+    ansys = types.ModuleType("ansys")
+    aedt = types.ModuleType("ansys.aedt")
+    core = types.ModuleType("ansys.aedt.core")
+    core.Icepak = object
+    ansys.aedt = aedt
+    aedt.core = core
+    sys.modules["ansys"] = ansys
+    sys.modules["ansys.aedt"] = aedt
+    sys.modules["ansys.aedt.core"] = core
+
+import wpt_icepak_thermal as thermal  # noqa: E402
+
+
+def payload(**overrides):
+    q = {
+        "ambient": 25,
+        "loss_coil": 12.4,
+        "loss_coil_rx": 10.1,
+        "loss_alu": 1.0,
+        "loss_fer": 2.0,
+        "label": "unit",
+    }
+    q.update(overrides)
+    return q
+
+
+class SolvePayloadZeroTests(unittest.TestCase):
+    def test_zero_values_and_off_layers_reach_the_solver(self):
+        with mock.patch.object(thermal, "solve_case", return_value={"hottest_C": 30.0}):
+            r = thermal.solve_payload(payload(
+                ambient=0, ins=0, tim=0, tf=0, ta=0,
+                insOn=False, timOn=False, ferOn=False, aluOn=False))
+        self.assertEqual(thermal.AMBIENT_C, 0.0)
+        self.assertEqual(thermal.GEOM["pi_t"], 0.0)
+        self.assertEqual(thermal.GEOM["tim_t"], 0.0)
+        self.assertEqual(thermal.GEOM["fer_t"], 0.0)
+        self.assertEqual(thermal.GEOM["alu_t"], 0.0)
+        self.assertEqual(thermal.LOSSES["aluminum_both_W"], 0.0)
+        self.assertEqual(thermal.LOSSES["core_both_range_W"], [0.0, 0.0])
+        self.assertEqual(r["input_snapshot"]["ambient"], 0)
+        for name in ("ins", "tim", "fer", "alu"):
+            self.assertFalse(r["layers"][name]["on"], name)
+            self.assertEqual(r["layers"][name]["model_thickness_mm"], 0.0, name)
+
+    def test_negative_ambient_is_not_replaced(self):
+        with mock.patch.object(thermal, "solve_case", return_value={"hottest_C": 5.0}):
+            thermal.solve_payload(payload(ambient=-10))
+        self.assertEqual(thermal.AMBIENT_C, -10.0)
+
+
+class SolvePayloadCoolingTests(unittest.TestCase):
+    def test_active_cooling_hEff_enters_the_htc_boundary(self):
+        with mock.patch.object(thermal, "solve_case", return_value={"hottest_C": 30.0}) as sc:
+            r = thermal.solve_payload(payload(
+                cool="active", fan="6015", fanQ=60, hEff=35.5,
+                baseHtc=10, areaFactor=2.83))
+        self.assertEqual(sc.call_args.args[1], 4.0)
+        self.assertAlmostEqual(thermal.BASE_HTC, 35.5)
+        self.assertAlmostEqual(thermal.HTC_CONV, 35.5 * 2.83)
+        self.assertEqual(r["htc_source"], "hEff-analytical")
+        self.assertEqual(r["htc_status"], "NOT_VERIFIED")
+        self.assertEqual(r["cool"], "active")
+        self.assertEqual(r["fan"], "6015")
+        self.assertEqual(r["fanQ_m3h"], 60.0)
+
+    def test_fan_flow_changes_the_effective_htc(self):
+        with mock.patch.object(thermal, "solve_case", return_value={"hottest_C": 30.0}):
+            low = thermal.solve_payload(payload(cool="active", fanQ=17, hEff=10.0))
+            low_htc = low["htc_convection_W_m2K"]
+            high = thermal.solve_payload(payload(cool="active", fanQ=85, hEff=40.0))
+        self.assertLess(low_htc, high["htc_convection_W_m2K"])
+
+    def test_passive_uses_baseHtc_not_page_hEff(self):
+        with mock.patch.object(thermal, "solve_case", return_value={"hottest_C": 30.0}):
+            r = thermal.solve_payload(payload(
+                cool="passive", hEff=40.0, baseHtc=10, areaFactor=2.83))
+        self.assertAlmostEqual(thermal.BASE_HTC, 10.0)
+        self.assertEqual(r["htc_source"], "baseHtc-passive")
+
+    def test_plate_aluminum_drops_area_gain(self):
+        with mock.patch.object(thermal, "solve_case", return_value={"hottest_C": 30.0}):
+            r = thermal.solve_payload(payload(
+                aluType="plate", areaFactor=2.83, baseHtc=10))
+        self.assertAlmostEqual(thermal.AREA_FACTOR, 1.0)
+        self.assertAlmostEqual(thermal.HTC_CONV, 10.0)
+        self.assertEqual(r["alu_type"], "plate")
+
+
+class SolvePayloadDispatchTests(unittest.TestCase):
+    def test_full_model_flag_dispatches_to_full_solver(self):
+        with mock.patch.object(thermal, "solve_case_full", return_value={"hottest_C": 30.0}) as full:
+            r = thermal.solve_payload(payload(fullModel=1, label="full_unit"))
+        full.assert_called_once()
+        self.assertEqual(full.call_args.args[0], "full_unit")
+        self.assertTrue(r["full_model"])
+
+    def test_result_carries_htc_and_snapshot_evidence(self):
+        with mock.patch.object(thermal, "solve_case",
+                               return_value={"hottest_C": 30.0, "objects": ["Coil", "Ferrite"]}):
+            r = thermal.solve_payload(payload())
+        for key in ("htc", "htc_source", "htc_status", "layers", "input_snapshot", "objects"):
+            self.assertIn(key, r)
+        self.assertEqual(r["objects"], ["Coil", "Ferrite"])
+        self.assertEqual(r["htc"]["status"], "NOT_VERIFIED")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

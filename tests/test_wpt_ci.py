@@ -34,13 +34,13 @@ def _free_port() -> int:
     return port
 
 
-def _request(url: str, payload=None, timeout=5.0):
+def _request(url: str, payload=None, timeout=5.0, headers=None):
     data = None
-    headers = {}
+    hdrs = dict(headers or {})
     if payload is not None:
         data = json.dumps(payload).encode("utf-8")
-        headers["Content-Type"] = "application/json"
-    req = Request(url, data=data, headers=headers)
+        hdrs["Content-Type"] = "application/json"
+    req = Request(url, data=data, headers=hdrs)
     try:
         with urlopen(req, timeout=timeout) as r:
             return r.status, json.loads(r.read().decode("utf-8"))
@@ -116,6 +116,35 @@ class PayloadContractTests(unittest.TestCase):
         self.assertTrue(contract.validate_thermal_payload({"ambient": 25}))
         self.assertEqual(contract.validate_thermal_payload({"ambient": 25, "loss_coil": 12.4}), [])
 
+    def test_3d_nan_and_infinity_are_rejected(self):
+        for key, value in (("freq", float("nan")), ("gap", float("inf")),
+                           ("N", float("nan")), ("OD", float("inf")),
+                           ("ID", float("nan"))):
+            q = self.base()
+            q[key] = value
+            errors = contract.validate_3d_payload(q)
+            self.assertTrue(errors, key)
+            self.assertTrue(any(key in e for e in errors), (key, errors))
+
+    def test_thermal_nan_inf_negative_and_bad_dimensions_are_rejected(self):
+        cases = (
+            {"ambient": float("nan"), "loss_coil": 1},
+            {"ambient": 25, "loss_coil": float("inf")},
+            {"ambient": 25, "loss_coil": -1},
+            {"ambient": 25, "loss_coil": 1, "hEff": float("nan")},
+            {"ambient": 25, "loss_coil": 1, "OD": float("inf")},
+            {"ambient": 25, "loss_coil": 1, "ID": 300, "OD": 250},
+            {"ambient": 25, "loss_coil": 1, "baseHtc": 0},
+            {"ambient": 25, "loss_coil": 1, "fanQ": -5},
+        )
+        for q in cases:
+            errors = contract.validate_thermal_payload(q)
+            self.assertTrue(errors, q)
+
+    def test_thermal_zero_values_are_valid(self):
+        q = {"ambient": 0, "loss_coil": 0, "ins": 0, "tim": 0, "tf": 0, "ta": 0}
+        self.assertEqual(contract.validate_thermal_payload(q), [])
+
 
 class BridgeInterfaceTests(unittest.TestCase):
     @classmethod
@@ -172,6 +201,32 @@ class BridgeInterfaceTests(unittest.TestCase):
         status, body = _request(self.base + "/solve3d", q)
         self.assertEqual(status, 400)
         self.assertTrue(any("DD/DDQ/BP" in e for e in body.get("errors", [])))
+
+    def test_solve3d_nan_is_400_without_job(self):
+        q = PayloadContractTests().base()
+        q["freq"] = float("nan")
+        status, body = _request(self.base + "/solve3d", q)
+        self.assertEqual(status, 400)
+        self.assertTrue(any("freq" in e for e in body.get("errors", [])))
+        status, health = _request(self.base + "/health")
+        self.assertFalse(health.get("job_active"))
+
+    def test_thermal_nan_is_400_without_job(self):
+        q = {"ambient": float("nan"), "loss_coil": 1.0}
+        status, body = _request(self.base + "/thermal", q)
+        self.assertEqual(status, 400)
+        self.assertTrue(body.get("errors"))
+        status, health = _request(self.base + "/health")
+        self.assertFalse(health.get("job_active"))
+
+    def test_origin_follows_actual_port(self):
+        origin = "http://127.0.0.1:%d" % self.port
+        status, body = _request(self.base + "/solve3d", {}, headers={"Origin": origin})
+        self.assertEqual(status, 400, body)
+        self.assertNotEqual(body.get("error"), "origin not allowed")
+        status, body = _request(self.base + "/solve3d", {},
+                                headers={"Origin": "http://127.0.0.1:1"})
+        self.assertEqual(status, 403)
 
 
 if __name__ == "__main__":

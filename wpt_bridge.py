@@ -31,7 +31,7 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote
 
-from wpt_contract import validate_3d_payload
+from wpt_contract import validate_3d_payload, validate_thermal_payload
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -986,6 +986,8 @@ def _run_thermal_job(jid, q):
             {k: q.get(k) for k in ("OD", "ID", "Dfer", "tf", "ta", "loss_coil",
                                    "loss_coil_rx", "loss_alu", "loss_fer",
                                    "fullModel", "meshType", "contactR", "radiation",
+                                   "cool", "fan", "fanQ", "hEff",
+                                   "insOn", "timOn", "ferOn", "aluOn",
                                    "loss_src")},
             ensure_ascii=False))
         p = subprocess.Popen(cmd, cwd=HERE, stdout=log, stderr=subprocess.STDOUT,
@@ -1068,11 +1070,15 @@ class Handler(BaseHTTPRequestHandler):
 
     ALLOWED_ORIGINS = ("http://127.0.0.1:8765", "http://localhost:8765")
 
+    def _allowed_origins(self):
+        port = self.server.server_address[1]
+        return ("http://127.0.0.1:%d" % port, "http://localhost:%d" % port)
+
     def _origin_ok(self, write=False):
         o = self.headers.get("Origin")
         if o is None:                 # CLI / curl / 同源导航
             return True
-        if o in self.ALLOWED_ORIGINS:
+        if o in self._allowed_origins():
             return True
         if o == "null" and not write:  # file:// 只读页面
             return True
@@ -1080,7 +1086,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _cors(self):
         o = self.headers.get("Origin")
-        if o in self.ALLOWED_ORIGINS:
+        if o in self._allowed_origins():
             self.send_header("Access-Control-Allow-Origin", o)
             self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
@@ -1240,6 +1246,10 @@ class Handler(BaseHTTPRequestHandler):
                                "note": "已终止温度 worker 及其 AEDT 子进程"})
 
         if path == "/thermal":
+            contract_errors = validate_thermal_payload(q)
+            if contract_errors:
+                return self._json({"error": "热 payload 合同错误: " + "; ".join(contract_errors),
+                                   "errors": contract_errors}, 400)
             with JOB_LOCK:
                 if JOB_ACTIVE or LOCK.locked():
                     return self._json({"error": "已有求解任务在运行，请等它完成"}, 409)
