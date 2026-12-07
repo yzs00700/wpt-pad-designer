@@ -265,7 +265,7 @@
 - CL-02：三主题实机截图与悬停色已过（`ui_theme_dark/light/tech_20261207.jpeg`）；CL-03 在真实全模型作业 `j3t_111505_1` 运行中完成三主题闪电截图（`ui_lightning_dark/light/tech_20261207.jpeg`；153.6 s、220.36 °C、`plausible=false`，仅视觉证据）；P2-7 三主题/闪电已实机，DD 引线按暂停范围排除（CL-01 仍 PARTIAL）。
 - P2-2：4K/宽屏结果栏与四步导航已完成；3840 实测 `--rw` 526 px，1471 计算 340 px；证据 `ui_4k_20261207.png`、`ui_nav_20261207.jpeg`；页面契约 8 项通过。
 - P3-4：新增 `install_wpt.ps1`（AEDT/Python 检查、桌面/开始菜单快捷方式、`-NoShortcut`/`-Uninstall`）；README 补安装说明；契约测试 2 项；未打包 AEDT/Python。
-- P2-3：2D/3D/热 payload、`thermalLosses`、`solvePayload`、`thermalPredicted` 已抽到 `wpt-payload.js`；页面分别调用 `WPTThermalPayload.build/losses/build3d/solve2d/predicted`；`build_payload.py --check` 已入 CI；主计算/UI/报告仍未拆。
+- P2-3：2D/3D/热 payload、`thermalLosses`、`solvePayload`、`thermalPredicted`、热校准点/状态已抽到 `wpt-payload.js`；页面分别调用 `WPTThermalPayload.*`；`build_payload.py --check` 已入 CI；主计算/UI/报告仍未拆。
 - 证据：`THERMAL_P0_P1_EVIDENCE_20261207.md` + `simulation_outputs/thermal_p0_20261207/`（含 `manifest_sha256.json`）。
 - 热签核仍 `NOT_VERIFIED`：HTC 未标定、接触热阻为等效值、缺 k(T)/cp(T)、样机温度点与网格无关性。
 

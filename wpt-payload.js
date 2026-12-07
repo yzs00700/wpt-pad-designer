@@ -144,8 +144,26 @@
     }
   }
 
+  function calPoints(cal) {
+    var c = cal;
+    return (c && Array.isArray(c.points))
+      ? c.points.filter(function (p) { return p && p.part && isFinite(+p.measured_C); })
+      : [];
+  }
+
+  function calStatus(points, opts) {
+    points = Array.isArray(points) ? points : [];
+    opts = opts || {};
+    if (!points.length) return { tone: 'warn', text: '未导入样机温度点 · 热签核 NOT_VERIFIED' };
+    if (!opts.hasIcepak) return { tone: 'warn', text: '已导入 ' + points.length + ' 点，但尚无 Icepak 结果可对比 · 热签核 NOT_VERIFIED' };
+    var bits = [];
+    bits.push(opts.contactRSource === 'measured' ? '接触热阻实测' : '接触热阻等效未标定');
+    bits.push('k(T)/cp(T) 曲线未接入');
+    return { tone: 'warn', text: '已导入 ' + points.length + ' 点样机温度；' + bits.join('；') + ' · 热签核 NOT_VERIFIED' };
+  }
+
   global.WPTThermalPayload = {
     build: build, losses: losses, build3d: build3d, solve2d: solve2d,
-    predicted: predicted
+    predicted: predicted, calPoints: calPoints, calStatus: calStatus
   };
 })(window);
