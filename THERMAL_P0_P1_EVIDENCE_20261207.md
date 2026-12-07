@@ -24,6 +24,9 @@
 | `tests/test_wpt_chain_regression.py` | 1 项：链路检查器通过 |
 | `tests/test_wpt_chain_evidence.py` | 3 项：2D 数值范围、3D 收敛、热对象/HTC 状态 |
 | `tests/test_wpt_payload_build.py` | 3 项：内联块一致、页面调用 builder、关键字段 |
+| `tests/test_wpt_core_golden.py` | 6 项：23 组 `computeCore` golden 的结构、有限性、功率/间隙/几何/风冷关系 |
+| `tests/fixtures/wpt_compute_core_golden_20261207.json` | `computeCore` 23 组基准快照（后续重构对照） |
+| `tests/compute_core_snapshot.js` | 浏览器快照复现脚本 |
 | `wpt_chain_regression.py` | `--check` 校验链路证据；`--run-2d` 重跑两条 2D 并做 5% 容差对比 |
 | `run_chain_nightly.ps1` | 夜间冒烟脚本模板（计划任务需本机启用） |
 | `validation_chain_20261207.json` | 2D/3D/热真实链路、输入输出 SHA256、job_id |
@@ -32,7 +35,7 @@
 
 ```text
 python -m unittest discover -s tests -v
-Ran 75 tests ... OK
+Ran 81 tests ... OK
 
 python wpt_ci.py
 CI PASS: contract + interface + stored 2D/3D + chain evidence
