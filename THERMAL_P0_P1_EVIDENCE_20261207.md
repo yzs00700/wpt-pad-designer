@@ -147,7 +147,7 @@ POST /solve3d {"freq": NaN, ...}               -> 400
 - 证据文件：`validation_chain_20261207.json`（含输入/输出 SHA256）；测试：`tests/test_wpt_chain_evidence.py`。
 - 可重复检查：`wpt_chain_regression.py --check`；`--run-2d` 于 2026-12-07 重跑两条 2D，L/M/k 偏差均为 0.0%，日志 `simulation_outputs/chain_run_20261207_105026.json`。
 - `wpt_ci.py` 已把 3D `--check` 与链路 `--check` 纳入 CI；`run_chain_nightly.ps1` 自起停桥接，手动执行通过。
-- Windows 计划任务 `WPT Pad Chain` 已注册并实跑：每日 03:00；`LastRunTime 2026-12-07 10:51:51`、`LastTaskResult 0`、下次 `2026-12-08 03:00`；任务日志 `simulation_outputs/chain_nightly_20261207_105127.log` 以 `PASS` 结束。
+- Windows 计划任务 `WPT Pad Chain` 已注册并实跑：每日 12:00；`LastRunTime 2026-12-07 10:51:51`、`LastTaskResult 0`、下次 `2026-12-07 12:00`；任务日志 `simulation_outputs/chain_nightly_20261207_105127.log` 以 `PASS` 结束。
 - 判定：**P1-4：DONE（链路、重复性、计划任务）。** 3D 为 TX 单侧且非图形，无 M/k/场图；热链路有温度图，签核仍 `NOT_VERIFIED`。
 
 ## 8. 仍未完成 / 不得写成签核
