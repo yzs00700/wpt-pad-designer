@@ -75,5 +75,30 @@
     };
   }
 
-  global.WPTThermalPayload = { build: build, losses: losses };
+  function build3d(d, ov, opts) {
+    d = d || {};
+    ov = ov || {};
+    opts = opts || {};
+    var p = {
+      shape: d.shape, ddType: d.ddType, ddL: d.ddL, ddW: d.ddW, OD: d.OD, ID: d.ID,
+      side: d.side || 'both',
+      dx: +(d.dx || 0), dy: +(d.dy || 0), tilt: +(d.tilt || 0),
+      geomLout: d.geomLout, geomWout: d.geomWout, geomLin: d.geomLin, geomWin: d.geomWin,
+      N: d.N, gap: d.gap, freq: d.freq, tf: d.tf, ta: d.ta,
+      Dfer: d.Dfer, DferL: d.DferL, Dalu: d.Dalu, DaluL: d.DaluL,
+      timD: d.timD, timL: d.timL, aluType: d.aluType,
+      ferOn: d.ferOn, aluOn: d.aluOn, timOn: d.timOn, insOn: d.insOn, shellOn: d.shellOn,
+      ferShape: d.ferShape, ferMode: d.ferMode, ferR: d.ferR,
+      ins: Math.max(0.01, d.ins), tim: Math.max(0.01, d.tim),
+      ferMu: d.mu0, aluSig: d.aluSig, coilH: d.coilH, tile: d.tile, gapTile: d.gapTile,
+      copperEqD: d.copperEqD, bundleOD: d.bundleOD, lead_mm: d.leadLen, leadExit: d.leadExit,
+      regionMode: opts.regionMode || 'fast'
+    };
+    for (var k in ov) {
+      if (ov[k] != null) p[k] = ov[k];
+    }
+    return p;
+  }
+
+  global.WPTThermalPayload = { build: build, losses: losses, build3d: build3d };
 })(window);
