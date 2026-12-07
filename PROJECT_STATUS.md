@@ -267,7 +267,7 @@
 - P2-2：4K/宽屏结果栏与四步导航已完成；3840 实测 `--rw` 526 px，1471 计算 340 px；证据 `ui_4k_20261207.png`、`ui_nav_20261207.jpeg`；页面契约 8 项通过。
 - P3-4：新增 `install_wpt.ps1`（AEDT/Python 检查、桌面/开始菜单快捷方式、`-NoShortcut`/`-Uninstall`）；README 补安装说明；契约测试 2 项；未打包 AEDT/Python。
 - P3-4：新增 `wpt_find_aedt.py`：环境变量/注册表/标准路径/盘符浅扫描，缓存 7 天；本机找到 2025 R2 `D:\ANSYS2025R2\...\v252`；新增 6 项测试；V1.0 exe 将复用该查找器。
-- V1.0 绿色版发布：本周每天 30 min，目标 2026-12-14~16；详细计划 `WPT_Pad_V1.0_发布计划_20261207.md`；当前 AEDT 自动查找已完成，启动器/打包/干净机测试待做。
+- V1.0 绿色版发布：本周每个工作日 5.5–6 h，周末不排；目标 2026-12-14~16；详细计划 `WPT_Pad_V1.0_发布计划_20261207.md`；当前 AEDT 自动查找已完成，启动器/打包/干净机测试待做。
 - P2-3：2D/3D/热 payload、`thermalLosses`、`solvePayload`、`thermalPredicted`、热校准、`coreLossPv` 已抽到 `wpt-payload.js`；`computeCore` 已抓 23 组 golden（圆/方/矩形、功率、间隙、层开关、风冷）；`build_payload.py --check` 已入 CI；主计算/UI/报告仍未拆。
 - 证据：`THERMAL_P0_P1_EVIDENCE_20261207.md` + `simulation_outputs/thermal_p0_20261207/`（含 `manifest_sha256.json`）。
 - 热签核仍 `NOT_VERIFIED`：HTC 未标定、接触热阻为等效值、缺 k(T)/cp(T)、样机温度点与网格无关性。
