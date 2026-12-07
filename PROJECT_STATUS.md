@@ -8,7 +8,7 @@
 
 ## 0. 一句话结论
 
-核心设计流程、2D/3D Maxwell、PDF 报告、仿真锁/中止/清理、候选搜索和开源发布已经完成并有实测证据。**2026-12-04 追加**：DD / DDQ / BP 暂停（延期，入口锁定）；圆形 TX+RX 3D→Icepak 全模型已跑通（`j3d_112501_1` / `j3t_113338_2`，L 42.07 µH、M 28.57 µH、k 0.6791、最高 43.87 °C，17 页 Edge PDF）；无 AEDT CI 12 项通过；4K/Edge PDF 目视通过。**2026-12-07 追加**：P0-1（热模型 0 值/安装状态）、P0-2（主动风冷进入 Icepak 边界）、P1-1（热/电磁几何契约）、P1-2（NaN/Infinity 校验）、P1-3（备用端口）已完成真实 job 收口，证据见 `THERMAL_P0_P1_EVIDENCE_20261207.md` 与 `validation_thermal_geometry_20261207.json`；TH-01–TH-06 通过。**仍未完成**：完整热签核（k(T)/cp(T)、接触热阻实测、样机温度点、网格无关性）、Firefox/Safari PDF、GitHub Actions、DD 系列（延期）。
+核心设计流程、2D/3D Maxwell、PDF 报告、仿真锁/中止/清理、候选搜索和开源发布已经完成并有实测证据。**2026-12-04 追加**：DD / DDQ / BP 暂停（延期，入口锁定）；圆形 TX+RX 3D→Icepak 全模型已跑通（`j3d_112501_1` / `j3t_113338_2`，L 42.07 µH、M 28.57 µH、k 0.6791、最高 43.87 °C，17 页 Edge PDF）；无 AEDT CI 12 项通过；4K/Edge PDF 目视通过。**2026-12-07 追加**：P0-1（热模型 0 值/安装状态）、P0-2（主动风冷进入 Icepak 边界）、P1-1（热/电磁几何契约）、P1-2（NaN/Infinity 校验）、P1-3（备用端口）已完成真实 job 收口，证据见 `THERMAL_P0_P1_EVIDENCE_20261207.md` 与 `validation_thermal_geometry_20261207.json`；TH-01–TH-06 通过。**仍未完成**：V1.0 绿色版发布（启动器/打包/干净机测试）、完整热签核（k(T)/cp(T)、接触热阻实测、样机温度点、网格无关性）、Firefox/Safari PDF、GitHub Actions、DD 系列（延期）。
 
 当前项目应定位为：**设计初选 + 2D/3D 电磁校核 + Icepak 全模型筛查的开源工具**，不是“全工况签核 / 量产批准”工具。
 
@@ -225,6 +225,7 @@
 - [x] P1-3 备用端口页面求解（`j3t_093218_1` / `j3t_092818_1`）
 - [x] P1-4 回归补物理路径（2D×2/3D×2/热×2；`--run-2d` 0.0%；计划任务实跑 0）
 - [ ] 完整热签核：k(T)/cp(T)、接触热阻实测、样机温度点
+- [~] V1.0 绿色版发布（目标 2026-12-14~16）：AEDT 自动查找已完成；启动器/打包/干净机测试待做；计划见 `WPT_Pad_V1.0_发布计划_20261207.md`
 - [~] DD / DDQ / BP：2026-12-04 暂停（延期），入口锁定，历史只读
 - [x] 3D 参数扫描 UI（19 项）
 - [ ] 拼块磁板 3D 拼缝
@@ -266,6 +267,7 @@
 - P2-2：4K/宽屏结果栏与四步导航已完成；3840 实测 `--rw` 526 px，1471 计算 340 px；证据 `ui_4k_20261207.png`、`ui_nav_20261207.jpeg`；页面契约 8 项通过。
 - P3-4：新增 `install_wpt.ps1`（AEDT/Python 检查、桌面/开始菜单快捷方式、`-NoShortcut`/`-Uninstall`）；README 补安装说明；契约测试 2 项；未打包 AEDT/Python。
 - P3-4：新增 `wpt_find_aedt.py`：环境变量/注册表/标准路径/盘符浅扫描，缓存 7 天；本机找到 2025 R2 `D:\ANSYS2025R2\...\v252`；新增 6 项测试；V1.0 exe 将复用该查找器。
+- V1.0 绿色版发布：本周每天 30 min，目标 2026-12-14~16；详细计划 `WPT_Pad_V1.0_发布计划_20261207.md`；当前 AEDT 自动查找已完成，启动器/打包/干净机测试待做。
 - P2-3：2D/3D/热 payload、`thermalLosses`、`solvePayload`、`thermalPredicted`、热校准、`coreLossPv` 已抽到 `wpt-payload.js`；`computeCore` 已抓 23 组 golden（圆/方/矩形、功率、间隙、层开关、风冷）；`build_payload.py --check` 已入 CI；主计算/UI/报告仍未拆。
 - 证据：`THERMAL_P0_P1_EVIDENCE_20261207.md` + `simulation_outputs/thermal_p0_20261207/`（含 `manifest_sha256.json`）。
 - 热签核仍 `NOT_VERIFIED`：HTC 未标定、接触热阻为等效值、缺 k(T)/cp(T)、样机温度点与网格无关性。
