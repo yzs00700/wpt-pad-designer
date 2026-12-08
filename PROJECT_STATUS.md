@@ -290,15 +290,16 @@
 
 - 09 UI：标题改为“计算仿真”；9.1/9.2 标题加状态徽标（`开启/3D/快速`、`关闭/双侧/细`，随 2D/3D、快速/精确、单侧/双侧、粗/标准/细联动）；移除顶部“启用/关闭仿真”总开关；把“ANSYS 仿真 + AEDT 检测状态”移到“运行所选仿真”按钮下方；桥接未连接时按钮禁用并显示原因。
 - 优化向导：原生 `confirm()` 改为自定义整改弹窗，显示当前值 → 应用值、自动开关变化、清旧结果警告；确认写回，取消不改；股数只写 `<select>` 合法档位，Rac 整改为“单丝 −0.02 mm + 股数升档”，匝数下限 4，删除不可靠 A13。
+- 定标写回：新增圆形/矩形/方形形状选择与矩形尺寸字段；矩形写回 `rectLout/rectWout/rectLin/rectWin`，方形同步 `rectSquare`。Playwright 验证矩形 420×300 / 260×160、方形 400 / 250、圆形 260 / 140 均正确落地，console 0 error。
 - 启动器：`wpt_launcher.py` + `WPT Pad.exe`（PyInstaller 6.22.3，约 12 MB）；自动查找 AEDT/PyAEDT、端口回退、`%LOCALAPPDATA%\WPT Pad\` 数据目录、静态回退、关闭清理、单实例。源码启动器已验证 8767 新起、静态模式、关闭后端口释放。
 - 发布目录 `dist\WPT Pad V1.0\`：exe + 页面 + 桥接/worker/契约/热物性/AEDT 查找 py + `materials.json` + LICENSE + README/CHANGELOG/KNOWN_ISSUES；文件 SHA256 与源码一致。
 - 打包 exe 2D（真实 AEDT）：`j2d_111334_815`，42.9 s，L 72.6 µH、M 51.29 µH、k 0.7065、铝损 0.0173 W；`/detect` 找到 2025 R2 且 `outdir` 落在发布测试数据目录；`/solve` 200；测试后 8797 端口关闭。默认数据目录也已验证：不带 `--data-dir` 启动时 `outdir = C:\Users\dell\AppData\Local\WPT Pad\jobs_2d`。证据：`release_e2e_data\jobs_2d\jobs2d\j2d_111334_815.res.json`、`release_e2e_data\logs\bridge_8797.log`、`release_e2e_summary_20261208.json`。
-- 验证：93 项 unittest OK；`build_payload.py --check` OK；`wpt_ci.py` 输出 `CI PASS: contract + UI payload + stored 2D/3D + chain evidence`；3D circular/dd/sq/rect 用真实 AEDT 重算（rect 597.8 s，circular 649.9 s）。
+- 验证：94 项 unittest OK；`build_payload.py --check` OK；`wpt_ci.py` 输出 `CI PASS: contract + UI payload + stored 2D/3D + chain evidence`；3D circular/dd/sq/rect 用真实 AEDT 重算（rect 597.8 s，circular 649.9 s）。
 - 打包 exe 运行行为：8765 被旧桥占用时自动选 8766 并 `/health` 200；GUI 窗口 WM_CLOSE 后 2.0 s 端口释放、`launcher.json` 清理。
 - 页面“运行所选仿真”真实点击（打包桥接，2D）：`AGV-3kW-A_20261208_121534`，L 44.480 µH、M 30.370 µH、k 0.6829、铜损 31.108 W、铝损 10.735 W，`auditStat` 显示工程签核完成，console 0 error。证据：`verify_ui_run_2d_20261208.png` 与 `ui_run_data/`。
 - 页面自动接续热仿真（EM 2D + 温度场，单侧/标准网格）：工程签核完成后自动提交 Icepak `j3t_122410_1`，最高 224.2 °C、105.1 s，热签核 `NOT_VERIFIED`；console 0 error。证据：`ui_thermal_data/`。
-- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `e5b2385a3e61a12fab9f0fd8c61d76858bc1ecb29606c60cd07fa636f5067a85`；解压到空目录后 `SHA256SUMS.txt` 22 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关。
-- 边界：打包 exe 只做了 2D；3D/热仍以本机已存 job 与链路证据为准；热签核 `NOT_VERIFIED`、材料库 `PARTIAL` 不变；干净机/同事机测试未完成。
+- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `754db74c9ca6adfee09baf53f1d90d5189ee9efebc2af8d059a18b8c553d8679`；解压到空目录后 `SHA256SUMS.txt` 22 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关。
+- 边界：打包 exe UI 已实测 2D 电磁 + 自动接续热；3D 仍以存量 job 与链路证据为准；热签核 `NOT_VERIFIED`、材料库 `PARTIAL` 不变；干净机/同事机测试未完成。
 
 ## 2026-12-04 后期专项指针
 

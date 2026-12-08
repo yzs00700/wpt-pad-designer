@@ -50,7 +50,7 @@
 - [x] 数据写入 `%LOCALAPPDATA%\WPT Pad\`（打包 exe 默认目录实测）
 - [x] 关闭后桥接进程消失；再次启动正常（打包 GUI 实测：WM_CLOSE 后 2.0 s 端口释放、`launcher.json` 清理；源码启动器另测）
 - [x] 无 AEDT 机器：页面可用，求解按钮有明确提示（静态回退实测）
-- [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 22 个文件校验通过；zip SHA256 `e5b2385a…f5067a85`）
+- [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 22 个文件校验通过；zip SHA256 `754db74c…553d8679`）
 - [ ] 版本号 V1.0，日期 2026-12-14
 
 ## 4. 主要风险
@@ -74,16 +74,17 @@
 - [x] 发布目录组装：exe + 页面 + 桥接/worker/契约/查找器 + `materials.json` + LICENSE + README/CHANGELOG/KNOWN_ISSUES
 - [x] 09 面板标题与状态徽标；总开关移除，ANSYS/AEDT 状态移到运行按钮下
 - [x] 优化向导自定义整改确认弹窗；股数按合法档位写回；匝数下限 4
-- [x] 93 项 unittest + 静态服务页面 0 console error
+- [x] 94 项 unittest + 静态服务页面 0 console error
 - [x] 发布目录 exe 真实 AEDT 2D 冒烟：`j2d_111334_815`，42.9 s，L 72.6 / M 51.29 / k 0.7065
 - [x] 页面“运行所选仿真”真实点击（打包桥接）：2D 工程签核 `AGV-3kW-A_20261208_121534`，L 44.480 / M 30.370 / k 0.6829，console 0 error
 - [x] 页面“EM 2D + 温度场”自动接续：工程签核后自动提交 Icepak `j3t_122410_1`，最高 224.2 °C、105.1 s，热签核 `NOT_VERIFIED`
 - [x] 打包 exe 端口回退：8765 被旧桥占用时自动选 8766，`/health` 200
 - [x] 打包 GUI 关闭清理：WM_CLOSE 后 2.0 s 端口释放，`launcher.json` 删除
+- [x] 定标写回支持矩形/方形：`rectLout/rectWout/rectLin/rectWin` 与 `rectSquare`，圆形回归通过
 - [x] 3D circular/dd/sq/rect 基线重算与完整 `wpt_ci.py`：CI PASS
-- [x] V1.0 zip/校验和：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `e5b2385a3e61a12fab9f0fd8c61d76858bc1ecb29606c60cd07fa636f5067a85`
+- [x] V1.0 zip/校验和：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 见下方“当前进度”更新
 - [ ] 干净机/同事机测试
-- [ ] 发布提交/推送
+- [x] 发布提交/推送（Gitee + GitHub）
 
 ## 6. 参考
 
