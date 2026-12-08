@@ -47,6 +47,16 @@ class SimPanelContractTests(unittest.TestCase):
         self.assertIn("应用后", block)
         self.assertIn("旧仿真结果", block)
 
+    def test_calibration_writeback_supports_rect_and_square(self):
+        for token in ('id="calShape"', 'id="calRectLout"', 'id="calRectWout"',
+                      'id="calRectLin"', 'id="calRectWin"'):
+            self.assertIn(token, HTML, token)
+        start = HTML.index("function calApplyToDesign(")
+        end = HTML.index("function calLibRender(", start)
+        block = HTML[start:end]
+        for token in ("rectLout", "rectWout", "rectLin", "rectWin", "rectSquare", 'data-v="rect"', 'data-v="circ"'):
+            self.assertIn(token, block, token)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -1686,8 +1686,25 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
 
       <div class="subLite" style="margin-top:8px"><i></i><span>b. 线圈几何</span></div>
       <div class="grid2">
+        <div class="grp"><label>线圈形状</label>
+          <select id="calShape">
+            <option value="circ">圆形</option>
+            <option value="rect">矩形</option>
+            <option value="sq">方形</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid2" id="calCircDims">
         <div class="grp"><label>外径 OD mm</label><input type="number" id="calOD" step="1" placeholder="250"></div>
         <div class="grp"><label>内径 ID mm</label><input type="number" id="calID" step="1" placeholder="120"></div>
+      </div>
+      <div class="grid2" id="calRectDims" style="display:none">
+        <div class="grp"><label>外长 Lout mm</label><input type="number" id="calRectLout" step="1" placeholder="300"></div>
+        <div class="grp"><label>外宽 Wout mm</label><input type="number" id="calRectWout" step="1" placeholder="250"></div>
+        <div class="grp"><label>内长 Lin mm</label><input type="number" id="calRectLin" step="0.1" placeholder="180"></div>
+        <div class="grp"><label>内宽 Win mm</label><input type="number" id="calRectWin" step="0.1" placeholder="130"></div>
+      </div>
+      <div class="grid2">
         <div class="grp"><label>匝数 N</label><input type="number" id="calN" step="1" placeholder="12"></div>
         <div class="grp"><label>气隙 gap mm</label><input type="number" id="calGap" step="1" placeholder="30"></div>
       </div>
@@ -8956,7 +8973,14 @@ const CAL_KEY='wpt.cal.v1';
 function calLoad(){try{const o=JSON.parse(localStorage.getItem(CAL_KEY)||'{}');return (o&&typeof o==='object')?o:{}}catch(e){return{}}}
 function calSave(o){try{localStorage.setItem(CAL_KEY,JSON.stringify(o))}catch(e){}}
 const CAL_FIELDS=[['calL','l'],['calM','m'],['calK','k'],['calDcr','dcr'],['calRac','rac'],['calQ','q'],
-  ['calOD','od'],['calID','ID'],['calN','n'],['calGap','gap'],['calDfer','dfer'],['calTf','tf']];
+  ['calOD','od'],['calID','ID'],['calRectLout','rectLout'],['calRectWout','rectWout'],
+  ['calRectLin','rectLin'],['calRectWin','rectWin'],['calN','n'],['calGap','gap'],['calDfer','dfer'],['calTf','tf']];
+function syncCalShape(){
+  const shape=($('calShape')||{}).value||'circ';
+  const rect=shape==='rect'||shape==='sq';
+  if($('calCircDims')) $('calCircDims').style.display=rect?'none':'grid';
+  if($('calRectDims')) $('calRectDims').style.display=rect?'grid':'none';
+}
 function syncCalMode(){
   const m=$('calModeSel'); if(!m) return;
   const on=m.querySelector('.on');
@@ -8979,6 +9003,8 @@ function syncCal(d){
   if($('calAlign')&&cal.align) $('calAlign').value=cal.align;
   if($('calFerShape')&&cal.ferShape) $('calFerShape').value=cal.ferShape;
   if($('calFerMode')&&cal.ferMode) $('calFerMode').value=cal.ferMode;
+  if($('calShape')) $('calShape').value=cal.shape||((cal.rectLout!=null||cal.rectWout!=null)?'rect':'circ');
+  syncCalShape();
   syncCalMode();
   const tag=$('calTag'); if(tag){ tag.textContent=cal.locked?'已锁定':'未锁定'; tag.className='tag '+(cal.locked?'ok':'warn'); }
   const tgn=$('calTagNote');
@@ -9022,7 +9048,10 @@ function calCollect(){
   const num=id=>{const e=$(id); if(!e) return null; const v=+e.value; return (e.value!==''&&isFinite(v))?v:null;};
   const onBtn=$('calModeSel')&&$('calModeSel').querySelector('.on');
   const o={l:num('calL'),m:num('calM'),k:num('calK'),dcr:num('calDcr'),rac:num('calRac'),q:num('calQ'),
-    od:num('calOD'),ID:num('calID'),n:num('calN'),gap:num('calGap'),dfer:num('calDfer'),tf:num('calTf'),
+    od:num('calOD'),ID:num('calID'),rectLout:num('calRectLout'),rectWout:num('calRectWout'),
+    rectLin:num('calRectLin'),rectWin:num('calRectWin'),
+    n:num('calN'),gap:num('calGap'),dfer:num('calDfer'),tf:num('calTf'),
+    shape:($('calShape')||{}).value||'circ',
     mode:onBtn?onBtn.dataset.v:'single',side:($('calSide')||{}).value,align:($('calAlign')||{}).value,
     ferShape:($('calFerShape')||{}).value,ferMode:($('calFerMode')||{}).value};
   if(o.l==null&&o.dcr==null&&o.m==null) throw new Error('请至少填写实测 L 或 DCR；成对测量再填 M。');
@@ -9044,6 +9073,9 @@ function calLibEdit(r){
   }
   const set=(id,v)=>{ const e=$(id); if(e&&v!=null) e.value=v; };
   set('calOD',r.od); set('calID',r.ID); set('calN',r.n); set('calGap',r.gap);
+  set('calRectLout',r.rectLout); set('calRectWout',r.rectWout); set('calRectLin',r.rectLin); set('calRectWin',r.rectWin);
+  if($('calShape')) $('calShape').value=r.shape||((r.rectLout!=null||r.rectWout!=null)?'rect':'circ');
+  syncCalShape();
   set('calDfer',r.dfer); set('calTf',r.tf);
   set('calL',r.l); set('calM',r.m); set('calK',r.k); set('calDcr',r.dcr); set('calRac',r.rac); set('calQ',r.q);
   if(r.mode&&$('calModeSel')) [...$('calModeSel').children].forEach(b=>b.classList.toggle('on',b.dataset.v===r.mode));
@@ -9058,22 +9090,45 @@ function calLibEdit(r){
 function calApplyToDesign(r){
   const recs=[];
   const add=(id,v,label)=>{ if(v==null) return; const e=$(id); if(!e) return; recs.push(label+'：'+(e.value||'—')+' → '+v); };
-  add('circOD',r.od,'外径'); add('circID',r.ID,'内径');
+  const rect=r.shape==='rect'||r.shape==='sq'||(r.rectLout!=null&&r.rectWout!=null&&r.od==null);
+  if(rect){
+    if(r.shape==='sq') recs.push('形状 → 方形（外长=外宽，内长=内宽）');
+    else recs.push('形状 → 矩形');
+    add('rectLout',r.rectLout,'外长'); add('rectWout',r.rectWout,'外宽');
+    add('rectLin',r.rectLin,'内长'); add('rectWin',r.rectWin,'内宽');
+  }else{
+    add('circOD',r.od,'外径'); add('circID',r.ID,'内径');
+  }
   add('nt',r.n,'匝数'); add('gap',r.gap,'气隙'); add('ferSize',r.dfer,'磁板尺寸'); add('tf',r.tf,'磁板厚');
   if(r.ferShape) recs.push('磁板形状 → '+(r.ferShape==='square'?'方形':'圆形'));
   if(r.ferMode) recs.push('安装方式 → '+(r.ferMode==='tiled'?'拼接':'整块'));
   if(!recs.length){ alert('该记录没有几何参数（只填了电参数），无法写回设计。'); return; }
   if(!confirm('把定标记录的几何写回左侧设计？\n\n'+recs.join('\n')+'\n\n写入后会清除旧仿真结果，需要重算。')) return;
-  /* 实测几何优先：锁定外径，并关闭“内径自动生成”，否则内径会按匝数重算 */
-  if(r.od!=null&&$('circOD')){
-    if($('circLock')) $('circLock').checked=true;
-    $('circOD').value=r.od;
-  }
-  const idv=r.ID;
-  if(idv!=null&&$('circID')){
-    if($('autoInnerC')) $('autoInnerC').checked=false;
-    $('circID').value=idv;
-    if($('circID').readOnly) $('circID').readOnly=false;
+  if(rect){
+    const shapeBtn=document.querySelector('#shape button[data-v="rect"]');
+    if(shapeBtn) shapeBtn.click();
+    if($('rectSquare')) $('rectSquare').checked=r.shape==='sq';
+    if(r.rectLout!=null&&$('rectLout')) $('rectLout').value=r.rectLout;
+    if(r.rectWout!=null&&$('rectWout')) $('rectWout').value=r.rectWout;
+    if(r.rectLin!=null&&$('rectLin')) $('rectLin').value=r.rectLin;
+    if(r.rectWin!=null&&$('rectWin')) $('rectWin').value=r.rectWin;
+    if((r.rectLin!=null||r.rectWin!=null)&&$('autoInner')) $('autoInner').checked=false;
+    if(r.shape==='sq'&&r.rectLout!=null&&$('rectWout')) $('rectWout').value=r.rectLout;
+    if(r.shape==='sq'&&r.rectLin!=null&&$('rectWin')) $('rectWin').value=r.rectLin;
+  }else{
+    const shapeBtn=document.querySelector('#shape button[data-v="circ"]');
+    if(shapeBtn) shapeBtn.click();
+    /* 实测几何优先：锁定外径，并关闭“内径自动生成”，否则内径会按匝数重算 */
+    if(r.od!=null&&$('circOD')){
+      if($('circLock')) $('circLock').checked=true;
+      $('circOD').value=r.od;
+    }
+    const idv=r.ID;
+    if(idv!=null&&$('circID')){
+      if($('autoInnerC')) $('autoInnerC').checked=false;
+      $('circID').value=idv;
+      if($('circID').readOnly) $('circID').readOnly=false;
+    }
   }
   if(r.n!=null){ if($('autoN')) $('autoN').checked=false; if($('nt')) $('nt').value=r.n; }
   if(r.gap!=null&&$('gap')) $('gap').value=r.gap;
@@ -9081,7 +9136,7 @@ function calApplyToDesign(r){
   if(r.ferMode) state.ferMode=r.ferMode==='tiled'?'tiled':'mono';
   if(r.dfer!=null&&$('ferSize')){ if($('ferAuto')) $('ferAuto').checked=false; $('ferSize').value=r.dfer; }
   if(r.tf!=null&&$('tf')) $('tf').value=r.tf;
-  ['circOD','circID','nt','gap','ferSize','tf'].forEach(id=>{ const e=$(id); if(e){ e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); } });
+  (rect?['rectLout','rectWout','rectLin','rectWin','nt','gap','ferSize','tf']:['circOD','circID','nt','gap','ferSize','tf']).forEach(id=>{ const e=$(id); if(e){ e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); } });
   syncFerUI(); syncAluUI(); update();
   try{ if(window.WPTView&&WPTView.reset) WPTView.reset(); }catch(e){}
   setStatusBar('已把定标「'+(r.name||'')+'」的几何写回设计；旧结果已清除，请重算','warn');
@@ -9174,6 +9229,7 @@ if($('calLockBtn')) $('calLockBtn').addEventListener('click',function(){
   syncCal(state.last||{});
 });
 if($('calSide')) $('calSide').addEventListener('change',syncCalMode);
+if($('calShape')) $('calShape').addEventListener('change',syncCalShape);
 function bindFoldChevron(btnId,bodyId){
   const btn=$(btnId), body=$(bodyId); if(!btn||!body) return;
   btn.addEventListener('click',()=>{
