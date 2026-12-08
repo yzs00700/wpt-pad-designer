@@ -306,7 +306,8 @@
 - 页面 3D 单侧实测（打包桥接）：`3d_circ_124108`，L 33.59 µH（TX 单侧仅自感/Bmax，M/k 不适用），`stat3d` 显示求解完成，console 0 error。证据：`ui_run_3d_data/`。
 - 无 AEDT 原生静态模式：`--force-static` 启动原生窗口，`/health` 返回 `mode=static`，页面显示“AEDT 未连接”、运行按钮禁用；本地解析计算 19 ms 完成，仍可使用界面。打包 exe 静态窗口实测通过。
 - 热启动：关闭主窗口默认保留后台桥接；打包 exe 二次打开实测 **3.21 s**；`--stop` 可完全停止桥接并释放端口，`--close-bridge` 可恢复“关闭即停”。
-- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `71982d67a978d7d4b564a3cfff69531ff8c9c08f5d26d30348ad4d87922d0a83`；解压到空目录后 `SHA256SUMS.txt` 21 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关；`verify_release.ps1 -Full` 自检通过。
+- 原生菜单：文件 → 打开数据目录 / 打开日志目录 / 完全退出（关闭桥接）；帮助 → 关于 WPT Pad。
+- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `0403b193322eef79ea0dc767ea18dddb5189ca044d2066c5343c5f4b9cafc06f`；解压到空目录后 `SHA256SUMS.txt` 21 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关；`verify_release.ps1 -Full` 自检通过。
 - 边界：打包 exe UI 已实测 2D 电磁 + 自动接续热 + 3D 单侧；热签核 `NOT_VERIFIED`、材料库 `PARTIAL` 不变；干净机/同事机测试未完成。
 
 ## 2026-12-04 后期专项指针
