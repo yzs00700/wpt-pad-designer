@@ -30,7 +30,8 @@ class InstallerContractTests(unittest.TestCase):
         for token in ("_desktop_loading_html", "ensure_desktop_shortcut",
                       "webview.create_window", "WPT Pad 2026 R1.lnk",
                       '"brand" / "wpt_512.png"', "支持 ANSYS AEDT 2025 R2",
-                      "--force-static", "_window_icon", "focus_existing_window"):
+                      "--force-static", "_window_icon", "focus_existing_window",
+                      "_app_menu", "完全退出（关闭桥接）", "打开数据目录"):
             self.assertIn(token, text, token)
 
 

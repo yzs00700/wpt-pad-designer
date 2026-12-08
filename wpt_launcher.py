@@ -290,6 +290,59 @@ def clear_runtime(data_dir: Path) -> None:
         pass
 
 
+def stop_background_bridge(data_dir: Path) -> None:
+    rt = read_runtime(data_dir)
+    pid = rt.get("pid")
+    if pid:
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    clear_runtime(data_dir)
+
+
+def _app_menu(data_dir: Path, window):
+    from webview.menu import Menu, MenuAction, MenuSeparator
+
+    def open_data():
+        try:
+            os.startfile(str(data_dir))
+        except Exception:
+            pass
+
+    def open_logs():
+        try:
+            os.startfile(str(data_dir / "logs"))
+        except Exception:
+            pass
+
+    def about():
+        try:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(
+                0,
+                "WPT Pad 2026 R1\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
+                "未安装 AEDT 时可使用本地解析计算。",
+                "关于 WPT Pad", 0x40)
+        except Exception:
+            pass
+
+    def quit_all():
+        stop_background_bridge(data_dir)
+        try:
+            window.destroy()
+        except Exception:
+            pass
+
+    return [
+        Menu("文件", [
+            MenuAction("打开数据目录", open_data),
+            MenuAction("打开日志目录", open_logs),
+            MenuSeparator(),
+            MenuAction("完全退出（关闭桥接）", quit_all),
+        ]),
+        Menu("帮助", [MenuAction("关于 WPT Pad", about)]),
+    ]
+
+
 class LauncherApp:
     def __init__(self, data_dir: Path, roots, port_pref, no_browser=False):
         import tkinter as tk
@@ -590,10 +643,11 @@ code{background:#182a22;padding:2px 5px;border-radius:4px}</style></head><body><
 
 def _open_native_url(url: str, data_dir: Path) -> int:
     import webview
-    webview.create_window(APP_NAME + " " + DISPLAY_VERSION, url, width=1600, height=1000,
-                          min_size=(1100, 700), background_color="#0e1a16", text_select=True)
+    window = webview.create_window(APP_NAME + " " + DISPLAY_VERSION, url, width=1600, height=1000,
+                                   min_size=(1100, 700), background_color="#0e1a16", text_select=True)
     webview.start(gui="edgechromium", private_mode=False,
-                  storage_path=str(data_dir / "webview"), icon=_window_icon())
+                  storage_path=str(data_dir / "webview"), icon=_window_icon(),
+                  menu=_app_menu(data_dir, window))
     return 0
 
 
@@ -685,7 +739,8 @@ def run_desktop(args, data_dir: Path) -> int | None:
     threading.Thread(target=boot, daemon=True).start()
     try:
         webview.start(gui="edgechromium", private_mode=False,
-                      storage_path=str(data_dir / "webview"), icon=_window_icon())
+                      storage_path=str(data_dir / "webview"), icon=_window_icon(),
+                      menu=_app_menu(data_dir, window))
     finally:
         state["closing"] = True
         cleanup()
@@ -756,12 +811,7 @@ def main(argv=None) -> int:
     ensure_data_dirs(data_dir)
 
     if args.stop:
-        rt = read_runtime(data_dir)
-        pid = rt.get("pid")
-        if pid:
-            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        clear_runtime(data_dir)
+        stop_background_bridge(data_dir)
         print("WPT Pad background bridge stopped")
         return 0
 
