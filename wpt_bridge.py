@@ -40,6 +40,15 @@ except Exception:
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _DATA_DIR = os.environ.get("WPT_DATA_DIR")
+
+
+def _worker_cwd():
+    """Run workers in the data log dir so AEDT batch.log does not pollute the app folder."""
+    if _DATA_DIR:
+        p = os.path.join(_DATA_DIR, "logs")
+        os.makedirs(p, exist_ok=True)
+        return p
+    return HERE
 OUT = os.path.join(_DATA_DIR, "jobs_2d") if _DATA_DIR else os.path.join(os.environ.get("TEMP", HERE), "wpt_sim", "ui_cases")
 AUDIT_OUT = os.path.join(_DATA_DIR, "simulation_outputs") if _DATA_DIR else os.path.join(HERE, "simulation_outputs")
 os.makedirs(OUT, exist_ok=True)
@@ -779,7 +788,7 @@ def _run_2d_job(q, client_gone=None):
     try:
         cmd = [sys.executable, os.path.join(HERE, "wpt_2d_worker.py"), qfile, rfile]
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        proc = subprocess.Popen(cmd, cwd=HERE, stdout=log, stderr=subprocess.STDOUT,
+        proc = subprocess.Popen(cmd, cwd=_worker_cwd(), stdout=log, stderr=subprocess.STDOUT,
                                 creationflags=flags)
         with SOLVE_LOCK:
             SOLVE_CTX["proc"] = proc
@@ -886,7 +895,7 @@ def _run_3d_job(jid, q):
             {k: q.get(k) for k in ("shape", "ddType", "ddL", "ddW", "OD", "N",
                                    "gap", "freq", "tf", "ta", "Dfer", "DferL",
                                    "Dalu", "DaluL")}, ensure_ascii=False))
-        p = subprocess.Popen(cmd, cwd=HERE, stdout=log, stderr=subprocess.STDOUT,
+        p = subprocess.Popen(cmd, cwd=_worker_cwd(), stdout=log, stderr=subprocess.STDOUT,
                              creationflags=flags)
         with JOB_LOCK:
             PROCS[jid] = p
@@ -991,7 +1000,7 @@ def _run_thermal_job(jid, q):
                                    "insOn", "timOn", "ferOn", "aluOn",
                                    "loss_src")},
             ensure_ascii=False))
-        p = subprocess.Popen(cmd, cwd=HERE, stdout=log, stderr=subprocess.STDOUT,
+        p = subprocess.Popen(cmd, cwd=_worker_cwd(), stdout=log, stderr=subprocess.STDOUT,
                              creationflags=flags)
         with JOB_LOCK:
             PROCS[jid] = p

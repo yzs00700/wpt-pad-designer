@@ -20,6 +20,11 @@ class InstallerContractTests(unittest.TestCase):
                       "launch_wpt.bat", "AEDT CPython"):
             self.assertIn(token, text, token)
 
+    def test_bridge_keeps_program_dir_clean(self):
+        text = (HERE / "wpt_launcher.py").read_text(encoding="utf-8")
+        self.assertIn('env["PYTHONDONTWRITEBYTECODE"] = "1"', text)
+        self.assertIn("cwd=str(log_path.parent)", text)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -118,15 +118,17 @@ def start_bridge(python_exe: str, port: int, data_dir: Path):
     if not Path(python_exe).is_file():
         raise FileNotFoundError("AEDT Python 不存在：%s" % python_exe)
     log_path = data_dir / "logs" / ("bridge_%d.log" % port)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     env["WPT_DATA_DIR"] = str(data_dir)
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     log = open(log_path, "ab", buffering=0)
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     proc = subprocess.Popen(
         [python_exe, str(bridge), str(port)],
-        cwd=str(app_dir()), env=env,
+        cwd=str(log_path.parent), env=env,
         stdout=log, stderr=subprocess.STDOUT,
         creationflags=flags, close_fds=True,
     )
