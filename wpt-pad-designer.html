@@ -8241,6 +8241,7 @@ const THERMAL_FIXES=[
 ];
 const FIXES={
   A01:[{t:'气隙 −3 mm',hint:'缩小气隙会直接提高 k，但会压缩机械公差与装配空间。',plan:d=>{const old=(+($('gap')||{}).value)||d.gap||30;return [recNum('gap',Math.max(5,Math.round(old-3)))];}}],
+  A02:[{t:'补偏移扫描',guide:'当前偏移/倾斜只按额定对中做解析或 3D，不能代表实际抗偏移能力。建议补做 dx/dy ±20 mm、tilt 0/1° 的 3D 扫描或样机测试；未补证据前，A02 结果不得用于抗偏移判定。'}],
   A03:[{t:'磁板 +1 mm',hint:'加厚磁板可提高磁通截面、降低磁密；最终以 3D 非线性 B-H 复核为准。',plan:d=>{const old=(+($('tf')||{}).value)||d.tf||3;return [recNum('tf',Math.min(12,+(old+1).toFixed(1)))];}}],
   A04:[{t:'绝缘 +0.25 mm',hint:'把铝板推远可降低涡流损耗，但会增加热阻；改完要同时复核温度。',plan:d=>{const old=(+($('insT')||{}).value)||0.25;const nxt=Math.min(0.5,+(old+0.25).toFixed(3));return nxt>old+1e-9?[recNum('insT',nxt)]:[];}}],
   A05:[{t:'单丝 −0.02 / 股数升档',hint:'减小单丝直径是降低 Rac/Rdc 的直接手段；升一档股数用于补偿铜截面，需复核效率与绕组窗口。',plan:d=>planLitzRac(d)}],
@@ -8253,7 +8254,8 @@ const FIXES={
     {t:'匝数 −10%',hint:'减少匝数会改变电感、电压比与工作点，需重算系统边界。',plan:d=>[recChk('autoN',false),recNum('nt',Math.max(4,Math.round((d.N||(+($('nt')||{}).value)||10)*0.9)))]}
   ],
   A11:[{t:'股数升一档',hint:'增加铜截面可降低电流密度；需检查绕组窗口与成品束径。',plan:d=>planLitzUp(d)}],
-  A12:[{t:'匝数 −10%',hint:'减少匝数可腾出绕组窗口，但会改变电感与电压比。',plan:d=>[recChk('autoN',false),recNum('nt',Math.max(4,Math.round((d.N||(+($('nt')||{}).value)||10)*0.9)))]}]
+  A12:[{t:'匝数 −10%',hint:'减少匝数可腾出绕组窗口，但会改变电感与电压比。',plan:d=>[recChk('autoN',false),recNum('nt',Math.max(4,Math.round((d.N||(+($('nt')||{}).value)||10)*0.9)))]}],
+  A14:[{t:'检查收敛/网格',guide:'A14 表示求解或证据未闭环。先看 mesh/自适应误差和收敛曲线：加密线圈、气隙、磁板边缘的局部网格，或按工程允许放宽收敛目标；未收敛或网格未无关性检查前，结果不得签核。'}]
 };
 let pendingFix=null;
 function fixValText(r,v){
@@ -8268,8 +8270,9 @@ function closeFixModal(){
 function openFixModal(fix,recs,issue){
   const body=$('fixModalBody'); if(!body) return;
   const title=$('fixModalTitle');
-  pendingFix={fix,recs};
+  pendingFix={fix,recs,guide:false};
   if(title) title.textContent='应用整改 · '+fix.t;
+  const cancel=$('fixModalCancel'); if(cancel) cancel.style.display='';
   const rows=recs.map(r=>({label:FIX_LABEL[r.id]||r.id,old:fixValText(r,r.old),next:fixValText(r,r.new),changed:r.chk?!!r.old!==!!r.new:String(r.old)!==String(r.new)}));
   const anyChange=rows.some(x=>x.changed);
   const issueTxt=issue?`<div class="note" style="margin:0 0 8px">${matEsc(issue.id||'')} ${matEsc(issue.name||'')}：${matEsc(String(issue.val==null?'':issue.val))} <span class="tag ${vcClass(issue.status)}">${vcCn(issue.status)}</span></div>`:'';
@@ -8284,11 +8287,25 @@ function openFixModal(fix,recs,issue){
 }
 function applyFix(id,idx){
   const fix=(FIXES[id]||[])[idx]; if(!fix) return;
+  const issue=(state.vcRows||[]).find(x=>x.id===id)||{id,name:id,val:'',status:'NOT_VERIFIED'};
+  if(fix.guide){ openGuideModal(fix,issue); return; }
   const d=state.last||{};
   let recs=[]; try{ recs=fix.plan(d)||[]; }catch(e){ recs=[]; }
   if(!recs.length){ alert('当前结构无法自动调整该参数，请手动修改，或交给磁线智算优化。'); return; }
-  const issue=(state.vcRows||[]).find(x=>x.id===id)||{id,name:id,val:'',status:'NOT_VERIFIED'};
   openFixModal(fix,recs,issue);
+}
+function openGuideModal(fix,issue){
+  const body=$('fixModalBody'); if(!body) return;
+  const title=$('fixModalTitle');
+  pendingFix={fix,recs:[],guide:true};
+  if(title) title.textContent='整改建议 · '+fix.t;
+  const issueTxt=issue?`<div class="note" style="margin:0 0 8px">${matEsc(issue.id||'')} ${matEsc(issue.name||'')}：${matEsc(String(issue.val==null?'':issue.val))} <span class="tag ${vcClass(issue.status)}">${vcCn(issue.status)}</span></div>`:'';
+  body.innerHTML=issueTxt+
+    '<div class="note" style="margin-top:6px;line-height:1.7">'+matEsc(fix.guide||'该项需要补仿真/实测证据。')+'</div>'+
+    '<div class="note" style="margin-top:8px">这是建议项，不会自动修改左侧参数；补齐证据后再重新判定。</div>';
+  const ok=$('fixModalOk'); if(ok){ok.disabled=false; ok.textContent='知道了';}
+  const cancel=$('fixModalCancel'); if(cancel) cancel.style.display='none';
+  const m=$('fixModal'); if(m) m.classList.add('on');
 }
 function revealFixTargets(recs){
   recs.forEach(r=>{
@@ -8307,6 +8324,7 @@ function revealFixTargets(recs){
 }
 function confirmFix(){
   if(!pendingFix) return;
+  if(pendingFix.guide){ closeFixModal(); return; }
   const {fix,recs}=pendingFix;
   applyPlan(recs);
   update();
@@ -8530,7 +8548,7 @@ function renderVerdict(){
   const fixBox=$('vcFix');
   if(fixBox){
     const fixable=top.map(x=>{
-      const acts=(FIXES[x.id]||[]).map((a,idx)=>({a,idx})).filter(o=>{try{return (o.a.plan(d)||[]).length>0}catch(e){return false}});
+      const acts=(FIXES[x.id]||[]).map((a,idx)=>({a,idx})).filter(o=>{ if(o.a.guide) return true; try{return (o.a.plan(d)||[]).length>0}catch(e){return false}});
       return {x,acts};
     }).filter(o=>o.acts.length);
     fixBox.innerHTML=(fixable.length

@@ -57,6 +57,17 @@ class SimPanelContractTests(unittest.TestCase):
         for token in ("rectLout", "rectWout", "rectLin", "rectWin", "rectSquare", 'data-v="rect"', 'data-v="circ"'):
             self.assertIn(token, block, token)
 
+    def test_guide_only_fixes_do_not_change_parameters(self):
+        start = HTML.index("const FIXES={")
+        end = HTML.index("let pendingFix=null;", start)
+        block = HTML[start:end]
+        self.assertIn("A02:[", block)
+        self.assertIn("A14:[", block)
+        self.assertIn("guide:", block)
+        self.assertIn("function openGuideModal(", HTML)
+        self.assertIn("if(pendingFix.guide)", HTML)
+        self.assertIn("if(o.a.guide) return true;", HTML)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
