@@ -304,7 +304,9 @@
 - 页面“运行所选仿真”真实点击（打包桥接，2D）：`AGV-3kW-A_20261208_121534`，L 44.480 µH、M 30.370 µH、k 0.6829、铜损 31.108 W、铝损 10.735 W，`auditStat` 显示工程签核完成，console 0 error。证据：`verify_ui_run_2d_20261208.png` 与 `ui_run_data/`。
 - 页面自动接续热仿真（EM 2D + 温度场，单侧/标准网格）：工程签核完成后自动提交 Icepak `j3t_122410_1`，最高 224.2 °C、105.1 s，热签核 `NOT_VERIFIED`；console 0 error。证据：`ui_thermal_data/`。
 - 页面 3D 单侧实测（打包桥接）：`3d_circ_124108`，L 33.59 µH（TX 单侧仅自感/Bmax，M/k 不适用），`stat3d` 显示求解完成，console 0 error。证据：`ui_run_3d_data/`。
-- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `2ac00f86a3542a77aa2c1da280ec79d5a1b60fe66bf19afcffac546472402328`；解压到空目录后 `SHA256SUMS.txt` 20 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关；`verify_release.ps1 -Full` 自检通过。
+- 无 AEDT 原生静态模式：`--force-static` 启动原生窗口，`/health` 返回 `mode=static`，页面显示“AEDT 未连接”、运行按钮禁用；本地解析计算 19 ms 完成，仍可使用界面。打包 exe 静态窗口实测通过。
+- 热启动：关闭主窗口默认保留后台桥接；打包 exe 二次打开实测 **3.21 s**；`--stop` 可完全停止桥接并释放端口，`--close-bridge` 可恢复“关闭即停”。
+- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `71982d67a978d7d4b564a3cfff69531ff8c9c08f5d26d30348ad4d87922d0a83`；解压到空目录后 `SHA256SUMS.txt` 21 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关；`verify_release.ps1 -Full` 自检通过。
 - 边界：打包 exe UI 已实测 2D 电磁 + 自动接续热 + 3D 单侧；热签核 `NOT_VERIFIED`、材料库 `PARTIAL` 不变；干净机/同事机测试未完成。
 
 ## 2026-12-04 后期专项指针
