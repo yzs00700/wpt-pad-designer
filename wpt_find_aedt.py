@@ -48,16 +48,32 @@ def _version_name(root: Path) -> str:
     return "unknown"
 
 
+def _has_pyaedt(python_exe: Path) -> bool:
+    base = python_exe.parent
+    for lib in ("Lib", "lib"):
+        if (base / lib / "site-packages" / "ansys" / "aedt" / "core").is_dir():
+            return True
+    return False
+
+
 def _python_in(root: Path):
-    base = root / "commonfiles" / "CPython"
-    if not base.is_dir():
-        return None
-    candidates = sorted(base.glob("*/winx64/Release/python/python.exe"))
-    # Prefer 3.10, then the highest version directory.
+    bases = [
+        root / "AnsysEM" / "commonfiles" / "CPython",
+        root / "commonfiles" / "CPython",
+    ]
+    candidates = []
+    for base in bases:
+        if not base.is_dir():
+            continue
+        candidates.extend(base.glob("*/winx64/Release/python/python.exe"))
+    # Prefer a Python whose site-packages actually contains PyAEDT.
+    candidates = [p for p in candidates if p.is_file()]
     candidates.sort(key=lambda p: (0 if "3_10" in str(p) else 1, str(p)), reverse=False)
     for p in candidates:
-        if p.is_file():
+        if _has_pyaedt(p):
             return p
+    for p in candidates:
+        return p
     return None
 
 
@@ -89,6 +105,7 @@ def detect_from_root(root, source="explicit"):
         "root": str(p),
         "ansysedt": str(ansysedt),
         "python": str(python) if python else None,
+        "pyaedt": bool(python and _has_pyaedt(python)),
         "version": _version_name(p),
         "source": source,
     }
@@ -214,29 +231,32 @@ def _save_cache(found):
 
 def find_aedt(extra_roots=None, refresh=False, use_cache=True):
     """Return a dict with root/ansysedt/python/version/source, or None."""
-    if use_cache and not refresh:
+    if use_cache and not refresh and not extra_roots:
         cached = _cached()
         if cached:
             return cached
 
     seen = set()
-    candidates = []
+    groups = []
     if extra_roots:
-        candidates.extend((_norm(p), "explicit") for p in extra_roots)
-    candidates.extend(_env_roots())
-    candidates.extend(_registry_roots())
-    candidates.extend(_standard_roots())
-    candidates.extend(_drive_scan_roots())
+        groups.append(((_norm(p), "explicit") for p in extra_roots))
+    groups.extend([
+        _env_roots(),
+        _registry_roots(),
+        _standard_roots(),
+        _drive_scan_roots(),
+    ])
 
-    for root, source in candidates:
-        key = str(root).lower()
-        if key in seen:
-            continue
-        seen.add(key)
-        found = detect_from_root(root, source)
-        if found:
-            _save_cache(found)
-            return found
+    for group in groups:
+        for root, source in group:
+            key = str(root).lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            found = detect_from_root(root, source)
+            if found:
+                _save_cache(found)
+                return found
     return None
 
 

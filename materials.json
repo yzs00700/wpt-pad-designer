@@ -68,7 +68,8 @@
           120,
           350
         ]
-      ]
+      ],
+      "ansys": "Ferrite (MnZn)"
     },
     {
       "id": "pc47",
@@ -135,7 +136,8 @@
           120,
           360
         ]
-      ]
+      ],
+      "ansys": "Ferrite (MnZn)"
     },
     {
       "id": "n97",
@@ -198,7 +200,8 @@
           140,
           380
         ]
-      ]
+      ],
+      "ansys": "Ferrite (MnZn)"
     },
     {
       "id": "3c95",
@@ -261,7 +264,8 @@
           140,
           380
         ]
-      ]
+      ],
+      "ansys": "Ferrite (MnZn)"
     },
     {
       "id": "3c94",
@@ -310,7 +314,8 @@
       "pv_curve": null,
       "data_complete": false,
       "source": "Ferroxcube 3C94 datasheet: mu_i 2300; Bs 470/380 mT; Pv 100kHz/200mT 100C = 350 kW/m3",
-      "tip": "100°C 低损耗；温度曲线未完整录入"
+      "tip": "100°C 低损耗；温度曲线未完整录入",
+      "ansys": "Ferrite (MnZn)"
     },
     {
       "id": "pc200",
@@ -369,7 +374,8 @@
           100,
           180
         ]
-      ]
+      ],
+      "ansys": "Ferrite (MnZn)"
     },
     {
       "id": "smc",
@@ -418,7 +424,8 @@
       "pv_curve": null,
       "data_complete": false,
       "source": "SMC vendor (Pv pending) + Steinmetz approx (verify)",
-      "tip": "μ 低但耐饱和、可压异形；Pv 待录入"
+      "tip": "μ 低但耐饱和、可压异形；Pv 待录入",
+      "ansys": "Soft Magnetic Composite"
     },
     {
       "id": "smc500",
@@ -467,7 +474,8 @@
       "pv_curve": null,
       "data_complete": false,
       "source": "SMC vendor (Pv pending) + Steinmetz approx (verify)",
-      "tip": "μ500 耐饱和；Pv 待录入"
+      "tip": "μ500 耐饱和；Pv 待录入",
+      "ansys": "Soft Magnetic Composite"
     },
     {
       "id": "amor",
@@ -502,7 +510,8 @@
       "pv_curve": null,
       "data_complete": false,
       "source": "厂家带材数据待补",
-      "tip": "μ 高、高频损耗大；整块建模未乘叠片系数"
+      "tip": "μ 高、高频损耗大；整块建模未乘叠片系数",
+      "ansys": "Amorphous Metal"
     },
     {
       "id": "1k107",
@@ -537,7 +546,8 @@
       "pv_curve": null,
       "data_complete": false,
       "source": "厂家带材数据待补",
-      "tip": "μ 极高、叠片系数约 0.8；整块建模未乘叠片系数"
+      "tip": "μ 极高、叠片系数约 0.8；整块建模未乘叠片系数",
+      "ansys": "Nanocrystalline"
     },
     {
       "id": "4c65",
@@ -572,7 +582,8 @@
       "pv_curve": null,
       "data_complete": false,
       "source": "Ferroxcube datasheet (Pv pending)",
-      "tip": ">300 kHz NiZn；85 kHz 不推荐"
+      "tip": ">300 kHz NiZn；85 kHz 不推荐",
+      "ansys": "Ferrite (NiZn)"
     },
     {
       "id": "n49",
@@ -607,7 +618,8 @@
       "pv_curve": null,
       "data_complete": false,
       "source": "TDK datasheet (Pv pending)",
-      "tip": ">300 kHz NiZn；85 kHz 不推荐"
+      "tip": ">300 kHz NiZn；85 kHz 不推荐",
+      "ansys": "Ferrite (NiZn)"
     },
     {
       "id": "air",
@@ -638,7 +650,8 @@
       "pv_curve": null,
       "data_complete": true,
       "source": "air",
-      "tip": "未安装磁芯/屏蔽"
+      "tip": "未安装磁芯/屏蔽",
+      "ansys": "Air"
     }
   ]
 }

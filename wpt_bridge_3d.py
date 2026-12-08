@@ -22,9 +22,10 @@ from ansys.aedt.core.modules.boundary.maxwell_boundary import (
     MatrixACMagnetic, SourceACMagnetic,
 )
 
-OUT = os.path.join(os.environ.get("TEMP", os.getcwd()), "wpt_sim", "ui_cases_3d")
+_DATA_DIR = os.environ.get("WPT_DATA_DIR")
+OUT = os.path.join(_DATA_DIR, "jobs_3d") if _DATA_DIR else os.path.join(os.environ.get("TEMP", os.getcwd()), "wpt_sim", "ui_cases_3d")
 os.makedirs(OUT, exist_ok=True)
-AUDIT_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "simulation_outputs")
+AUDIT_OUT = os.path.join(_DATA_DIR, "simulation_outputs") if _DATA_DIR else os.path.join(os.path.dirname(os.path.abspath(__file__)), "simulation_outputs")
 os.makedirs(AUDIT_OUT, exist_ok=True)
 MU0 = 4 * math.pi * 1e-7
 

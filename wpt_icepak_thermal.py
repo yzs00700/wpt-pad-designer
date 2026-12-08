@@ -18,8 +18,9 @@ from ansys.aedt.core import Icepak
 
 from wpt_thermal_spec import build_thermal_spec
 
-OUT = os.path.join(os.environ.get("TEMP", r"E:\Personal\Temp"), "wpt_sim", "icepak")
-AUDIT_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "simulation_outputs")
+_DATA_DIR = os.environ.get("WPT_DATA_DIR")
+OUT = os.path.join(_DATA_DIR, "jobs_thermal") if _DATA_DIR else os.path.join(os.environ.get("TEMP", r"E:\Personal\Temp"), "wpt_sim", "icepak")
+AUDIT_OUT = os.path.join(_DATA_DIR, "simulation_outputs") if _DATA_DIR else os.path.join(os.path.dirname(os.path.abspath(__file__)), "simulation_outputs")
 os.makedirs(OUT, exist_ok=True)
 os.makedirs(AUDIT_OUT, exist_ok=True)
 
@@ -60,6 +61,20 @@ GEOM = {
     "fin_h": 15.0, "fin_w": 4.0, "fin_pitch": 12.0, "n_fin": 19,
 }
 TIM_K = 1.5
+FER_K = 4.0          # W/mK, overridden by payload (material library)
+FER_RHO = 4800.0     # kg/m3
+FER_CP = 750.0       # J/kgK
+FER_MATERIAL_NAME = "WPT_Ferrite_thermal"
+FER_THERMAL = {}
+ALU_K = 167.0
+ALU_RHO = 2700.0
+ALU_CP = 900.0
+INS_K = 0.20
+INS_RHO = 1420.0
+INS_CP = 1090.0
+TIM_RHO = 2500.0
+TIM_CP = 1000.0
+MAT_THERMALS = {}
 MESH_TYPE = 3   # 1=coarse, 2=standard, 3=fine (thin layers need fine mesh)
 LOSSES = {
     "coil_tx_W": 1.8871,
@@ -91,11 +106,13 @@ def _wall_htc(ipk, face_id, name):
     return ipk.assign_stationary_wall_with_htc([face_id], name=name, **kwargs)
 
 def add_material(ipk, name, k, rho, cp):
-    if not ipk.materials.exists_material(name):
+    try:
+        m = ipk.materials[name] if ipk.materials.exists_material(name) else ipk.materials.add_material(name)
+    except Exception:
         m = ipk.materials.add_material(name)
-        m.thermal_conductivity = k
-        m.mass_density = rho
-        m.specific_heat = cp
+    m.thermal_conductivity = k
+    m.mass_density = rho
+    m.specific_heat = cp
     return name
 
 
@@ -185,10 +202,10 @@ def solve_case(label, core_total_w):
                                  default_fluid="air", default_solid="Al-Extruded",
                                  skip_intersection_checks=True)
 
-        alu_mat = add_material(ipk, "WPT_Al1060", 234.0, 2705.0, 900.0)
-        fer_mat = add_material(ipk, "WPT_PC95_thermal", 4.0, 4800.0, 750.0)
-        tim_mat = add_material(ipk, "WPT_TIM_%g" % TIM_K, TIM_K, 2500.0, 1000.0)
-        pi_mat = add_material(ipk, "WPT_PI", 0.20, 1420.0, 1090.0)
+        alu_mat = add_material(ipk, "WPT_Aluminum", ALU_K, ALU_RHO, ALU_CP)
+        fer_mat = add_material(ipk, FER_MATERIAL_NAME, FER_K, FER_RHO, FER_CP)
+        tim_mat = add_material(ipk, "WPT_TIM_%g" % TIM_K, TIM_K, TIM_RHO, TIM_CP)
+        pi_mat = add_material(ipk, "WPT_Insulation", INS_K, INS_RHO, INS_CP)
         litz_mat = add_material(ipk, "WPT_Litz_effective", 40.0, 3200.0, 600.0)
 
         mdl = ipk.modeler
@@ -328,10 +345,10 @@ def solve_case_full(label, core_total_w):
                                  radiation_temperature=AMBIENT_C,
                                  default_fluid="air", default_solid="Al-Extruded",
                                  skip_intersection_checks=True)
-        alu_mat = add_material(ipk, "WPT_Al1060", 234.0, 2705.0, 900.0)
-        fer_mat = add_material(ipk, "WPT_PC95_thermal", 4.0, 4800.0, 750.0)
-        tim_mat = add_material(ipk, "WPT_TIM_%g" % TIM_K, TIM_K, 2500.0, 1000.0)
-        pi_mat = add_material(ipk, "WPT_PI", 0.20, 1420.0, 1090.0)
+        alu_mat = add_material(ipk, "WPT_Aluminum", ALU_K, ALU_RHO, ALU_CP)
+        fer_mat = add_material(ipk, FER_MATERIAL_NAME, FER_K, FER_RHO, FER_CP)
+        tim_mat = add_material(ipk, "WPT_TIM_%g" % TIM_K, TIM_K, TIM_RHO, TIM_CP)
+        pi_mat = add_material(ipk, "WPT_Insulation", INS_K, INS_RHO, INS_CP)
         litz_mat = add_material(ipk, "WPT_Litz_effective", 40.0, 3200.0, 600.0)
         mdl = ipk.modeler
         shape = str(GEOM.get("ferShape", "round")).lower()
@@ -485,6 +502,8 @@ def solve_payload(q):
     """
     global GEOM, LOSSES, AMBIENT_C, BASE_HTC, AREA_FACTOR, CONTACT_R, RADIATION
     global HTC_CONV, HTC, TIM_K, MESH_TYPE
+    global FER_K, FER_RHO, FER_CP, FER_MATERIAL_NAME, FER_THERMAL
+    global ALU_K, ALU_RHO, ALU_CP, INS_K, INS_RHO, INS_CP, TIM_RHO, TIM_CP, MAT_THERMALS
     spec = build_thermal_spec(q)
     geometry = dict(spec["geometry"])
     GEOM.update(geometry)
@@ -492,6 +511,19 @@ def solve_payload(q):
     GEOM["layers"] = spec["layers"]
     TIM_K = spec["tim_k_W_mK"]
     MESH_TYPE = spec["mesh_type"]
+    ft = spec.get("fer_thermal") or {}
+    FER_K = float(ft.get("k_W_mK", 4.0))
+    FER_RHO = float(ft.get("rho_kg_m3", 4800.0))
+    FER_CP = float(ft.get("cp_J_kgK", 750.0))
+    FER_THERMAL = ft
+    at = spec.get("alu_thermal") or {}
+    it = spec.get("ins_thermal") or {}
+    tt = spec.get("tim_thermal") or {}
+    st = spec.get("shell_thermal") or {}
+    ALU_K = float(at.get("k_W_mK", 167.0)); ALU_RHO = float(at.get("rho_kg_m3", 2700.0)); ALU_CP = float(at.get("cp_J_kgK", 900.0))
+    INS_K = float(it.get("k_W_mK", 0.20)); INS_RHO = float(it.get("rho_kg_m3", 1420.0)); INS_CP = float(it.get("cp_J_kgK", 1090.0))
+    TIM_RHO = float(tt.get("rho_kg_m3", 2500.0)); TIM_CP = float(tt.get("cp_J_kgK", 1000.0))
+    MAT_THERMALS = {"ferrite": ft, "alu": at, "ins": it, "tim": tt, "shell": st}
     LOSSES = dict(spec["losses"])
     AMBIENT_C = spec["ambient_C"]
     BASE_HTC = spec["base_htc_W_m2K"]
@@ -513,6 +545,9 @@ def solve_payload(q):
     r["alu_type"] = spec["alu_type"]
     r["tim_size_mm"] = round(geometry["timD"], 2)
     r["tim_k_W_mK"] = TIM_K
+    r["fer_thermal"] = FER_THERMAL
+    r["fer_material"] = FER_THERMAL.get("name", "")
+    r["materials"] = MAT_THERMALS
     note = r.get("thermal_note") or ""
     if spec.get("geometry_note"):
         note = (note + "；" if note else "") + spec["geometry_note"]

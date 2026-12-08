@@ -39,8 +39,9 @@ except Exception:
     pass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(os.environ.get("TEMP", HERE), "wpt_sim", "ui_cases")
-AUDIT_OUT = os.path.join(HERE, "simulation_outputs")
+_DATA_DIR = os.environ.get("WPT_DATA_DIR")
+OUT = os.path.join(_DATA_DIR, "jobs_2d") if _DATA_DIR else os.path.join(os.environ.get("TEMP", HERE), "wpt_sim", "ui_cases")
+AUDIT_OUT = os.path.join(_DATA_DIR, "simulation_outputs") if _DATA_DIR else os.path.join(HERE, "simulation_outputs")
 os.makedirs(OUT, exist_ok=True)
 os.makedirs(AUDIT_OUT, exist_ok=True)
 
@@ -1179,7 +1180,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/detect":
             info = dict(AEDT_INFO)
             info["ok"] = True
-            info["pyaedt"] = importlib.util.find_spec("ansys.aedt.core") is not None
+            try:
+                info["pyaedt"] = importlib.util.find_spec("ansys.aedt.core") is not None
+            except Exception:
+                info["pyaedt"] = False
             info["outdir"] = OUT
             return self._json(info)
         if path in ("/", "/index.html", "/wpt-pad-designer.html"):

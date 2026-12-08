@@ -297,9 +297,60 @@ def build_thermal_spec(q) -> dict:
         "alu_t": alu_t,
     }
 
+    fer_thermal = {
+        "id": str(q.get("fer_id") or q.get("ferMat") or "ferrite"),
+        "name": str(q.get("fer_name") or q.get("ferMat") or "ferrite"),
+        "k_W_mK": _number(q, "fer_k", "ferK", default=4.0, positive=True),
+        "rho_kg_m3": _number(q, "fer_rho", "ferRho", default=4800.0, positive=True),
+        "cp_J_kgK": _number(q, "fer_cp", "ferCp", default=750.0, positive=True),
+        "source": str(q.get("fer_source") or ""),
+        "origin": str(q.get("fer_origin") or ""),
+    }
+    ins_thermal = {
+        "id": str(q.get("insMat") or "pi"),
+        "name": str(q.get("ins_name") or q.get("insMat") or "insulation"),
+        "k_W_mK": _number(q, "ins_k", default=0.20, positive=True),
+        "rho_kg_m3": _number(q, "ins_rho", default=1420.0, positive=True),
+        "cp_J_kgK": _number(q, "ins_cp", default=1090.0, positive=True),
+        "source": str(q.get("ins_source") or ""),
+        "origin": str(q.get("ins_origin") or ""),
+    }
+    tim_thermal = {
+        "id": str(q.get("timMat") or "pad"),
+        "name": str(q.get("tim_name") or q.get("timMat") or "tim"),
+        "k_W_mK": _number(q, "tim_k", "timK", default=DEFAULT_TIM_K, positive=True),
+        "rho_kg_m3": _number(q, "tim_rho", default=2500.0, positive=True),
+        "cp_J_kgK": _number(q, "tim_cp", default=1000.0, positive=True),
+        "source": str(q.get("tim_source") or ""),
+        "origin": str(q.get("tim_origin") or ""),
+    }
+    alu_thermal = {
+        "id": str(q.get("aluMat") or "6061"),
+        "name": str(q.get("alu_name") or q.get("aluMat") or "aluminum"),
+        "k_W_mK": _number(q, "alu_k", default=167.0, positive=True),
+        "rho_kg_m3": _number(q, "alu_rho", default=2700.0, positive=True),
+        "cp_J_kgK": _number(q, "alu_cp", default=900.0, positive=True),
+        "source": str(q.get("alu_source") or ""),
+        "origin": str(q.get("alu_origin") or ""),
+    }
+    shell_thermal = {
+        "id": str(q.get("shellMat") or "fr4"),
+        "name": str(q.get("shell_name") or q.get("shellMat") or "shell"),
+        "k_W_mK": _number(q, "shell_k", default=0.30, positive=True),
+        "rho_kg_m3": _number(q, "shell_rho", default=1850.0, positive=True),
+        "cp_J_kgK": _number(q, "shell_cp", default=1200.0, positive=True),
+        "source": str(q.get("shell_source") or ""),
+        "origin": str(q.get("shell_origin") or ""),
+    }
+
     return {
         "ambient_C": _number(q, "ambient", "ambient_C", default=DEFAULT_AMBIENT_C),
         "geometry": geometry,
+        "fer_thermal": fer_thermal,
+        "ins_thermal": ins_thermal,
+        "tim_thermal": tim_thermal,
+        "alu_thermal": alu_thermal,
+        "shell_thermal": shell_thermal,
         "layers": layers,
         "losses": losses,
         "tim_k_W_mK": tim_k,
