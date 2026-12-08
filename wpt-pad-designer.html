@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WPT·Pad · 无线充电线圈设计器</title>
+<title>WPT Pad 2026 R1 · 无线充电线圈设计器</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230A1628'/%3E%3Cpath d='M16 5c-6 0-11 5-11 11s5 11 11 11 11-5 11-11' fill='none' stroke='%2338BDF8' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M16 10.5c-3 0-5.5 2.5-5.5 5.5s2.5 5.5 5.5 5.5 5.5-2.5 5.5-5.5' fill='none' stroke='%237DD3FC' stroke-width='1.8'/%3E%3Cpath d='M17.5 5l-5 8h4l-2 7 6.5-9h-4l2-6z' fill='%2338BDF8'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -797,7 +797,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <path d="M16 11c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
         <path d="M17.6 5.5l-5.2 8.3h4.1l-2.1 7.2 6.9-9.4h-4.1l2.4-6.1z" fill="currentColor"/>
       </svg>
-      <div class="tb-txt"><b>WPT·Pad</b><span>无线充电线圈参数化设计器 · v0.3.6</span></div>
+      <div class="tb-txt"><b>WPT Pad</b><span>无线充电线圈参数化设计器 · 2026 R1</span></div>
     </div>
     <div class="tb-mid" id="tbMid"></div>
     <div class="tb-tools">
@@ -7431,6 +7431,7 @@ async function pollThermal(){
     if(j.status==='done'&&j.result){
       const r=j.result; r.seconds=j.seconds||j.elapsed;
       renderThermal(r, thermalSrc);
+      try{ setStatusBar('热筛查完成 · '+(state.thermalJobId||'')+' · 最高 '+(+r.hottest_C).toFixed(1)+' °C · 热签核 NOT_VERIFIED','warn'); }catch(e){}
     }else if(j.status==='cancelled'){
       $('thermalStat').className='stat err';
       $('thermalStat').textContent='■ 温度筛查已中止 · 已终止 Icepak 与 AEDT';
@@ -7832,6 +7833,7 @@ async function startAuditSolve(){
     state.fem=j; state.audit=j.audit||null; update(true); renderAudit(j.audit,j);
     $('femView').style.display='flex';
     simDoneShow('工程签核完成','严格网格 · '+j.times.sec+' s',false,12000);
+    try{ const f=v=>v==null?'—':(+v).toFixed(2); setStatusBar('2D 完成 · '+((j.audit&&j.audit.case_id)||'')+' · L '+f(j.L)+' µH / M '+f(j.M)+' µH / k '+(j.k==null?'—':(+j.k).toFixed(4)),'ok'); }catch(e){}
     auditOk=true;
   }catch(e){
     const aborted=!!e&&e.name==='AbortError';
@@ -9611,7 +9613,7 @@ ${th.image_url?`<div class="fig"><img src="${/^https?:/i.test(th.image_url)?th.i
   .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin:3mm 0}.kpi{padding:2.5mm;border:1px solid #d8e0e7;background:#fbfcfd}.kpi b{display:block;font:700 14pt Consolas,monospace;color:#10231b}.kpi span{font-size:7.5pt;color:#5d6b79}
   table{width:100%;border-collapse:collapse;font-size:8.5pt}th,td{text-align:left;padding:1.5mm 2mm;border-bottom:1px solid #dce3e9;vertical-align:top}th{background:#edf3f0;color:#30453b}.num{font-family:Consolas,monospace;white-space:nowrap}.small{font-size:7.7pt;color:#596777}.pics{display:grid;grid-template-columns:1fr 1fr;gap:2mm}.pics img{width:100%;height:68mm;object-fit:contain;border:1px solid #d8e0e7}.footer{margin-top:4mm;border-top:1px solid #d8e0e7;padding-top:2mm;font-size:7.5pt;color:#657386}
   </style></head><body>
-  <h1>${esc(name)} · 无线充电耦合器设计评审</h1><div class="meta">WPT·Pad v0.3.6 · ${now} · AEDT ${audit?'2025 R2严格网格':(fem3d?'2025 R2 3D':'未执行严格签核')} · 单位 mm / kHz / µH / A / W</div>
+  <h1>${esc(name)} · 无线充电耦合器设计评审</h1><div class="meta">WPT·Pad 2026 R1 · ${now} · AEDT ${audit?'2025 R2严格网格':(fem3d?'2025 R2 3D':'未执行严格签核')} · 单位 mm / kHz / µH / A / W</div>
   <div class="status ${!d.systemFeasible?'bad':(audit?'ok':(fem3d?'warn':'warn'))}"><b>${!d.systemFeasible?'结论：当前系统边界不可实现，禁止按当前工况签核。':(audit?'结论：Maxwell严格网格签核完成，仍需样机/热验证。':(fem3d?'结论：已完成 Maxwell 3D 电磁校核；工作点损耗、Icepak 与样机尚未闭环。':'结论：设计初选，尚未完成Maxwell工程签核。'))}</b><br>
   输出${d.P} W，电池${d.vbat.toFixed(0)} V，母线${d.vdc.toFixed(0)} V；TX/RX电流${d.workPoint.iTx.toFixed(1)}/${d.workPoint.iRx.toFixed(1)} A RMS，所需基波${d.vinRequired.toFixed(0)} V，可用${d.vinAvailable.toFixed(0)} V；${!d.systemFeasible?'母线电压或绕组窗口不足。':'输入边界通过初步可行性检查。'}</div>
   <div class="kpis">${kpi(d.P,'W','输出目标')}${kpi(d.vbat.toFixed(0),'V','电池')}${kpi(d.systemJ.toFixed(2),'A/mm²','系统电流密度')}${kpi(d.nStr,'股','Litz候选')}</div>

@@ -28,6 +28,7 @@ from pathlib import Path
 
 APP_NAME = "WPT Pad"
 VERSION = "1.0"
+DISPLAY_VERSION = "2026 R1"
 PORTS = list(range(8765, 8786))
 START_TIMEOUT_S = 180.0
 
@@ -307,14 +308,14 @@ class LauncherApp:
         self.busy = False
 
         self.root = tk.Tk()
-        self.root.title("%s V%s" % (APP_NAME, VERSION))
+        self.root.title("%s %s" % (APP_NAME, DISPLAY_VERSION))
         self.root.geometry("560x300")
         self.root.minsize(520, 280)
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
         frm = ttk.Frame(self.root, padding=14)
         frm.pack(fill="both", expand=True)
-        ttk.Label(frm, text="%s V%s" % (APP_NAME, VERSION),
+        ttk.Label(frm, text="%s %s" % (APP_NAME, DISPLAY_VERSION),
                   font=("Microsoft YaHei UI", 15, "bold")).pack(anchor="w")
         self.status = ttk.Label(frm, text="正在检查 AEDT…", wraplength=520)
         self.status.pack(anchor="w", pady=(8, 2))
@@ -518,13 +519,205 @@ def run_headless(args, data_dir: Path) -> int:
     return 0
 
 
+def _brand_data_uri() -> str:
+    import base64
+    p = app_dir() / "brand" / "wpt_512.png"
+    try:
+        return "data:image/png;base64," + base64.b64encode(p.read_bytes()).decode("ascii")
+    except Exception:
+        return ""
+
+
+def _desktop_loading_html() -> str:
+    uri = _brand_data_uri()
+    logo = ('<img class="logo" src="' + uri + '" alt="WPT Pad">') if uri else '<div class="logoFallback">⚡</div>'
+    html = """<!doctype html><html><head><meta charset="utf-8">
+<style>
+body{margin:0;background:radial-gradient(900px 620px at 50% 42%,#12251d 0%,#0e1a16 62%,#0b1512 100%);
+color:#d6e4dc;font-family:'Microsoft YaHei UI','Segoe UI',sans-serif;display:flex;align-items:center;
+justify-content:center;height:100vh;overflow:hidden}
+.box{text-align:center;position:relative;transform:translateY(-2vh)}
+.logoWrap{position:relative;width:124px;height:124px;margin:0 auto 22px;display:grid;place-items:center}
+.logo{width:112px;height:112px;object-fit:contain;border-radius:28px;position:relative;z-index:2;
+animation:float 3.2s ease-in-out infinite;box-shadow:0 16px 44px rgba(0,0,0,.38),0 0 0 1px rgba(39,192,138,.18)}
+.logoFallback{font-size:64px;line-height:112px;width:112px;height:112px;border-radius:28px;background:#16271f;
+position:relative;z-index:2;animation:float 3.2s ease-in-out infinite}
+.logoWrap:after{content:"";position:absolute;inset:0;border-radius:32px;border:1px solid rgba(39,192,138,.5);
+animation:framePulse 3.2s ease-out infinite;pointer-events:none}
+.en{font-size:31px;font-weight:800;letter-spacing:.8px;line-height:1.1}
+.cn{margin-top:6px;font-size:14px;font-weight:600;color:#cfe8dd;letter-spacing:3px}
+.tagline{margin-top:6px;font-size:9.5px;color:#6f9485;letter-spacing:2.4px;text-transform:uppercase}
+.ver{margin-top:7px;font-size:10px;color:#5f7f72;letter-spacing:1.4px}
+.support{display:inline-flex;align-items:center;gap:6px;margin-top:17px;padding:4px 11px;
+border:1px solid rgba(39,192,138,.28);border-radius:999px;background:rgba(39,192,138,.07);
+font-size:11px;color:#a9cdbf;letter-spacing:.3px}
+.support i{width:5px;height:5px;border-radius:50%;background:#27c08a;display:inline-block}
+.s{margin-top:18px;color:#8fb3a5;font-size:12.5px;line-height:1.75}
+.b{margin-top:18px;width:250px;height:3px;background:#20342b;border-radius:2px;overflow:hidden;
+margin-left:auto;margin-right:auto}
+.b i{display:block;width:40%;height:100%;background:#27c08a;animation:m 1.4s ease-in-out infinite}
+@keyframes m{0%{margin-left:-40%}100%{margin-left:100%}}
+@keyframes float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.02)}}
+@keyframes framePulse{0%{transform:scale(.98);opacity:.7}100%{transform:scale(1.14);opacity:0}}
+</style></head><body><div class="box">
+<div class="logoWrap">__LOGO__</div>
+<div class="en">WPT Pad</div>
+<div class="cn">无线充设计器</div>
+<div class="tagline">WPT · Wireless Power Transfer</div>
+<div class="ver">2026 R1</div>
+<div class="support"><i></i>支持 ANSYS AEDT 2025 R2</div>
+<div class="s">正在检测 AEDT 并启动桥接…<br>首次启动最长约 180 秒</div>
+<div class="b"><i></i></div></div></body></html>"""
+    return html.replace("__LOGO__", logo)
+
+
+def _desktop_error_html(msg: str, data_dir: Path) -> str:
+    import html
+    return ("""<!doctype html><html><head><meta charset="utf-8">
+<style>body{margin:0;background:#0e1a16;color:#d6e4dc;font-family:'Microsoft YaHei UI','Segoe UI',sans-serif;
+display:flex;align-items:center;justify-content:center;height:100vh}.box{max-width:760px;padding:28px}
+h1{font-size:22px;margin:0 0 12px}p{color:#a9c7bb;line-height:1.7;font-size:13px}
+code{background:#182a22;padding:2px 5px;border-radius:4px}</style></head><body><div class="box">
+<h1>WPT Pad 启动失败</h1><p>""" + html.escape(str(msg)) + """</p>
+<p>日志目录：<code>""" + html.escape(str(data_dir / "logs")) + """</code></p>
+<p>修正后请关闭本窗口并重新运行 <code>WPT Pad.exe</code>。</p></div></body></html>""")
+
+
+def _open_native_url(url: str, data_dir: Path) -> int:
+    import webview
+    webview.create_window(APP_NAME + " " + DISPLAY_VERSION, url, width=1600, height=1000,
+                          min_size=(1100, 700), background_color="#0e1a16", text_select=True)
+    webview.start(gui="edgechromium", private_mode=False,
+                  storage_path=str(data_dir / "webview"))
+    return 0
+
+
+def run_desktop(args, data_dir: Path) -> int | None:
+    """Start the embedded WebView2 window; return None to fall back to the Tk launcher."""
+    try:
+        import webview
+    except Exception as e:
+        print("pywebview unavailable, fallback to browser: %s" % e)
+        return None
+    window = webview.create_window(APP_NAME + " " + DISPLAY_VERSION, html=_desktop_loading_html(),
+                                   width=1600, height=1000, min_size=(1100, 700),
+                                   background_color="#0e1a16", text_select=True)
+    state = {"proc": None, "static": None, "spawned": False, "closing": False, "cleaned": False, "url": None}
+
+    def cleanup():
+        if state["cleaned"]:
+            return
+        state["cleaned"] = True
+        if state["static"] is not None:
+            try:
+                state["static"].shutdown()
+                state["static"].server_close()
+            except Exception:
+                pass
+            state["static"] = None
+            clear_runtime(data_dir)
+        if state["spawned"] and state["proc"] is not None:
+            stop_bridge(state["proc"])
+            clear_runtime(data_dir)
+            state["proc"] = None
+            state["spawned"] = False
+
+    def boot():
+        try:
+            existing = find_existing_bridge(data_dir)
+            if existing:
+                state["url"] = "http://127.0.0.1:%d/" % existing
+                window.load_url(state["url"])
+                return
+            info = detect_aedt(args.root, refresh=args.refresh_aedt)
+            if info and info.get("python") and info.get("pyaedt"):
+                port = pick_port(args.port)
+                proc, _, log = start_bridge(info["python"], port, data_dir)
+                state.update(proc=proc, spawned=True)
+                if state["closing"]:
+                    cleanup()
+                    log.close()
+                    return
+                wait_ready(proc, port)
+                state["url"] = "http://127.0.0.1:%d/" % port
+                write_runtime(data_dir, {
+                    "pid": proc.pid, "port": port, "url": state["url"],
+                    "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+                })
+                log.close()
+            else:
+                port = pick_port(args.port)
+                srv, _ = start_static_bridge(port, data_dir)
+                state["static"] = srv
+                state["url"] = "http://127.0.0.1:%d/" % port
+                write_runtime(data_dir, {
+                    "pid": None, "port": port, "mode": "static", "url": state["url"],
+                    "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+                })
+            if state["closing"]:
+                cleanup()
+                return
+            window.load_url(state["url"])
+        except Exception as e:
+            if state["closing"]:
+                cleanup()
+                return
+            try:
+                window.load_html(_desktop_error_html(str(e), data_dir))
+            except Exception:
+                pass
+
+    def on_closed():
+        state["closing"] = True
+        cleanup()
+
+    window.events.closed += on_closed
+    threading.Thread(target=boot, daemon=True).start()
+    try:
+        webview.start(gui="edgechromium", private_mode=False,
+                      storage_path=str(data_dir / "webview"))
+    finally:
+        state["closing"] = True
+        cleanup()
+    return 0
+
+
+def ensure_desktop_shortcut():
+    """Create a desktop shortcut to the frozen exe once (no-op in source/headless)."""
+    if os.name != "nt" or not getattr(sys, "frozen", False):
+        return
+    exe = app_dir() / "WPT Pad.exe"
+    if not exe.is_file():
+        return
+    e = str(exe).replace("'", "''")
+    w = str(app_dir()).replace("'", "''")
+    script = (
+        "$d=[Environment]::GetFolderPath('Desktop');"
+        "$l=Join-Path $d 'WPT Pad 2026 R1.lnk';"
+        "if(-not (Test-Path -LiteralPath $l)){"
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($l);"
+        "$s.TargetPath='" + e + "';"
+        "$s.WorkingDirectory='" + w + "';"
+        "$s.IconLocation='" + e + ",0';"
+        "$s.Description='WPT Pad 2026 R1';"
+        "$s.Save()}"
+    )
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=20)
+    except Exception:
+        pass
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="WPT Pad V1.0 launcher")
     ap.add_argument("--root", action="append", default=[], help="AEDT root (v252 or AnsysEM dir)")
     ap.add_argument("--port", type=int, default=None, help="preferred port")
     ap.add_argument("--data-dir", default=None, help="override data directory")
     ap.add_argument("--no-gui", action="store_true", help="headless mode for testing")
-    ap.add_argument("--no-browser", action="store_true", help="do not open browser")
+    ap.add_argument("--no-browser", action="store_true", help="do not open external browser")
+    ap.add_argument("--browser", action="store_true", help="use external browser + Tk control window")
     ap.add_argument("--refresh-aedt", action="store_true", help="ignore AEDT cache")
     ap.add_argument("--check", action="store_true", help="print AEDT detection JSON and exit")
     args = ap.parse_args(argv)
@@ -540,13 +733,28 @@ def main(argv=None) -> int:
     if args.no_gui:
         return run_headless(args, data_dir)
 
+    ensure_desktop_shortcut()
+
     mutex = acquire_single_instance()
     if mutex is None:
         rt = read_runtime(data_dir)
         url = rt.get("url")
         if url:
+            if not args.browser:
+                try:
+                    return _open_native_url(url, data_dir)
+                except Exception:
+                    pass
             open_page(url)
         return 0
+
+    if not args.browser:
+        try:
+            rc = run_desktop(args, data_dir)
+            if rc is not None:
+                return rc
+        except Exception as e:
+            print("embedded window unavailable, fallback to browser: %s" % e)
 
     try:
         import tkinter  # noqa: F401
