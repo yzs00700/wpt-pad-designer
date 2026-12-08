@@ -29,7 +29,8 @@ class InstallerContractTests(unittest.TestCase):
         text = (HERE / "wpt_launcher.py").read_text(encoding="utf-8")
         for token in ("_desktop_loading_html", "ensure_desktop_shortcut",
                       "webview.create_window", "WPT Pad 2026 R1.lnk",
-                      '"brand" / "wpt_512.png"', "支持 ANSYS AEDT 2025 R2"):
+                      '"brand" / "wpt_512.png"', "支持 ANSYS AEDT 2025 R2",
+                      "--force-static", "_window_icon", "focus_existing_window"):
             self.assertIn(token, text, token)
 
 

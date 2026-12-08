@@ -46,6 +46,11 @@ def default_data_dir() -> Path:
     return Path(os.environ.get("LOCALAPPDATA", Path.home())) / APP_NAME
 
 
+def _window_icon():
+    p = app_dir() / "brand" / "wpt.ico"
+    return str(p) if p.is_file() else None
+
+
 def ensure_data_dirs(data_dir: Path) -> None:
     data_dir.mkdir(parents=True, exist_ok=True)
     for name in ("logs", "jobs_2d", "jobs_3d", "jobs_thermal", "simulation_outputs"):
@@ -479,7 +484,7 @@ def run_headless(args, data_dir: Path) -> int:
         if not args.no_browser:
             open_page("http://127.0.0.1:%d/" % existing)
         return 0
-    info = detect_aedt(args.root, refresh=args.refresh_aedt)
+    info = None if getattr(args, "force_static", False) else detect_aedt(args.root, refresh=args.refresh_aedt)
     if not info or not info.get("python") or not info.get("pyaedt"):
         port = pick_port(args.port)
         srv, _ = start_static_bridge(port, data_dir)
@@ -588,7 +593,7 @@ def _open_native_url(url: str, data_dir: Path) -> int:
     webview.create_window(APP_NAME + " " + DISPLAY_VERSION, url, width=1600, height=1000,
                           min_size=(1100, 700), background_color="#0e1a16", text_select=True)
     webview.start(gui="edgechromium", private_mode=False,
-                  storage_path=str(data_dir / "webview"))
+                  storage_path=str(data_dir / "webview"), icon=_window_icon())
     return 0
 
 
@@ -599,6 +604,10 @@ def run_desktop(args, data_dir: Path) -> int | None:
     except Exception as e:
         print("pywebview unavailable, fallback to browser: %s" % e)
         return None
+    existing = None if getattr(args, "force_static", False) else find_existing_bridge(data_dir)
+    if existing:
+        # Warm bridge: reopen the UI directly, typically 2-3 s.
+        return _open_native_url("http://127.0.0.1:%d/" % existing, data_dir)
     window = webview.create_window(APP_NAME + " " + DISPLAY_VERSION, html=_desktop_loading_html(),
                                    width=1600, height=1000, min_size=(1100, 700),
                                    background_color="#0e1a16", text_select=True)
@@ -617,8 +626,9 @@ def run_desktop(args, data_dir: Path) -> int | None:
             state["static"] = None
             clear_runtime(data_dir)
         if state["spawned"] and state["proc"] is not None:
-            stop_bridge(state["proc"])
-            clear_runtime(data_dir)
+            if getattr(args, "close_bridge", False):
+                stop_bridge(state["proc"])
+                clear_runtime(data_dir)
             state["proc"] = None
             state["spawned"] = False
 
@@ -629,7 +639,7 @@ def run_desktop(args, data_dir: Path) -> int | None:
                 state["url"] = "http://127.0.0.1:%d/" % existing
                 window.load_url(state["url"])
                 return
-            info = detect_aedt(args.root, refresh=args.refresh_aedt)
+            info = None if getattr(args, "force_static", False) else detect_aedt(args.root, refresh=args.refresh_aedt)
             if info and info.get("python") and info.get("pyaedt"):
                 port = pick_port(args.port)
                 proc, _, log = start_bridge(info["python"], port, data_dir)
@@ -675,7 +685,7 @@ def run_desktop(args, data_dir: Path) -> int | None:
     threading.Thread(target=boot, daemon=True).start()
     try:
         webview.start(gui="edgechromium", private_mode=False,
-                      storage_path=str(data_dir / "webview"))
+                      storage_path=str(data_dir / "webview"), icon=_window_icon())
     finally:
         state["closing"] = True
         cleanup()
@@ -710,6 +720,23 @@ def ensure_desktop_shortcut():
         pass
 
 
+def focus_existing_window() -> bool:
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        user32.FindWindowW.restype = ctypes.c_void_p
+        hwnd = user32.FindWindowW(None, APP_NAME + " " + DISPLAY_VERSION)
+        if not hwnd:
+            return False
+        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        user32.SetForegroundWindow(hwnd)
+        return True
+    except Exception:
+        return False
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="WPT Pad V1.0 launcher")
     ap.add_argument("--root", action="append", default=[], help="AEDT root (v252 or AnsysEM dir)")
@@ -718,12 +745,25 @@ def main(argv=None) -> int:
     ap.add_argument("--no-gui", action="store_true", help="headless mode for testing")
     ap.add_argument("--no-browser", action="store_true", help="do not open external browser")
     ap.add_argument("--browser", action="store_true", help="use external browser + Tk control window")
+    ap.add_argument("--force-static", action="store_true", help="testing: force parse-only mode (no AEDT)")
+    ap.add_argument("--close-bridge", action="store_true", help="stop bridge when the window closes")
+    ap.add_argument("--stop", action="store_true", help="stop the warm background bridge and exit")
     ap.add_argument("--refresh-aedt", action="store_true", help="ignore AEDT cache")
     ap.add_argument("--check", action="store_true", help="print AEDT detection JSON and exit")
     args = ap.parse_args(argv)
 
     data_dir = Path(args.data_dir) if args.data_dir else default_data_dir()
     ensure_data_dirs(data_dir)
+
+    if args.stop:
+        rt = read_runtime(data_dir)
+        pid = rt.get("pid")
+        if pid:
+            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        clear_runtime(data_dir)
+        print("WPT Pad background bridge stopped")
+        return 0
 
     if args.check:
         info = detect_aedt(args.root, refresh=args.refresh_aedt)
@@ -737,6 +777,8 @@ def main(argv=None) -> int:
 
     mutex = acquire_single_instance()
     if mutex is None:
+        if not args.browser and focus_existing_window():
+            return 0
         rt = read_runtime(data_dir)
         url = rt.get("url")
         if url:
