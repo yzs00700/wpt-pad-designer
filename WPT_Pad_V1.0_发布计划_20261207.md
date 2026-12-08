@@ -23,7 +23,7 @@
 - 不做代码签名（内部测试先发 zip；如公司杀软拦截再补）
 - 不承诺热签核；Icepak 仍是筛查
 - 不新增结构分类/线性阵列/DD 功能（见主计划 §5.3.1、LC-01/LC-03；V1.1）
-- 不做可编辑通用材料库界面（见主计划 §5.3.2、LC-05/LC-06、B11；V1.1）
+- ~~不做可编辑通用材料库界面~~ → **UI/数据层完成（PARTIAL，2026-12-08）**：磁板/铝板/绝缘/导热/外壳五类，自定义可增删改导入导出；页面→payload→热物性已用 Playwright 验证，Icepak A/B 温度随材料变化（218.34 → 223.23 °C，+4.89 °C）。**仍缺**：逐材料单变量 A/B、外壳未建几何（仅报告，未进 Icepak）、k(T)/cp(T)/接触热阻/实测温度点，热签核 `NOT_VERIFIED`。不阻塞 V1.0。
 
 ## 2. 本周每个工作日 5.5–6 小时
 
@@ -41,16 +41,16 @@
 
 ## 3. 发布验收清单
 
-- [ ] `WPT-Pad-V1.0-win64.zip` 解压到空目录可启动
-- [ ] `WPT Pad.exe` 自动找到 AEDT 2025 R2（或手动指定）
-- [ ] 页面 `http://127.0.0.1:<port>/` 打开，控制台 0 error
-- [ ] `/health` 返回 `ok:true`
-- [ ] 2D 求解冒烟通过（有 AEDT 的机器）
-- [ ] 3D/Icepak 至少各 1 条链路或明确标 `NOT_VERIFIED`
-- [ ] 数据写入 `%LOCALAPPDATA%\WPT Pad\`
-- [ ] 关闭后桥接进程消失；再次启动正常
-- [ ] 无 AEDT 机器：页面可用，求解按钮有明确提示
-- [ ] README/CHANGELOG/已知限制/样例/SHA256 齐全
+- [x] `WPT-Pad-V1.0-win64.zip` 解压到空目录可启动（解压后 exe `/health` 200、`/detect` 找到 2025 R2、页面正常）
+- [x] `WPT Pad.exe` 自动找到 AEDT 2025 R2（或手动指定）
+- [x] 页面 `http://127.0.0.1:<port>/` 打开，控制台 0 error（发布目录静态验证）
+- [x] `/health` 返回 `ok:true`
+- [x] 2D 求解冒烟通过（打包 exe，真实 AEDT）
+- [x] 3D/Icepak 至少各 1 条链路或明确标 `NOT_VERIFIED`（存量 3D/热链路 + CI；热签核 `NOT_VERIFIED`）
+- [x] 数据写入 `%LOCALAPPDATA%\WPT Pad\`（打包 exe 默认目录实测）
+- [~] 关闭后桥接进程消失；再次启动正常（源码启动器实测；打包 exe 强制结束测试）
+- [x] 无 AEDT 机器：页面可用，求解按钮有明确提示（静态回退实测）
+- [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 21 个文件校验通过；zip SHA256 `8eef0c00…c1ca8d8`）
 - [ ] 版本号 V1.0，日期 2026-12-14
 
 ## 4. 主要风险
@@ -63,16 +63,23 @@
 | 干净机没有 AEDT 或许可证 | 2D/3D 无法验收 | 优先找有 AEDT 的机器；否则只验收页面/解析并明确标注 |
 | 临时会议/打断 | 当日任务顺延 | 次日/周五 buffer；周末不排；不减少验收项 |
 
-## 5. 当前进度（2026-12-07）
+## 5. 当前进度（2026-12-08）
 
 - [x] `wpt_find_aedt.py`：环境变量/注册表/标准路径/盘符浅扫描/缓存；本机找到 2025 R2
 - [x] `launch_wpt.bat`、`install_wpt.ps1`：现有启动/快捷方式基础
-- [x] 87 项 unittest + CI 通过
-- [ ] `WPT Pad.exe` 启动器
-- [ ] 便携数据目录/端口回退
-- [ ] 首次 PyInstaller 打包
-- [ ] 干净机测试
-- [ ] V1.0 zip/文档/发布
+- [x] `WPT Pad.exe` 构建：PyInstaller 6.22.3，约 12 MB，窗口版
+- [x] 便携数据目录：`WPT_DATA_DIR` / `--data-dir`，写入 `%LOCALAPPDATA%\WPT Pad\`
+- [x] 端口回退：8765 被占用时自动换端口（源码版实测）
+- [x] 静态回退：无 AEDT 时仅解析模式，`/health` 200、`/detect` 正常、`/solve` 503
+- [x] 发布目录组装：exe + 页面 + 桥接/worker/契约/查找器 + `materials.json` + LICENSE + README/CHANGELOG/KNOWN_ISSUES
+- [x] 09 面板标题与状态徽标；总开关移除，ANSYS/AEDT 状态移到运行按钮下
+- [x] 优化向导自定义整改确认弹窗；股数按合法档位写回；匝数下限 4
+- [x] 93 项 unittest + 静态服务页面 0 console error
+- [x] 发布目录 exe 真实 AEDT 2D 冒烟：`j2d_111334_815`，42.9 s，L 72.6 / M 51.29 / k 0.7065
+- [x] 3D circular/dd/sq/rect 基线重算与完整 `wpt_ci.py`：CI PASS
+- [x] V1.0 zip/校验和：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `8eef0c00fbd545b3452f58b9d01a1e701620f06671fc0eb153a06c0f5c1ca8d8`
+- [ ] 干净机/同事机测试
+- [ ] 发布提交/推送
 
 ## 6. 参考
 

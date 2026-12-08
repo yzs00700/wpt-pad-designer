@@ -8,7 +8,7 @@
 
 ## 0. 一句话结论
 
-核心设计流程、2D/3D Maxwell、PDF 报告、仿真锁/中止/清理、候选搜索和开源发布已经完成并有实测证据。**2026-12-04 追加**：DD / DDQ / BP 暂停（延期，入口锁定）；圆形 TX+RX 3D→Icepak 全模型已跑通（`j3d_112501_1` / `j3t_113338_2`，L 42.07 µH、M 28.57 µH、k 0.6791、最高 43.87 °C，17 页 Edge PDF）；无 AEDT CI 12 项通过；4K/Edge PDF 目视通过。**2026-12-07 追加**：P0-1（热模型 0 值/安装状态）、P0-2（主动风冷进入 Icepak 边界）、P1-1（热/电磁几何契约）、P1-2（NaN/Infinity 校验）、P1-3（备用端口）已完成真实 job 收口，证据见 `THERMAL_P0_P1_EVIDENCE_20261207.md` 与 `validation_thermal_geometry_20261207.json`；TH-01–TH-06 通过。**仍未完成**：V1.0 绿色版发布（启动器/打包/干净机测试）、完整热签核（k(T)/cp(T)、接触热阻实测、样机温度点、网格无关性）、Firefox/Safari PDF、GitHub Actions、DD 系列（延期）。
+核心设计流程、2D/3D Maxwell、PDF 报告、仿真锁/中止/清理、候选搜索和开源发布已经完成并有实测证据。**2026-12-04 追加**：DD / DDQ / BP 暂停（延期，入口锁定）；圆形 TX+RX 3D→Icepak 全模型已跑通（`j3d_112501_1` / `j3t_113338_2`，L 42.07 µH、M 28.57 µH、k 0.6791、最高 43.87 °C，17 页 Edge PDF）；无 AEDT CI 12 项通过；4K/Edge PDF 目视通过。**2026-12-07 追加**：P0-1（热模型 0 值/安装状态）、P0-2（主动风冷进入 Icepak 边界）、P1-1（热/电磁几何契约）、P1-2（NaN/Infinity 校验）、P1-3（备用端口）已完成真实 job 收口，证据见 `THERMAL_P0_P1_EVIDENCE_20261207.md` 与 `validation_thermal_geometry_20261207.json`；TH-01–TH-06 通过。**仍未完成**：V1.0 绿色版干净机/同事机测试与最终 zip 校验（启动器/打包已完成）、完整热签核（k(T)/cp(T)、接触热阻实测、样机温度点、网格无关性）、Firefox/Safari PDF、GitHub Actions、DD 系列（延期）。
 
 当前项目应定位为：**设计初选 + 2D/3D 电磁校核 + Icepak 全模型筛查的开源工具**，不是“全工况签核 / 量产批准”工具。
 
@@ -134,7 +134,7 @@
 | P2 | 4K 结果栏密度 | DONE（3840 实测 `--rw` 526 px；四步导航；1471 计算 340 px；`ui_4k_20261207.png`） |
 | P2 | CI/自动化 | 本地 CI 70 项 unittest + 2D/3D/链路检查通过；`WPT Pad Chain` 每日 12:00 已实跑；GitHub Actions 托管仍缺 `workflow` scope |
 | P2 | 文档/编码 | `PROJECT_STATUS` 旧段落自相矛盾，2026-11-30 附录编码损坏；需按主计划统一口径 |
-| P3 | 安装包/一键环境 | **PARTIAL（2026-12-07）**：`launch_wpt.bat` + `install_wpt.ps1`（检查 AEDT CPython、快捷方式、`-NoShortcut`/`-Uninstall`）；`wpt_find_aedt.py` 自动扫描/缓存 AEDT；尚未打包 exe |
+| P3 | 安装包/一键环境 | **PARTIAL（2026-12-08）**：`launch_wpt.bat` + `install_wpt.ps1`（检查 AEDT CPython、快捷方式、`-NoShortcut`/`-Uninstall`）；`wpt_find_aedt.py` 自动扫描/缓存 AEDT；`WPT Pad.exe` 与 zip 已打包并完成真实 2D/静态回退/默认数据目录验证；干净机未测 |
 | P3 | 多语言/主题 | 非本轮目标 |
 | P3 | DD/DDQ/BP | 暂停（延期）；按 M4/LC 顺序恢复，不能只改 `DD_PAUSED` |
 
@@ -225,7 +225,7 @@
 - [x] P1-3 备用端口页面求解（`j3t_093218_1` / `j3t_092818_1`）
 - [x] P1-4 回归补物理路径（2D×2/3D×2/热×2；`--run-2d` 0.0%；计划任务实跑 0）
 - [ ] 完整热签核：k(T)/cp(T)、接触热阻实测、样机温度点
-- [~] V1.0 绿色版发布（目标 2026-12-14~16）：AEDT 自动查找已完成；启动器/打包/干净机测试待做；计划见 `WPT_Pad_V1.0_发布计划_20261207.md`
+- [~] V1.0 绿色版发布（目标 2026-12-14~16）：AEDT 自动查找、启动器、发布目录、打包 exe 2D 和 zip/SHA256 已完成；干净机/同事机测试待做；计划见 `WPT_Pad_V1.0_发布计划_20261207.md`
 - [~] DD / DDQ / BP：2026-12-04 暂停（延期），入口锁定，历史只读
 - [x] 3D 参数扫描 UI（19 项）
 - [ ] 拼块磁板 3D 拼缝
@@ -267,10 +267,35 @@
 - P2-2：4K/宽屏结果栏与四步导航已完成；3840 实测 `--rw` 526 px，1471 计算 340 px；证据 `ui_4k_20261207.png`、`ui_nav_20261207.jpeg`；页面契约 8 项通过。
 - P3-4：新增 `install_wpt.ps1`（AEDT/Python 检查、桌面/开始菜单快捷方式、`-NoShortcut`/`-Uninstall`）；README 补安装说明；契约测试 2 项；未打包 AEDT/Python。
 - P3-4：新增 `wpt_find_aedt.py`：环境变量/注册表/标准路径/盘符浅扫描，缓存 7 天；本机找到 2025 R2 `D:\ANSYS2025R2\...\v252`；新增 6 项测试；V1.0 exe 将复用该查找器。
-- V1.0 绿色版发布：本周每个工作日 5.5–6 h，周末不排；目标 2026-12-14~16；详细计划 `WPT_Pad_V1.0_发布计划_20261207.md`；当前 AEDT 自动查找已完成，启动器/打包/干净机测试待做。
+- V1.0 绿色版发布：本周每个工作日 5.5–6 h，周末不排；目标 2026-12-14~16；详细计划 `WPT_Pad_V1.0_发布计划_20261207.md`；当前 AEDT 自动查找、启动器、发布目录、打包 exe 2D 和 zip/SHA256 已完成，干净机测试待做。
 - P2-3：2D/3D/热 payload、`thermalLosses`、`solvePayload`、`thermalPredicted`、热校准、`coreLossPv` 已抽到 `wpt-payload.js`；`computeCore` 已抓 23 组 golden（圆/方/矩形、功率、间隙、层开关、风冷）；`build_payload.py --check` 已入 CI；主计算/UI/报告仍未拆。
 - 证据：`THERMAL_P0_P1_EVIDENCE_20261207.md` + `simulation_outputs/thermal_p0_20261207/`（含 `manifest_sha256.json`）。
 - 热签核仍 `NOT_VERIFIED`：HTC 未标定、接触热阻为等效值、缺 k(T)/cp(T)、样机温度点与网格无关性。
+
+## 2026-12-08 材料库/热物性复核
+
+**结论：LC-05 UI/数据层 PARTIAL，LC-06 材料→求解联动 PARTIAL；热签核仍 `NOT_VERIFIED`。**
+
+- 页面级（Playwright + headless Edge）：五类材料数量 13/11/6/7/8；自定义铝材保存后刷新仍在，选中后 payload `alu_k=99`；内置 PC95 解锁改 `fer_k=3.3` 后 payload 生效，恢复默认回到 4.0；console 0 error。脚本与 JSON 在 `E:\Personal\Temp\opencode\wpt-pad-sdd-20261207\verify_material_ui_20261208.*`。
+- Payload 同步：Claude 只改了 HTML 内联 payload，`wpt-payload.js` 缺 `fer_/alu_/ins_/tim_/shell_` 字段，`build_payload.py --check` 失败；已补源文件并 `--write`，`--check` 通过。87 项 unittest、`wpt_ci.py`（含 3D/链路存量证据）全绿。
+- 热 A/B（真实 Icepak job）：默认材料 `j3t_094812_1` 最高 218.34 °C；四类低导热 `j3t_095157_2` 最高 223.23 °C（+4.89 °C）；材料 ID/名称/k/ρ/cp 均进入结果 `materials`。证据：`verify_mat_ab_base.*`、`verify_mat_ab_lowk.*`、`verify_mat_ab_summary.json`。
+- 电磁 2D 极端点（真实 Maxwell job，`auditMode`）：基准 `L 72.64 µH / M 51.33 / k 0.7066 / 铝损 0.0163 W`；`ferMu=1` → `L 5.51 µH / M 0.67 / k 0.1206`（μ 确实生效）；`aluSig=3.55e6` → `L 72.76 / 铝损 0.0378 W`（3 mm 铝板远厚于 85 kHz 趋肤深度 ≈0.29 mm，厚板涡流损耗随 σ 下降而升高，方向正确）。证据：`verify_2d_*` 与 `verify_2d_material_extreme_summary.json`。
+- 边界：热 A/B 是“四类材料同时改”，**不是逐材料单变量**；`shell_thermal` 只进报告，Icepak 无外壳几何；`add_material()` 的同项目复用路径未单独验证（每次 job 新建工程）。k(T)/cp(T)、接触热阻实测、样机温度点、网格无关性仍缺 → 不能写“热签核合格”。
+- 桥接环境：本机 8765 当前由系统 Python 3.12 启动，子进程 `ModuleNotFoundError: ansys`，热/3D 会直接失败；改用 AEDT CPython 3.10 的 8766 后同一请求成功。V1.0 启动器必须以 AEDT 自带 Python 启动桥接；`wpt_launcher.py` 已按此实现（待打包与干净机验证）。
+- 顺带修复：`/detect` 在系统 Python 无 `ansys` 时 `importlib.util.find_spec('ansys.aedt.core')` 抛异常导致空响应；已包 `try/except`，返回 `pyaedt:false`。
+
+## 2026-12-08 V1.0 启动器 / 09 UI / 发布目录
+
+**结论：V1.0 发布目录与 zip 已组装并验证，打包 exe 通过真实 AEDT 2D 冒烟；完整 CI PASS。干净机/同事机测试仍未做。**
+
+- 09 UI：标题改为“计算仿真”；9.1/9.2 标题加状态徽标（`开启/3D/快速`、`关闭/双侧/细`，随 2D/3D、快速/精确、单侧/双侧、粗/标准/细联动）；移除顶部“启用/关闭仿真”总开关；把“ANSYS 仿真 + AEDT 检测状态”移到“运行所选仿真”按钮下方；桥接未连接时按钮禁用并显示原因。
+- 优化向导：原生 `confirm()` 改为自定义整改弹窗，显示当前值 → 应用值、自动开关变化、清旧结果警告；确认写回，取消不改；股数只写 `<select>` 合法档位，Rac 整改为“单丝 −0.02 mm + 股数升档”，匝数下限 4，删除不可靠 A13。
+- 启动器：`wpt_launcher.py` + `WPT Pad.exe`（PyInstaller 6.22.3，约 12 MB）；自动查找 AEDT/PyAEDT、端口回退、`%LOCALAPPDATA%\WPT Pad\` 数据目录、静态回退、关闭清理、单实例。源码启动器已验证 8767 新起、静态模式、关闭后端口释放。
+- 发布目录 `dist\WPT Pad V1.0\`：exe + 页面 + 桥接/worker/契约/热物性/AEDT 查找 py + `materials.json` + LICENSE + README/CHANGELOG/KNOWN_ISSUES；文件 SHA256 与源码一致。
+- 打包 exe 2D（真实 AEDT）：`j2d_111334_815`，42.9 s，L 72.6 µH、M 51.29 µH、k 0.7065、铝损 0.0173 W；`/detect` 找到 2025 R2 且 `outdir` 落在发布测试数据目录；`/solve` 200；测试后 8797 端口关闭。默认数据目录也已验证：不带 `--data-dir` 启动时 `outdir = C:\Users\dell\AppData\Local\WPT Pad\jobs_2d`。证据：`release_e2e_data\jobs_2d\jobs2d\j2d_111334_815.res.json`、`release_e2e_data\logs\bridge_8797.log`、`release_e2e_summary_20261208.json`。
+- 验证：93 项 unittest OK；`build_payload.py --check` OK；`wpt_ci.py` 输出 `CI PASS: contract + UI payload + stored 2D/3D + chain evidence`；3D circular/dd/sq/rect 用真实 AEDT 重算（rect 597.8 s，circular 649.9 s）。
+- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `8eef0c00fbd545b3452f58b9d01a1e701620f06671fc0eb153a06c0f5c1ca8d8`；解压到空目录后 `SHA256SUMS.txt` 21 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关。
+- 边界：打包 exe 只做了 2D；3D/热仍以本机已存 job 与链路证据为准；热签核 `NOT_VERIFIED`、材料库 `PARTIAL` 不变；干净机/同事机测试未完成。
 
 ## 2026-12-04 后期专项指针
 

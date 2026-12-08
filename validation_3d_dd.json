@@ -2,7 +2,7 @@
   "case": "3D Maxwell · DD · TX+RX · 双 D 同向串联 · 85 kHz",
   "side": "both",
   "audit": {
-    "case_id": "3d_dd_095802",
+    "case_id": "3d_dd_110232",
     "base_url": "",
     "artifacts": {},
     "errors": [
@@ -120,7 +120,7 @@
     "max_passes": 4,
     "status": "Normal Completion",
     "converged": null,
-    "elapsed_s": 21.0
+    "elapsed_s": 22.0
   },
   "bmax": {
     "bmax_T": 1.084604702,
@@ -169,8 +169,8 @@
   "M": 22.17,
   "k": 0.3707,
   "alu_loss": 0.01,
-  "seconds": 74.2,
+  "seconds": 71.4,
   "note": "3D DD 双 D 按同向串联（每环 6/6 匝；AEDT 将同一环两端子按两组串联计，故每端子 3 匝）；TX+RX；L 矩阵 nH→µH；外部引线按 0.5·N² 近似修正；磁板/铝板按整块矩形，拼缝未建模。",
-  "code_sha256": "d18e1cbf1ee53e8b148f55cf4e17d2c24e609107d4c0b28f70cd5987d41211da",
+  "code_sha256": "fee9b9df79a65a2ac496c08b8d06810b7626df5ee56f619c2a0a2175a7db3bcc",
   "input_sha256": "d6fa5352c8a16fcfcb6b2560d40caa5cb46c2680d9b4dc20899f06fa38ff360f"
 }
