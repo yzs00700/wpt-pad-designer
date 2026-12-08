@@ -78,6 +78,7 @@
 - [x] 发布目录 exe 真实 AEDT 2D 冒烟：`j2d_111334_815`，42.9 s，L 72.6 / M 51.29 / k 0.7065
 - [x] 页面“运行所选仿真”真实点击（打包桥接）：2D 工程签核 `AGV-3kW-A_20261208_121534`，L 44.480 / M 30.370 / k 0.6829，console 0 error
 - [x] 页面“EM 2D + 温度场”自动接续：工程签核后自动提交 Icepak `j3t_122410_1`，最高 224.2 °C、105.1 s，热签核 `NOT_VERIFIED`
+- [x] 页面 3D 单侧真实点击：`3d_circ_124108`，L 33.59 µH，`stat3d` 完成，console 0 error
 - [x] 打包 exe 端口回退：8765 被旧桥占用时自动选 8766，`/health` 200
 - [x] 打包 GUI 关闭清理：WM_CLOSE 后 2.0 s 端口释放，`launcher.json` 删除
 - [x] 定标写回支持矩形/方形：`rectLout/rectWout/rectLin/rectWin` 与 `rectSquare`，圆形回归通过

@@ -298,6 +298,7 @@
 - 打包 exe 运行行为：8765 被旧桥占用时自动选 8766 并 `/health` 200；GUI 窗口 WM_CLOSE 后 2.0 s 端口释放、`launcher.json` 清理。
 - 页面“运行所选仿真”真实点击（打包桥接，2D）：`AGV-3kW-A_20261208_121534`，L 44.480 µH、M 30.370 µH、k 0.6829、铜损 31.108 W、铝损 10.735 W，`auditStat` 显示工程签核完成，console 0 error。证据：`verify_ui_run_2d_20261208.png` 与 `ui_run_data/`。
 - 页面自动接续热仿真（EM 2D + 温度场，单侧/标准网格）：工程签核完成后自动提交 Icepak `j3t_122410_1`，最高 224.2 °C、105.1 s，热签核 `NOT_VERIFIED`；console 0 error。证据：`ui_thermal_data/`。
+- 页面 3D 单侧实测（打包桥接）：`3d_circ_124108`，L 33.59 µH（TX 单侧仅自感/Bmax，M/k 不适用），`stat3d` 显示求解完成，console 0 error。证据：`ui_run_3d_data/`。
 - 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `ce5fb0a673f7c8b764bdd4539297d0cf590ba988abf6feea17c7a1417facf680`；解压到空目录后 `SHA256SUMS.txt` 22 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关。
 - 边界：打包 exe UI 已实测 2D 电磁 + 自动接续热；3D 仍以存量 job 与链路证据为准；热签核 `NOT_VERIFIED`、材料库 `PARTIAL` 不变；干净机/同事机测试未完成。
 
