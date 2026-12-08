@@ -9155,8 +9155,11 @@ function calLibRender(){
       const isAct=act.id&&act.id===r.id;
       const modeTxt=r.mode==='pair'?'成对':'单只';
       const sideTxt=({tx:'TX',rx:'RX',same:'TX=RX'}[r.side]||'—');
+      const isRect=r.shape==='rect'||r.shape==='sq'||(r.rectLout!=null&&r.od==null);
+      const geom=isRect?((r.shape==='sq'?'方形':'矩形')+(r.rectLout!=null&&r.rectWout!=null?' '+r.rectLout+'×'+r.rectWout:''))
+        :(r.od!=null?'Ø'+r.od:'');
       const meta=(r.ferShape==='square'?'方':'圆')+(r.ferMode==='tiled'?'/拼':'/整')+
-        (r.od!=null?' · Ø'+r.od:'')+(r.n!=null?' · '+r.n+'匝':'');
+        (geom?' · '+geom:'')+(r.n!=null?' · '+r.n+'匝':'');
       return '<div class="matItem" style="align-items:stretch">'+
         '<div class="mi">'+
           '<div><b>'+(isAct?'● ':'')+matEsc(r.name||'未命名')+'</b> '+

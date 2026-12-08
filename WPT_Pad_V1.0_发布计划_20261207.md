@@ -50,7 +50,7 @@
 - [x] 数据写入 `%LOCALAPPDATA%\WPT Pad\`（打包 exe 默认目录实测）
 - [x] 关闭后桥接进程消失；再次启动正常（打包 GUI 实测：WM_CLOSE 后 2.0 s 端口释放、`launcher.json` 清理；源码启动器另测）
 - [x] 无 AEDT 机器：页面可用，求解按钮有明确提示（静态回退实测）
-- [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 22 个文件校验通过；zip SHA256 `754db74c…553d8679`）
+- [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 22 个文件校验通过；zip SHA256 `ce5fb0a6…7facf680`）
 - [ ] 版本号 V1.0，日期 2026-12-14
 
 ## 4. 主要风险
