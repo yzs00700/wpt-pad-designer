@@ -307,7 +307,8 @@
 - 无 AEDT 原生静态模式：`--force-static` 启动原生窗口，`/health` 返回 `mode=static`，页面显示“AEDT 未连接”、运行按钮禁用；本地解析计算 19 ms 完成，仍可使用界面。打包 exe 静态窗口实测通过。
 - 热启动：关闭主窗口默认保留后台桥接；打包 exe 二次打开实测 **3.21 s**；`--stop` 可完全停止桥接并释放端口，`--close-bridge` 可恢复“关闭即停”。
 - 原生菜单：文件 → 打开数据目录 / 打开日志目录 / 完全退出（关闭桥接）；帮助 → 关于 WPT Pad。
-- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `0403b193322eef79ea0dc767ea18dddb5189ca044d2066c5343c5f4b9cafc06f`；解压到空目录后 `SHA256SUMS.txt` 21 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关；`verify_release.ps1 -Full` 自检通过。
+- PDF 报告：单线圈报告 2 页、155 KB，A4 打印，版本 `2026 R1`、中文名 `无线充设计器`，无空白页；PDF 由 Edge/WebView2 内核生成。
+- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `1dff41272ae2195a791eadfca7dcc1a692cd82b2669f0ea341fa2f4fb94d838c`；解压到空目录后 `SHA256SUMS.txt` 21 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关；`verify_release.ps1 -Full` 自检通过。
 - 边界：打包 exe UI 已实测 2D 电磁 + 自动接续热 + 3D 单侧；热签核 `NOT_VERIFIED`、材料库 `PARTIAL` 不变；干净机/同事机测试未完成。
 
 ## 2026-12-04 后期专项指针

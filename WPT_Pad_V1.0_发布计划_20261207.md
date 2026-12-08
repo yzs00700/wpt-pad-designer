@@ -50,7 +50,7 @@
 - [x] 数据写入 `%LOCALAPPDATA%\WPT Pad\`（打包 exe 默认目录实测）
 - [x] 关闭后桥接进程消失；再次启动正常（打包 GUI 实测：WM_CLOSE 后 2.0 s 端口释放、`launcher.json` 清理；源码启动器另测）
 - [x] 无 AEDT 机器：页面可用，求解按钮有明确提示（静态回退实测）
-- [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 21 个文件校验通过；zip SHA256 `0403b193…9cafc06f`）
+- [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 21 个文件校验通过；zip SHA256 `1dff4127…4d838c`）
 - [ ] 版本号 V1.0，日期 2026-12-14
 
 ## 4. 主要风险
@@ -79,6 +79,7 @@
 - [x] 无 AEDT 原生静态模式：`--force-static` 原生窗口 + 本地解析 19 ms，运行按钮禁用
 - [x] 热启动：关闭窗口保留桥接，二次打开 3.21 s；`--stop` 完全停止，`--close-bridge` 关闭即停
 - [x] 原生菜单：打开数据目录 / 日志目录 / 完全退出（关闭桥接）/ 关于
+- [x] PDF 报告：单线圈 2 页 / 155 KB，A4，版本 2026 R1，无空白页
 - [x] 优化向导自定义整改确认弹窗；股数按合法档位写回；匝数下限 4
 - [x] 97 项 unittest + 静态服务页面 0 console error
 - [x] 发布目录 exe 真实 AEDT 2D 冒烟：`j2d_111334_815`，42.9 s，L 72.6 / M 51.29 / k 0.7065
