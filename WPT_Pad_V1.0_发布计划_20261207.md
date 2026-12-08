@@ -50,7 +50,7 @@
 - [x] 数据写入 `%LOCALAPPDATA%\WPT Pad\`（打包 exe 默认目录实测）
 - [x] 关闭后桥接进程消失；再次启动正常（打包 GUI 实测：WM_CLOSE 后 2.0 s 端口释放、`launcher.json` 清理；源码启动器另测）
 - [x] 无 AEDT 机器：页面可用，求解按钮有明确提示（静态回退实测）
-- [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 17 个文件校验通过；zip SHA256 `de11e8ec…e9f2aa25`）
+- [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 19 个文件校验通过；zip SHA256 `23855706…833839e4a`）
 - [ ] 版本号 V1.0，日期 2026-12-14
 
 ## 4. 主要风险
@@ -84,10 +84,11 @@
 - [x] 定标写回支持矩形/方形：`rectLout/rectWout/rectLin/rectWin` 与 `rectSquare`，圆形回归通过
 - [x] 优化向导 A02/A14 建议弹窗：只给偏移扫描/收敛网格建议，不自动改参数
 - [x] 运行目录卫生：worker 在数据目录 `logs` 运行，发布目录不再出现 `batch.log`/`__pycache__`
+- [x] 一键自检脚本 `verify_release.ps1`：health/detect/page，`-Full` 2D 通过
 - [x] 3D circular/dd/sq/rect 基线重算与完整 `wpt_ci.py`：CI PASS
 - [x] V1.0 zip/校验和：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 见下方“当前进度”更新
 - [ ] 干净机/同事机测试
-- [x] 发布提交/推送（Gitee + GitHub）
+- [x] 代码提交/推送（Gitee + GitHub）；发布包未上传 Release
 
 ## 6. 参考
 
