@@ -48,7 +48,7 @@
 - [x] 2D 求解冒烟通过（打包 exe，真实 AEDT）
 - [x] 3D/Icepak 至少各 1 条链路或明确标 `NOT_VERIFIED`（存量 3D/热链路 + CI；热签核 `NOT_VERIFIED`）
 - [x] 数据写入 `%LOCALAPPDATA%\WPT Pad\`（打包 exe 默认目录实测）
-- [~] 关闭后桥接进程消失；再次启动正常（源码启动器实测；打包 exe 强制结束测试）
+- [x] 关闭后桥接进程消失；再次启动正常（打包 GUI 实测：WM_CLOSE 后 2.0 s 端口释放、`launcher.json` 清理；源码启动器另测）
 - [x] 无 AEDT 机器：页面可用，求解按钮有明确提示（静态回退实测）
 - [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 21 个文件校验通过；zip SHA256 `8eef0c00…c1ca8d8`）
 - [ ] 版本号 V1.0，日期 2026-12-14
@@ -76,6 +76,8 @@
 - [x] 优化向导自定义整改确认弹窗；股数按合法档位写回；匝数下限 4
 - [x] 93 项 unittest + 静态服务页面 0 console error
 - [x] 发布目录 exe 真实 AEDT 2D 冒烟：`j2d_111334_815`，42.9 s，L 72.6 / M 51.29 / k 0.7065
+- [x] 打包 exe 端口回退：8765 被旧桥占用时自动选 8766，`/health` 200
+- [x] 打包 GUI 关闭清理：WM_CLOSE 后 2.0 s 端口释放，`launcher.json` 删除
 - [x] 3D circular/dd/sq/rect 基线重算与完整 `wpt_ci.py`：CI PASS
 - [x] V1.0 zip/校验和：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `8eef0c00fbd545b3452f58b9d01a1e701620f06671fc0eb153a06c0f5c1ca8d8`
 - [ ] 干净机/同事机测试
