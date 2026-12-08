@@ -43,6 +43,7 @@ wpt-views.js
 !validation_icepak_thermal_high.json
 !validation_coils_measured.json
 !materials.json
+!tools/smoke_2d_request.json
 
 # 系统文件
 Thumbs.db
