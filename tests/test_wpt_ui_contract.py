@@ -16,6 +16,7 @@ class SimPanelContractTests(unittest.TestCase):
         self.assertIn('id="emStateBadge"', HTML)
         self.assertIn('id="thermalStateBadge"', HTML)
         self.assertIn("function syncSimStateBadges()", HTML)
+        self.assertIn("const precision=(dim==='2d'||acc)?'精确':'快速';", HTML)
 
     def test_master_switch_removed_and_status_moved_below_run(self):
         self.assertNotIn('id="simMasterSel"', HTML)

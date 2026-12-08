@@ -6881,7 +6881,7 @@ function syncSimStateBadges(){
   const dim=dimBtn?dimBtn.dataset.v:'3d';
   const emOn=master&&!!($('emOpt')&&$('emOpt').checked);
   const acc=(typeof regionMode==='function')&&regionMode()==='accurate';
-  const precision=dim==='2d'?'严格':(acc?'精确':'快速');
+  const precision=(dim==='2d'||acc)?'精确':'快速';
   const emBadge=$('emStateBadge');
   if(emBadge){
     emBadge.textContent=(emOn?'开启':'关闭')+' / '+(dim==='2d'?'2D':'3D')+' / '+precision;
