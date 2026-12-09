@@ -80,8 +80,15 @@ class BridgeResilienceTests(unittest.TestCase):
 
     def test_warm_open_verifies_bridge_before_opening_window(self):
         src = (HERE / "wpt_launcher.py").read_text(encoding="utf-8")
-        self.assertIn("if url and port and health(int(port)):", src)
+        self.assertIn("if url and port and bridge_api_ok(health(int(port))):", src)
+        self.assertIn("def bridge_api_ok(data)", src)
         self.assertIn("clear_runtime(data_dir)", src)
+
+    def test_old_bridge_without_api_version_is_not_reused(self):
+        self.assertFalse(L.bridge_api_ok({"ok": True}))
+        self.assertFalse(L.bridge_api_ok({"ok": True, "api_version": 1}))
+        self.assertTrue(L.bridge_api_ok({"ok": True, "api_version": 2}))
+        self.assertTrue(L.bridge_api_ok({"ok": True, "api_version": 3}))
 
     @unittest.skipUnless(os.name == "nt", "Windows only")
     def test_pid_guard_rejects_foreign_process(self):

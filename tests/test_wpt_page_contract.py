@@ -27,7 +27,7 @@ class ThermalPagePayloadTests(unittest.TestCase):
         for token in ("cool: d.cool", "fan: d.fan", "fanQ: d.fanQ", "hEff: d.hEff"):
             self.assertIn(token, block, token)
         # baseHtc remains the passive fallback; active cooling must also carry hEff.
-        self.assertIn("baseHtc: 10", block)
+        self.assertIn("baseHtc: baseHtc", block)
         self.assertIn("hEff: d.hEff", block)
 
     def test_payload_sends_layer_switches(self):
@@ -102,6 +102,20 @@ class ProjectLibraryPageContractTests(unittest.TestCase):
         self.assertIn("function resultsSignature(res)", HTML)
         self.assertIn("sig!==prevSig", HTML)
         self.assertIn("sig!==newestSig", HTML)
+
+    def test_thermal_signoff_window_exists(self):
+        for token in ('id="htcBase"', 'id="htcCalibrated"', 'id="meshIndependent"',
+                      'id="kCurveProvided"', 'id="thermalSignoffExport"',
+                      'id="thermalSignoffImport"', 'id="contactRVal"'):
+            self.assertIn(token, HTML, token)
+        self.assertIn("function applyThermalSignoff(", HTML)
+        self.assertIn("wpt-thermal-signoff-v1", HTML)
+
+    def test_payload_carries_signoff_fields(self):
+        block = thermal_payload_block()
+        for token in ("baseHtc: baseHtc", "htcCalibrated: !!opts.htcCalibrated",
+                      "meshIndependent: !!opts.meshIndependent", "kCurveProvided: !!opts.kCurveProvided"):
+            self.assertIn(token, block, token)
 
     def test_word_export_is_available(self):
         self.assertIn('id="wordBtn"', HTML)

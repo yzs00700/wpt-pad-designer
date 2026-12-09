@@ -6,6 +6,7 @@ normal CI run stays dependency-free.
 """
 from __future__ import annotations
 
+import json
 import shutil
 import tempfile
 import time
@@ -133,6 +134,46 @@ class ProjectLibraryPageTests(unittest.TestCase):
                 self.assertIn("WPT Pad", text)
                 self.assertIn("参数报告", text)
                 self.assertIn("urn:schemas-microsoft-com:office:word", text)
+            finally:
+                browser.close()
+
+    def test_thermal_signoff_export_import(self):
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page()
+            try:
+                page.goto(self.base, wait_until="domcontentloaded")
+                page.wait_for_timeout(1200)
+                target = Path(self.tmp) / "signoff.json"
+                with page.expect_download(timeout=30000) as info:
+                    page.evaluate("document.querySelector('#thermalSignoffExport').click()")
+                info.value.save_as(str(target))
+                exported = json.loads(target.read_text(encoding="utf-8"))
+                self.assertEqual(exported["schema"], "wpt-thermal-signoff-v1")
+                self.assertEqual(exported["baseHtc"], 10)
+
+                payload = {
+                    "baseHtc": 22.5,
+                    "htcCalibrated": True,
+                    "contactR": 0.0004,
+                    "contactRSource": "measured",
+                    "meshIndependent": True,
+                    "kCurveProvided": True,
+                    "note": "unit test",
+                    "points": [{"part": "coil", "measured_C": 91.2}],
+                }
+                page.set_input_files("#thermalSignoffFile", files=[{
+                    "name": "signoff.json",
+                    "mimeType": "application/json",
+                    "buffer": json.dumps(payload).encode("utf-8"),
+                }])
+                page.wait_for_function("() => document.querySelector('#htcBase').value === '22.5'")
+                self.assertTrue(page.is_checked("#htcCalibrated"))
+                self.assertTrue(page.is_checked("#meshIndependent"))
+                self.assertTrue(page.is_checked("#kCurveProvided"))
+                self.assertEqual(page.input_value("#contactRVal"), "0.0004")
+                status = page.inner_text("#thermalCalStat")
+                self.assertIn("NOT_VERIFIED", status)  # no Icepak result yet
             finally:
                 browser.close()
 

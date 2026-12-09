@@ -31,6 +31,8 @@ import wpt_projects
 APP_NAME = "WPT Pad"
 VERSION = "1.0"
 DISPLAY_VERSION = "2026 R1"
+# Bump when the bridge HTTP contract changes; old warm bridges must not be reused.
+API_VERSION = 2
 PORTS = list(range(8765, 8786))
 START_TIMEOUT_S = 180.0
 
@@ -67,6 +69,16 @@ def health(port: int, timeout: float = 1.5):
         return None
 
 
+def bridge_api_ok(data) -> bool:
+    """True only for a bridge that speaks the current project-library contract."""
+    if not isinstance(data, dict) or not data.get("ok"):
+        return False
+    try:
+        return int(data.get("api_version") or 1) >= API_VERSION
+    except (TypeError, ValueError):
+        return False
+
+
 def port_listening(port: int) -> bool:
     try:
         with socket.create_connection(("127.0.0.1", port), timeout=0.3):
@@ -86,7 +98,7 @@ def bridge_detect(port: int, timeout: float = 5.0):
 def find_existing_bridge(data_dir: Path | None = None) -> int | None:
     for port in PORTS:
         data = health(port)
-        if not data or not data.get("ok"):
+        if not bridge_api_ok(data):
             continue
         det = bridge_detect(port)
         if not det or not det.get("pyaedt"):
@@ -168,7 +180,7 @@ def wait_ready(proc, port: int, on_tick=None) -> dict:
         if proc is not None and proc.poll() is not None:
             raise RuntimeError("桥接进程已退出（exit=%s），请查看日志。" % proc.returncode)
         data = health(port)
-        if data and data.get("ok"):
+        if bridge_api_ok(data):
             return data
         if on_tick:
             on_tick()
@@ -241,6 +253,7 @@ def start_static_bridge(port: int, data_dir: Path):
                 return self._json(obj, code)
             if path == "/health":
                 return self._json({"ok": True, "busy": False, "job_active": False,
+                                   "api_version": API_VERSION,
                                    "mode": "static", "t": time.strftime("%H:%M:%S")})
             if path == "/detect":
                 return self._json({
@@ -1048,7 +1061,7 @@ def main(argv=None) -> int:
         rt = read_runtime(data_dir)
         url = rt.get("url")
         port = rt.get("port")
-        if url and port and health(int(port)):
+        if url and port and bridge_api_ok(health(int(port))):
             if not args.browser:
                 try:
                     return _open_native_url(url, data_dir, args)

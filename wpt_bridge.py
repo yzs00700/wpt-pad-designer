@@ -1175,7 +1175,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/health":
             return self._json({"ok": True, "busy": LOCK.locked() or JOB_ACTIVE,
-                               "job_active": JOB_ACTIVE,
+                               "job_active": JOB_ACTIVE, "api_version": 2,
                                "t": time.strftime("%H:%M:%S")})
         if path == "/solve3d/status":
             qs = parse_qs(urlparse(self.path).query)

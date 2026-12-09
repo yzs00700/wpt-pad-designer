@@ -14,6 +14,8 @@
     var radiation = !!opts.radiation;
     var contactR = (opts.contactR == null) ? 0 : +opts.contactR;
     if (!isFinite(contactR)) contactR = 0;
+    var baseHtc = (opts.baseHtc == null) ? 10 : +opts.baseHtc;
+    if (!isFinite(baseHtc) || baseHtc <= 0) baseHtc = 10;
     return {
       OD: d.OD, ID: d.ID, shape: d.shape,
       geomLout: d.geomLout || 0, geomWout: d.geomWout || 0,
@@ -29,15 +31,17 @@
       timMat: d.timMat, tim_name: d.timName, tim_k: d.timK, tim_rho: d.timRho, tim_cp: d.timCp, tim_source: d.timSource, tim_origin: d.timOrigin,
       shellMat: d.shellMat, shell_name: d.shellName, shell_k: d.shellK, shell_rho: d.shellRho, shell_cp: d.shellCp, shell_source: d.shellSource, shell_origin: d.shellOrigin,
       aluType: d.aluType, finH: d.finH, finW: d.finW, finPitch: d.finP,
-      areaFactor: d.finFactor, baseHtc: 10,
+      areaFactor: d.finFactor, baseHtc: baseHtc,
       insOn: !!d.insOn, timOn: !!d.timOn, ferOn: !!d.ferOn, aluOn: !!d.aluOn,
-      cool: d.cool, fan: d.fan, fanQ: d.fanQ, hEff: d.hEff, htcCalibrated: false,
+      cool: d.cool, fan: d.fan, fanQ: d.fanQ, hEff: d.hEff, htcCalibrated: !!opts.htcCalibrated,
       loss_coil: L.coil, loss_coil_rx: L.coilRx, loss_alu: L.alu, loss_fer: L.fer,
       loss_src: L.src,
       meshType: opts.meshType,
       fullModel: fullModel ? 1 : 0,
       contactR: contactR,
       contactRSource: opts.contactRSource || 'equiv',
+      meshIndependent: !!opts.meshIndependent,
+      kCurveProvided: !!opts.kCurveProvided,
       radiation: radiation ? 1 : 0,
       ambient: d.amb,
       label: 'live_' + String(src).toLowerCase()
@@ -162,10 +166,24 @@
     opts = opts || {};
     if (!points.length) return { tone: 'warn', text: '未导入样机温度点 · 热签核 NOT_VERIFIED' };
     if (!opts.hasIcepak) return { tone: 'warn', text: '已导入 ' + points.length + ' 点，但尚无 Icepak 结果可对比 · 热签核 NOT_VERIFIED' };
-    var bits = [];
-    bits.push(opts.contactRSource === 'measured' ? '接触热阻实测' : '接触热阻等效未标定');
-    bits.push('k(T)/cp(T) 曲线未接入');
-    return { tone: 'warn', text: '已导入 ' + points.length + ' 点样机温度；' + bits.join('；') + ' · 热签核 NOT_VERIFIED' };
+    var missing = [];
+    if (opts.contactRSource !== 'measured') missing.push('接触热阻未实测');
+    if (!opts.htcCalibrated) missing.push('HTC 未标定');
+    if (!opts.kCurveProvided) missing.push('k(T)/cp(T) 未提供');
+    if (!opts.meshIndependent) missing.push('网格无关性未完成');
+    if (points.length < 3) missing.push('样机温度点少于 3 个');
+    var maxDev = absMaxDev(opts);
+    if (maxDev == null) missing.push('缺少可对比的 Icepak 预测点');
+    else if (maxDev > 5) missing.push('最大偏差 ' + maxDev.toFixed(1) + ' K > 5 K');
+    if (missing.length) {
+      return { tone: 'warn', text: '样机 ' + points.length + ' 点；缺：' + missing.join('、') + ' · 热签核 NOT_VERIFIED' };
+    }
+    return { tone: 'ok', text: '样机 ' + points.length + ' 点；最大偏差 ' + maxDev.toFixed(1) + ' K；数据完整，热签核 CALIBRATED（工程内部，不等同第三方认证）' };
+  }
+
+  function absMaxDev(opts) {
+    var v = opts.maxDev;
+    return (v == null || !isFinite(+v)) ? null : Math.abs(+v);
   }
 
   function coreLossPv(FM, f, B_T, T) {
