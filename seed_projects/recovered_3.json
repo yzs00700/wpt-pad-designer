@@ -1,0 +1,25 @@
+{
+ "AGV-3kW-圆形-A": {
+  "name": "AGV-3kW-圆形-A",
+  "savedAt": "2026-11-13T08:50:03.539Z",
+  "input": {
+   "P": 3000,
+   "gap": 30,
+   "freq": 85000,
+   "dx": 0,
+   "dy": 0,
+   "app": "agv",
+   "tf": 5,
+   "ta": 3,
+   "finH": 15,
+   "amb": 25,
+   "tile": 100,
+   "gapTile": 0.1,
+   "autoN": true,
+   "N": 12,
+   "shape": "circ",
+   "ferMat": "pc95",
+   "aluMat": "1060"
+  }
+ }
+}

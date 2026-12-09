@@ -44,6 +44,9 @@ wpt-views.js
 !validation_coils_measured.json
 !materials.json
 !tools/smoke_2d_request.json
+# 首次启动导入的旧工程种子（随仓库发布，保证首次运行可复现）
+!seed_projects/
+!seed_projects/*.json
 
 # 系统文件
 Thumbs.db
@@ -54,3 +57,5 @@ desktop.ini
 dist/
 build/
 *.spec
+# 但 PyInstaller 构建配置需要版本化（onedir 改造）
+!WPT Pad.spec

@@ -1,0 +1,1995 @@
+{
+ "单侧TX+线圈磁板-100W-A": {
+  "name": "单侧TX+线圈磁板-100W-A",
+  "savedAt": "2026-12-04T06:12:21.379Z",
+  "input": {
+   "P": 100,
+   "gap": 10,
+   "freq": 85000,
+   "dx": 0,
+   "dy": 0,
+   "tilt": 0,
+   "app": "hand",
+   "tf": 5,
+   "ta": 0.5,
+   "finH": 0.5,
+   "finW": 4,
+   "finPitch": 12,
+   "amb": 25,
+   "tile": 100,
+   "gapTile": 0.1,
+   "autoN": false,
+   "N": 15,
+   "litzN": 130,
+   "litzD": 0.1,
+   "litzTwist": 1.05,
+   "litzFill": 0.55,
+   "turnIns": 0.2,
+   "jTarget": 2,
+   "explicitTurns": true,
+   "leadLen": 130,
+   "leadExit": "center",
+   "rectLout": 300,
+   "rectWout": 250,
+   "rectLin": 180,
+   "rectWin": 130,
+   "autoInner": true,
+   "autoInnerC": true,
+   "rectSquare": false,
+   "shape": "circ",
+   "side": "tx",
+   "ddType": "dd",
+   "ddL": 0,
+   "ddW": 0,
+   "ddLock": true,
+   "ddManual": false,
+   "circLock": true,
+   "circOD": 98,
+   "circID": 45.9,
+   "topo": "ss",
+   "insMat": "pi",
+   "insT": 0.1,
+   "timMat": "air",
+   "timT": 0.1,
+   "insOn": true,
+   "timOn": false,
+   "shellMat": "fr4",
+   "shellT": 3,
+   "vdc": 48,
+   "vbat": 24,
+   "modIndex": 0.9,
+   "rectType": "full",
+   "imaxCoil": 15,
+   "chargeMode": "cc",
+   "cool": "passive",
+   "fan": "6015",
+   "fanQ": 34,
+   "ferMat": "pc95",
+   "aluMat": "air",
+   "ferOn": true,
+   "aluOn": false,
+   "shellOn": false,
+   "thermalOpt": false,
+   "contactRSource": "equiv",
+   "thermalCal": null,
+   "aluType": "heatsink",
+   "aluAuto": true,
+   "aluSize": 97,
+   "timAuto": true,
+   "timSize": 97,
+   "ferMode": "mono",
+   "ferShape": "square",
+   "ferShapeManual": true,
+   "ferAuto": false,
+   "ferSize": 100,
+   "ferR": 0
+  },
+  "results": {
+   "fem": null,
+   "fem3d": {
+    "case": "3D Maxwell · 圆形 · TX 单侧 · 平面螺旋 15 匝绕组 · 85 kHz",
+    "side": "tx",
+    "audit": {
+     "case_id": "3d_circ_140327",
+     "base_url": "/artifacts/3d_circ_140327/",
+     "artifacts": {
+      "model": "exports/model_geometry.png",
+      "B_ferrite_0deg": "exports/B_ferrite_0deg.png",
+      "B_ferrite_90deg": "exports/B_ferrite_90deg.png",
+      "B_all_0deg": "exports/B_all_0deg.png",
+      "B_all_front": "exports/B_all_front.png",
+      "B_all_side": "exports/B_all_side.png",
+      "B_all_top": "exports/B_all_top.png"
+     },
+     "errors": []
+    },
+    "model_objects": [
+     {
+      "name": "Region",
+      "material": "vacuum",
+      "dx": 356.86,
+      "dy": 356.86,
+      "dz": 371.89,
+      "zmin": -185.1
+     },
+     {
+      "name": "fer_tx",
+      "material": "fer_mu3300",
+      "dx": 100,
+      "dy": 100,
+      "dz": 5,
+      "zmin": -5.1
+     },
+     {
+      "name": "pi_tx",
+      "material": "WPT_PI",
+      "dx": 100,
+      "dy": 100,
+      "dz": 0.1,
+      "zmin": -0.1
+     },
+     {
+      "name": "tx_spiral",
+      "material": "copper",
+      "dx": 96.34,
+      "dy": 226.6,
+      "dz": 3.11,
+      "zmin": 0
+     }
+    ],
+    "solve_quality": {
+     "passes": 2,
+     "max_passes": 4,
+     "status": "Normal Completion",
+     "converged": true,
+     "elapsed_s": 162
+    },
+    "bmax": {
+     "bmax_T": 0.003735403,
+     "bmax_mT": 3.735,
+     "tile": "fer_tx",
+     "tiles": 1
+    },
+    "desktop": "new-gui",
+    "params": {
+     "OD": 98,
+     "ID": 45.877633112851555,
+     "N": 15,
+     "gap": 10,
+     "tf": 5,
+     "ta": 0.01,
+     "Dfer": 100,
+     "DferL": 100,
+     "Dalu": 97,
+     "DaluL": 97,
+     "timD": 97,
+     "timL": 97,
+     "ferShape": "square",
+     "ferMode": "mono",
+     "ferOn": true,
+     "ferR": 0,
+     "ins": 0.1,
+     "tim": 0.01,
+     "ferMu": 3300,
+     "aluSig": 1e-09,
+     "shape": "circ",
+     "side": "tx",
+     "wireD": 1.14,
+     "coilH3D": 1.69,
+     "RB": 178.42991228745043,
+     "lead_mm": 130
+    },
+    "L_raw": 34.58,
+    "M_raw": null,
+    "k_raw": null,
+    "lead_L": 0.004,
+    "lead_corr": 0.9,
+    "L": 33.67,
+    "M": null,
+    "k": null,
+    "alu_loss": null,
+    "seconds": 373.9,
+    "note": "3D 圆形平面螺旋模型：TX 单侧，15 匝连续圆线（等效铜径 1.14 mm），两端径向引线；L 矩阵按 nH→µH 归一；外部引线按 N² 修正；磁板按整块方板，拼缝见 2D。",
+    "ok": true
+   },
+   "audit": null,
+   "thermal": null,
+   "thermalSrc": null,
+   "thermalJobId": null,
+   "contactRSource": "equiv",
+   "thermalCal": null,
+   "view": "ana",
+   "fem3dInputs": {
+    "P": 100,
+    "shape": "circ",
+    "side": "tx",
+    "ddType": "dd",
+    "ddL": 90,
+    "ddW": 90,
+    "gap": 10,
+    "freq": 85000,
+    "app": "hand",
+    "OD": 98,
+    "ID": 45.877633112851555,
+    "Dfer": 100,
+    "DferL": 100,
+    "Dalu": 97,
+    "DaluL": 97,
+    "Dhous": 109,
+    "DhousL": 109,
+    "N": 15,
+    "tile": 100,
+    "nTile": 1,
+    "nTileX": 1,
+    "nTileZ": 1,
+    "gapTile": 0,
+    "ferMode": "mono",
+    "ferShape": "square",
+    "ferAuto": false,
+    "ferSize": 100,
+    "ferR": 0,
+    "aluType": "heatsink",
+    "aluAuto": true,
+    "aluSize": 97,
+    "timAuto": true,
+    "timSize": 97,
+    "timD": 97,
+    "timL": 97,
+    "tf": 5,
+    "ta": 0.01,
+    "ferMat": "pc95",
+    "aluMat": "air",
+    "ferOn": true,
+    "aluOn": false,
+    "shellOn": false,
+    "insOn": true,
+    "timOn": false,
+    "bareCoil": false,
+    "dx": 0,
+    "dy": 0,
+    "delta": 0,
+    "fmis": 1,
+    "misDecay": 0,
+    "gEff": 10,
+    "tilt": 0,
+    "topo": "ss",
+    "topoC": {
+     "Lf": 0,
+     "Cf": 0,
+     "C1": 8.749714092091256e-08,
+     "C2": 8.749714092091256e-08
+    },
+    "det": {
+     "ss": {
+      "pts": [
+       {
+        "dp": -5,
+        "eta": 7.25825844218428e-20,
+        "P": 6.489699191485128e-19,
+        "iTx": 0.0028274318058410597,
+        "iRx": 3.728257678498136e-10,
+        "phaseDiff": -89.99999945185922
+       },
+       {
+        "dp": 0,
+        "eta": 8.042391625688933e-20,
+        "P": 7.190802428238338e-19,
+        "iTx": 0.0028274318058410545,
+        "iRx": 3.924481766840135e-10,
+        "phaseDiff": -90
+       },
+       {
+        "dp": 5,
+        "eta": 8.866736767322036e-20,
+        "P": 7.92785967713274e-19,
+        "iTx": 0.002827431805841049,
+        "iRx": 4.1207058551821343e-10,
+        "phaseDiff": -90.00000054814076
+       }
+      ],
+      "load": {
+       "0.5": {
+        "eta": 4.0211959807094387e-20,
+        "P": 3.5954013642093295e-19
+       },
+       "1.5": {
+        "eta": 1.206358693493852e-19,
+        "P": 1.0786203192087058e-18
+       }
+      },
+      "vin": 316227.7660168379,
+      "nominal": {
+       "eta": 8.042391625688933e-20,
+       "P": 7.190802428238338e-19,
+       "iTx": 0.0028274318058410545,
+       "iRx": 3.924481766840135e-10,
+       "phaseTx": 1.8200150515274073e-21,
+       "phaseRx": -90,
+       "phaseDiff": -90,
+       "iTxComplex": {
+        "r": 0.0028274318058410545,
+        "i": 8.981409254800452e-26
+       },
+       "iRxComplex": {
+        "r": 2.493243235962539e-32,
+        "i": -3.924481766840135e-10
+       }
+      }
+     },
+     "lcc": {
+      "pts": [
+       {
+        "dp": -5,
+        "eta": 5.485016643402803e-19,
+        "P": 0.00037181134945438757,
+        "iTx": 214360466087.34482,
+        "iRx": 0.008923905418102618,
+        "phaseDiff": 90.00000102456686
+       },
+       {
+        "dp": 0,
+        "eta": 6.077580768313325e-19,
+        "P": 0.00041197933457549554,
+        "iTx": 214360466087.34424,
+        "iRx": 0.009393584650634298,
+        "phaseDiff": 89.99999996845722
+       },
+       {
+        "dp": 5,
+        "eta": 6.63352746909474e-19,
+        "P": 0.00044516849276372703,
+        "iTx": 212216861426.4703,
+        "iRx": 0.009764631244334309,
+        "phaseDiff": 89.99999886405173
+       }
+      ],
+      "load": {
+       "0.5": {
+        "eta": 1.215515386147454e-18,
+        "P": 0.0008239581488775172
+       },
+       "1.5": {
+        "eta": 4.0517213477621795e-19,
+        "P": 0.0002746529463564238
+       }
+      },
+      "vin": 316227.7660168379,
+      "nominal": {
+       "eta": 6.077580768313325e-19,
+       "P": 0.00041197933457549554,
+       "iTx": 214360466087.34424,
+       "iRx": 0.009393584650634298,
+       "phaseTx": -4.693500895307602e-08,
+       "phaseRx": 89.9999999215222,
+       "phaseDiff": 89.99999996845722,
+       "iTxComplex": {
+        "r": 214360466087.34424,
+        "i": -175.59775747003886
+       },
+       "iRxComplex": {
+        "r": 1.2866354608064601e-11,
+        "i": 0.009393584650634298
+       }
+      }
+     },
+     "slcc": {
+      "pts": [
+       {
+        "dp": -5,
+        "eta": 5.48938804236535e-19,
+        "P": 4.908130156022085e-18,
+        "iTx": 0.0028274318058410597,
+        "iRx": 1.0253016894790897e-09,
+        "phaseDiff": -179.99999943257052
+       },
+       {
+        "dp": 0,
+        "eta": 6.08242438484825e-19,
+        "P": 5.438371329299225e-18,
+        "iTx": 0.0028274318058410545,
+        "iRx": 1.0792649328492012e-09,
+        "phaseDiff": -179.99999994743817
+       },
+       {
+        "dp": 5,
+        "eta": 6.705872884295154e-19,
+        "P": 5.995804390552345e-18,
+        "iTx": 0.002827431805841049,
+        "iRx": 1.1332281794916566e-09,
+        "phaseDiff": 179.99999950362965
+       }
+      ],
+      "load": {
+       "0.5": {
+        "eta": 1.216484120187541e-18,
+        "P": 1.0876735892115444e-17
+       },
+       "1.5": {
+        "eta": 4.0549504387086515e-19,
+        "P": 3.625581645130904e-18
+       }
+      },
+      "vin": 316227.7660168379,
+      "nominal": {
+       "eta": 6.08242438484825e-19,
+       "P": 5.438371329299225e-18,
+       "iTx": 0.0028274318058410545,
+       "iRx": 1.0792649328492012e-09,
+       "phaseTx": 1.8200150515274776e-21,
+       "phaseRx": -179.99999994743817,
+       "phaseDiff": -179.99999994743817,
+       "iTxComplex": {
+        "r": 0.0028274318058410545,
+        "i": 8.981409254800798e-26
+       },
+       "iRxComplex": {
+        "r": -1.0792649328492012e-09,
+        "i": -9.900926349852405e-19
+       }
+      }
+     }
+    },
+    "workPoint": {
+     "eta": 8.042391625688933e-20,
+     "P": 7.190802428238338e-19,
+     "iTx": 0.0028274318058410545,
+     "iRx": 3.924481766840135e-10,
+     "phaseTx": 1.8200150515274073e-21,
+     "phaseRx": -90,
+     "phaseDiff": -90,
+     "iTxComplex": {
+      "r": 0.0028274318058410545,
+      "i": 8.981409254800452e-26
+     },
+     "iRxComplex": {
+      "r": 2.493243235962539e-32,
+      "i": -3.924481766840135e-10
+     }
+    },
+    "RL": 4.668880142238924,
+    "topoName": "SS 串-串",
+    "Req": 111842756.1589822,
+    "vdc": 48,
+    "vbat": 24,
+    "modIndex": 0.9,
+    "rectType": "full",
+    "chargeMode": "cc",
+    "batteryCurrent": 4.166666666666667,
+    "RdcLoad": 5.76,
+    "rectRacFactor": 0.8105694691387022,
+    "IrxBoundary": 4.628003060581632,
+    "requiredStrands": 1,
+    "requiredCopperArea": 0.0016964590835046327,
+    "minWindow": 25.861183443574223,
+    "windowAvailable": 26.061183443574222,
+    "systemWindowFeasible": true,
+    "vinRequired": 316227.7660168379,
+    "vinAvailable": 38.89366485798699,
+    "voltageMargin": 0.00012299256750248824,
+    "systemCurrent": 0.0028274318058410545,
+    "systemJ": 0.0033230750632973383,
+    "systemFeasible": false,
+    "imaxCoil": 15,
+    "ferName": "TDK PC95",
+    "aluName": "未安装（空气）",
+    "ferTip": "85 kHz 大功率首选；Pv 温度曲线/Bs 25/100°C 已录入",
+    "ferRho": 4800,
+    "aluRho": 1.2,
+    "mu0": 3300,
+    "bs": 0.41,
+    "aluSig": 1e-09,
+    "mu": 3300,
+    "F": 2.029005759421095,
+    "L": 40.06900422714849,
+    "M": 29.066936481918734,
+    "k": 0.7254219824665527,
+    "muHot": 3060,
+    "muEffHot": 3060,
+    "LHot": 39.61386409446644,
+    "THot": 85,
+    "geomLout": 98,
+    "geomWout": 98,
+    "geomLin": 45.877633112851555,
+    "geomWin": 45.877633112851555,
+    "rectAspect": 1,
+    "rectRatioL": 1,
+    "perimFactor": 1,
+    "Im": 2.7217604080583935,
+    "Idesign": 5.553603672697958,
+    "I_MARGIN": 1.2,
+    "Jtarget": 2,
+    "Jactual": 5.439282932204212,
+    "Vcoil": 58.2448104347512,
+    "Cap": 87.49714092091256,
+    "Acu": 1.0210176124166828,
+    "AcuMin": 1.157000765145408,
+    "AcuEng": 2.776801836348979,
+    "nStr": 130,
+    "nStrAuto": 400,
+    "nStrNeed": 148,
+    "nStrEng": 354,
+    "litzArrayInsufficient": false,
+    "litzD": 0.1,
+    "litzTwist": 1.05,
+    "litzFill": 0.55,
+    "turnIns": 0.2,
+    "explicitTurns": true,
+    "leadLen": 130,
+    "leadExit": "center",
+    "bundleOD": 1.5374122295716148,
+    "copperEqD": 1.140175425099138,
+    "turnPitch": 1.7374122295716148,
+    "litzFit": true,
+    "Rcu": 68.08310976738612,
+    "Rdc": 61.63129290868286,
+    "kRac": 1.0520801018630757,
+    "dStr": 0.1,
+    "skin": 0.22672112955839668,
+    "nLayer": 1,
+    "Pcu": 1.458232117621623,
+    "Peddy": 828528868.8192196,
+    "Pcore": 0.00515395278558776,
+    "Pplate": 828528870.2826056,
+    "Bmax": 8.7235802495486,
+    "satMargin": 46.99905179656201,
+    "B200": 3.2727056529947163,
+    "B300": 0.9696905638502867,
+    "Aalu": 0.0122317,
+    "Ains": 0.0075429639612690945,
+    "AferArea": 0.01,
+    "AaluArea": 0.009408999999999999,
+    "Afin": 0,
+    "Aeff": 0.0122317,
+    "finFactor": 1,
+    "finH": 0,
+    "nFin": 0,
+    "finW": 4,
+    "finP": 12,
+    "etaFin": 1,
+    "hEff": 10,
+    "pitchK": 1,
+    "amb": 25,
+    "aluT": 163985596391.44092,
+    "finT": 134468189045.48155,
+    "coilT": 163985596393.9396,
+    "dT": 163985596366.44092,
+    "dTfin": 163985596366.44092,
+    "Aneed": 2071322.1757065142,
+    "mDip": 0.2618164522395774,
+    "areaM2": 0.0075429639612690945,
+    "rAvg": 0.03596940827821289,
+    "cool": "passive",
+    "fanQ": 34,
+    "vAir": 0,
+    "Afan": 0.000872,
+    "fan": "6015",
+    "Ploss": 1657057740.5652113,
+    "etaCoil": 6.034792362220179e-06,
+    "etaSys": 5.73305274410917e-06,
+    "checks": [
+     {
+      "n": "系统电压可实现性",
+      "v": "316228 / 39 V RMS",
+      "lim": "所需基波电压 ≤ 母线可用基波",
+      "ok": false
+     },
+     {
+      "n": "系统工作线圈电流",
+      "v": "0.0 A RMS",
+      "lim": "≤ 15 A 持续值",
+      "ok": true
+     },
+     {
+      "n": "利兹线系统电流密度",
+      "v": "0.00 A/mm²",
+      "lim": "≤ 2.00 A/mm²（含20%裕量）",
+      "ok": true
+     },
+     {
+      "n": "利兹线候选电流密度",
+      "v": "5.44 A/mm²",
+      "lim": "目标 2.00 A/mm²；最终以系统电流/Maxwell/温升为准",
+      "ok": false
+     },
+     {
+      "n": "利兹线绕组可布置性",
+      "v": "1.5 / 1.7 mm",
+      "lim": "束线外径 ≤ 单匝径向节距",
+      "ok": true
+     },
+     {
+      "n": "磁板饱和裕度",
+      "v": "47.0 ×",
+      "lim": "≥ 1.5 ×",
+      "ok": true
+     },
+     {
+      "n": "磁板等效磁导率",
+      "v": "3300",
+      "lim": "≥ 800",
+      "ok": true
+     },
+     {
+      "n": "解析温升筛查",
+      "v": "系统边界不可实现",
+      "lim": "需Icepak/样机温度签核",
+      "ok": false
+     },
+     {
+      "n": "绝缘/导热层温降",
+      "v": "0.3 ℃",
+      "lim": "≤ 15 ℃",
+      "ok": true
+     },
+     {
+      "n": "外壳厚度",
+      "v": "未安装",
+      "lim": "≥ 2 mm（结构/爬电）",
+      "ok": true
+     },
+     {
+      "n": "散热筋表面温度",
+      "v": "134468189045 °C",
+      "lim": "≤ 70 °C（接触安全）",
+      "ok": false
+     },
+     {
+      "n": "散热筋间距",
+      "v": "12 mm",
+      "lim": "≥ 6 mm（自然对流）",
+      "ok": true
+     },
+     {
+      "n": "散热筋效率",
+      "v": "100 %",
+      "lim": "≥ 85 %",
+      "ok": true
+     },
+     {
+      "n": "水平偏心 δ",
+      "v": "0 mm",
+      "lim": "≤ 15 mm（15% OD）",
+      "ok": true
+     },
+     {
+      "n": "接收端倾斜",
+      "v": "0.0°",
+      "lim": "≤ 2°（姿态要求）",
+      "ok": true
+     },
+     {
+      "n": "间隙 / 外径",
+      "v": "10.2 %",
+      "lim": "≤ 25 %",
+      "ok": true
+     },
+     {
+      "n": "耦合系数 k",
+      "v": "0.725",
+      "lim": "≥ 0.35",
+      "ok": true
+     },
+     {
+      "n": "解析效率筛查",
+      "v": "系统边界不可实现",
+      "lim": "Maxwell完整工作点/实测",
+      "ok": false
+     },
+     {
+      "n": "30 cm 磁密（公众暴露）",
+      "v": "1 µT",
+      "lim": "≤ 27 µT（ICNIRP）",
+      "ok": true
+     }
+    ],
+    "stack": 6.807412229571614,
+    "ferMass": 0.24000000000000002,
+    "aluMass": 0,
+    "shellMass": 1.6395779999999998e-07,
+    "lenWire": 3.650036864024165,
+    "lenTurn": 226.00245760161104,
+    "coilH": 1.6874122295716147,
+    "ins": 0.1,
+    "tim": 0,
+    "shell": 0.01,
+    "shellMat": "fr4",
+    "shellName": "未安装（空气）",
+    "shellK": 0.026,
+    "shellRho": 1.2,
+    "shellTip": "未安装外壳",
+    "insMat": "pi",
+    "insName": "聚酰亚胺 PI 膜",
+    "insK": 0.2,
+    "timMat": "air",
+    "timName": "未安装（空气）",
+    "timK": 0.026,
+    "Rins": 0.06628694006326336,
+    "Rfer": 0.125,
+    "Rtim": 0,
+    "Rstack": 0.19128694006326336,
+    "stackDT": 0.2799266435393986,
+    "autoInnerC": true,
+    "autoInnerCConverged": true,
+    "autoInnerCPitch": 1.7374122295716148,
+    "autoInnerCRequired": 52.122366887148445,
+    "innerFeasibleC": true,
+    "audit": null
+   }
+  },
+  "runs": [
+   {
+    "id": "r1796364741379",
+    "ts": "2026-12-04T06:12:21.379Z",
+    "label": "3D",
+    "results": {
+     "fem": null,
+     "fem3d": {
+      "case": "3D Maxwell · 圆形 · TX 单侧 · 平面螺旋 15 匝绕组 · 85 kHz",
+      "side": "tx",
+      "audit": {
+       "case_id": "3d_circ_140327",
+       "base_url": "/artifacts/3d_circ_140327/",
+       "artifacts": {
+        "model": "exports/model_geometry.png",
+        "B_ferrite_0deg": "exports/B_ferrite_0deg.png",
+        "B_ferrite_90deg": "exports/B_ferrite_90deg.png",
+        "B_all_0deg": "exports/B_all_0deg.png",
+        "B_all_front": "exports/B_all_front.png",
+        "B_all_side": "exports/B_all_side.png",
+        "B_all_top": "exports/B_all_top.png"
+       },
+       "errors": []
+      },
+      "model_objects": [
+       {
+        "name": "Region",
+        "material": "vacuum",
+        "dx": 356.86,
+        "dy": 356.86,
+        "dz": 371.89,
+        "zmin": -185.1
+       },
+       {
+        "name": "fer_tx",
+        "material": "fer_mu3300",
+        "dx": 100,
+        "dy": 100,
+        "dz": 5,
+        "zmin": -5.1
+       },
+       {
+        "name": "pi_tx",
+        "material": "WPT_PI",
+        "dx": 100,
+        "dy": 100,
+        "dz": 0.1,
+        "zmin": -0.1
+       },
+       {
+        "name": "tx_spiral",
+        "material": "copper",
+        "dx": 96.34,
+        "dy": 226.6,
+        "dz": 3.11,
+        "zmin": 0
+       }
+      ],
+      "solve_quality": {
+       "passes": 2,
+       "max_passes": 4,
+       "status": "Normal Completion",
+       "converged": true,
+       "elapsed_s": 162
+      },
+      "bmax": {
+       "bmax_T": 0.003735403,
+       "bmax_mT": 3.735,
+       "tile": "fer_tx",
+       "tiles": 1
+      },
+      "desktop": "new-gui",
+      "params": {
+       "OD": 98,
+       "ID": 45.877633112851555,
+       "N": 15,
+       "gap": 10,
+       "tf": 5,
+       "ta": 0.01,
+       "Dfer": 100,
+       "DferL": 100,
+       "Dalu": 97,
+       "DaluL": 97,
+       "timD": 97,
+       "timL": 97,
+       "ferShape": "square",
+       "ferMode": "mono",
+       "ferOn": true,
+       "ferR": 0,
+       "ins": 0.1,
+       "tim": 0.01,
+       "ferMu": 3300,
+       "aluSig": 1e-09,
+       "shape": "circ",
+       "side": "tx",
+       "wireD": 1.14,
+       "coilH3D": 1.69,
+       "RB": 178.42991228745043,
+       "lead_mm": 130
+      },
+      "L_raw": 34.58,
+      "M_raw": null,
+      "k_raw": null,
+      "lead_L": 0.004,
+      "lead_corr": 0.9,
+      "L": 33.67,
+      "M": null,
+      "k": null,
+      "alu_loss": null,
+      "seconds": 373.9,
+      "note": "3D 圆形平面螺旋模型：TX 单侧，15 匝连续圆线（等效铜径 1.14 mm），两端径向引线；L 矩阵按 nH→µH 归一；外部引线按 N² 修正；磁板按整块方板，拼缝见 2D。",
+      "ok": true
+     },
+     "audit": null,
+     "thermal": null,
+     "thermalSrc": null,
+     "thermalJobId": null,
+     "contactRSource": "equiv",
+     "thermalCal": null,
+     "view": "ana",
+     "fem3dInputs": {
+      "P": 100,
+      "shape": "circ",
+      "side": "tx",
+      "ddType": "dd",
+      "ddL": 90,
+      "ddW": 90,
+      "gap": 10,
+      "freq": 85000,
+      "app": "hand",
+      "OD": 98,
+      "ID": 45.877633112851555,
+      "Dfer": 100,
+      "DferL": 100,
+      "Dalu": 97,
+      "DaluL": 97,
+      "Dhous": 109,
+      "DhousL": 109,
+      "N": 15,
+      "tile": 100,
+      "nTile": 1,
+      "nTileX": 1,
+      "nTileZ": 1,
+      "gapTile": 0,
+      "ferMode": "mono",
+      "ferShape": "square",
+      "ferAuto": false,
+      "ferSize": 100,
+      "ferR": 0,
+      "aluType": "heatsink",
+      "aluAuto": true,
+      "aluSize": 97,
+      "timAuto": true,
+      "timSize": 97,
+      "timD": 97,
+      "timL": 97,
+      "tf": 5,
+      "ta": 0.01,
+      "ferMat": "pc95",
+      "aluMat": "air",
+      "ferOn": true,
+      "aluOn": false,
+      "shellOn": false,
+      "insOn": true,
+      "timOn": false,
+      "bareCoil": false,
+      "dx": 0,
+      "dy": 0,
+      "delta": 0,
+      "fmis": 1,
+      "misDecay": 0,
+      "gEff": 10,
+      "tilt": 0,
+      "topo": "ss",
+      "topoC": {
+       "Lf": 0,
+       "Cf": 0,
+       "C1": 8.749714092091256e-08,
+       "C2": 8.749714092091256e-08
+      },
+      "det": {
+       "ss": {
+        "pts": [
+         {
+          "dp": -5,
+          "eta": 7.25825844218428e-20,
+          "P": 6.489699191485128e-19,
+          "iTx": 0.0028274318058410597,
+          "iRx": 3.728257678498136e-10,
+          "phaseDiff": -89.99999945185922
+         },
+         {
+          "dp": 0,
+          "eta": 8.042391625688933e-20,
+          "P": 7.190802428238338e-19,
+          "iTx": 0.0028274318058410545,
+          "iRx": 3.924481766840135e-10,
+          "phaseDiff": -90
+         },
+         {
+          "dp": 5,
+          "eta": 8.866736767322036e-20,
+          "P": 7.92785967713274e-19,
+          "iTx": 0.002827431805841049,
+          "iRx": 4.1207058551821343e-10,
+          "phaseDiff": -90.00000054814076
+         }
+        ],
+        "load": {
+         "0.5": {
+          "eta": 4.0211959807094387e-20,
+          "P": 3.5954013642093295e-19
+         },
+         "1.5": {
+          "eta": 1.206358693493852e-19,
+          "P": 1.0786203192087058e-18
+         }
+        },
+        "vin": 316227.7660168379,
+        "nominal": {
+         "eta": 8.042391625688933e-20,
+         "P": 7.190802428238338e-19,
+         "iTx": 0.0028274318058410545,
+         "iRx": 3.924481766840135e-10,
+         "phaseTx": 1.8200150515274073e-21,
+         "phaseRx": -90,
+         "phaseDiff": -90,
+         "iTxComplex": {
+          "r": 0.0028274318058410545,
+          "i": 8.981409254800452e-26
+         },
+         "iRxComplex": {
+          "r": 2.493243235962539e-32,
+          "i": -3.924481766840135e-10
+         }
+        }
+       },
+       "lcc": {
+        "pts": [
+         {
+          "dp": -5,
+          "eta": 5.485016643402803e-19,
+          "P": 0.00037181134945438757,
+          "iTx": 214360466087.34482,
+          "iRx": 0.008923905418102618,
+          "phaseDiff": 90.00000102456686
+         },
+         {
+          "dp": 0,
+          "eta": 6.077580768313325e-19,
+          "P": 0.00041197933457549554,
+          "iTx": 214360466087.34424,
+          "iRx": 0.009393584650634298,
+          "phaseDiff": 89.99999996845722
+         },
+         {
+          "dp": 5,
+          "eta": 6.63352746909474e-19,
+          "P": 0.00044516849276372703,
+          "iTx": 212216861426.4703,
+          "iRx": 0.009764631244334309,
+          "phaseDiff": 89.99999886405173
+         }
+        ],
+        "load": {
+         "0.5": {
+          "eta": 1.215515386147454e-18,
+          "P": 0.0008239581488775172
+         },
+         "1.5": {
+          "eta": 4.0517213477621795e-19,
+          "P": 0.0002746529463564238
+         }
+        },
+        "vin": 316227.7660168379,
+        "nominal": {
+         "eta": 6.077580768313325e-19,
+         "P": 0.00041197933457549554,
+         "iTx": 214360466087.34424,
+         "iRx": 0.009393584650634298,
+         "phaseTx": -4.693500895307602e-08,
+         "phaseRx": 89.9999999215222,
+         "phaseDiff": 89.99999996845722,
+         "iTxComplex": {
+          "r": 214360466087.34424,
+          "i": -175.59775747003886
+         },
+         "iRxComplex": {
+          "r": 1.2866354608064601e-11,
+          "i": 0.009393584650634298
+         }
+        }
+       },
+       "slcc": {
+        "pts": [
+         {
+          "dp": -5,
+          "eta": 5.48938804236535e-19,
+          "P": 4.908130156022085e-18,
+          "iTx": 0.0028274318058410597,
+          "iRx": 1.0253016894790897e-09,
+          "phaseDiff": -179.99999943257052
+         },
+         {
+          "dp": 0,
+          "eta": 6.08242438484825e-19,
+          "P": 5.438371329299225e-18,
+          "iTx": 0.0028274318058410545,
+          "iRx": 1.0792649328492012e-09,
+          "phaseDiff": -179.99999994743817
+         },
+         {
+          "dp": 5,
+          "eta": 6.705872884295154e-19,
+          "P": 5.995804390552345e-18,
+          "iTx": 0.002827431805841049,
+          "iRx": 1.1332281794916566e-09,
+          "phaseDiff": 179.99999950362965
+         }
+        ],
+        "load": {
+         "0.5": {
+          "eta": 1.216484120187541e-18,
+          "P": 1.0876735892115444e-17
+         },
+         "1.5": {
+          "eta": 4.0549504387086515e-19,
+          "P": 3.625581645130904e-18
+         }
+        },
+        "vin": 316227.7660168379,
+        "nominal": {
+         "eta": 6.08242438484825e-19,
+         "P": 5.438371329299225e-18,
+         "iTx": 0.0028274318058410545,
+         "iRx": 1.0792649328492012e-09,
+         "phaseTx": 1.8200150515274776e-21,
+         "phaseRx": -179.99999994743817,
+         "phaseDiff": -179.99999994743817,
+         "iTxComplex": {
+          "r": 0.0028274318058410545,
+          "i": 8.981409254800798e-26
+         },
+         "iRxComplex": {
+          "r": -1.0792649328492012e-09,
+          "i": -9.900926349852405e-19
+         }
+        }
+       }
+      },
+      "workPoint": {
+       "eta": 8.042391625688933e-20,
+       "P": 7.190802428238338e-19,
+       "iTx": 0.0028274318058410545,
+       "iRx": 3.924481766840135e-10,
+       "phaseTx": 1.8200150515274073e-21,
+       "phaseRx": -90,
+       "phaseDiff": -90,
+       "iTxComplex": {
+        "r": 0.0028274318058410545,
+        "i": 8.981409254800452e-26
+       },
+       "iRxComplex": {
+        "r": 2.493243235962539e-32,
+        "i": -3.924481766840135e-10
+       }
+      },
+      "RL": 4.668880142238924,
+      "topoName": "SS 串-串",
+      "Req": 111842756.1589822,
+      "vdc": 48,
+      "vbat": 24,
+      "modIndex": 0.9,
+      "rectType": "full",
+      "chargeMode": "cc",
+      "batteryCurrent": 4.166666666666667,
+      "RdcLoad": 5.76,
+      "rectRacFactor": 0.8105694691387022,
+      "IrxBoundary": 4.628003060581632,
+      "requiredStrands": 1,
+      "requiredCopperArea": 0.0016964590835046327,
+      "minWindow": 25.861183443574223,
+      "windowAvailable": 26.061183443574222,
+      "systemWindowFeasible": true,
+      "vinRequired": 316227.7660168379,
+      "vinAvailable": 38.89366485798699,
+      "voltageMargin": 0.00012299256750248824,
+      "systemCurrent": 0.0028274318058410545,
+      "systemJ": 0.0033230750632973383,
+      "systemFeasible": false,
+      "imaxCoil": 15,
+      "ferName": "TDK PC95",
+      "aluName": "未安装（空气）",
+      "ferTip": "85 kHz 大功率首选；Pv 温度曲线/Bs 25/100°C 已录入",
+      "ferRho": 4800,
+      "aluRho": 1.2,
+      "mu0": 3300,
+      "bs": 0.41,
+      "aluSig": 1e-09,
+      "mu": 3300,
+      "F": 2.029005759421095,
+      "L": 40.06900422714849,
+      "M": 29.066936481918734,
+      "k": 0.7254219824665527,
+      "muHot": 3060,
+      "muEffHot": 3060,
+      "LHot": 39.61386409446644,
+      "THot": 85,
+      "geomLout": 98,
+      "geomWout": 98,
+      "geomLin": 45.877633112851555,
+      "geomWin": 45.877633112851555,
+      "rectAspect": 1,
+      "rectRatioL": 1,
+      "perimFactor": 1,
+      "Im": 2.7217604080583935,
+      "Idesign": 5.553603672697958,
+      "I_MARGIN": 1.2,
+      "Jtarget": 2,
+      "Jactual": 5.439282932204212,
+      "Vcoil": 58.2448104347512,
+      "Cap": 87.49714092091256,
+      "Acu": 1.0210176124166828,
+      "AcuMin": 1.157000765145408,
+      "AcuEng": 2.776801836348979,
+      "nStr": 130,
+      "nStrAuto": 400,
+      "nStrNeed": 148,
+      "nStrEng": 354,
+      "litzArrayInsufficient": false,
+      "litzD": 0.1,
+      "litzTwist": 1.05,
+      "litzFill": 0.55,
+      "turnIns": 0.2,
+      "explicitTurns": true,
+      "leadLen": 130,
+      "leadExit": "center",
+      "bundleOD": 1.5374122295716148,
+      "copperEqD": 1.140175425099138,
+      "turnPitch": 1.7374122295716148,
+      "litzFit": true,
+      "Rcu": 68.08310976738612,
+      "Rdc": 61.63129290868286,
+      "kRac": 1.0520801018630757,
+      "dStr": 0.1,
+      "skin": 0.22672112955839668,
+      "nLayer": 1,
+      "Pcu": 1.458232117621623,
+      "Peddy": 828528868.8192196,
+      "Pcore": 0.00515395278558776,
+      "Pplate": 828528870.2826056,
+      "Bmax": 8.7235802495486,
+      "satMargin": 46.99905179656201,
+      "B200": 3.2727056529947163,
+      "B300": 0.9696905638502867,
+      "Aalu": 0.0122317,
+      "Ains": 0.0075429639612690945,
+      "AferArea": 0.01,
+      "AaluArea": 0.009408999999999999,
+      "Afin": 0,
+      "Aeff": 0.0122317,
+      "finFactor": 1,
+      "finH": 0,
+      "nFin": 0,
+      "finW": 4,
+      "finP": 12,
+      "etaFin": 1,
+      "hEff": 10,
+      "pitchK": 1,
+      "amb": 25,
+      "aluT": 163985596391.44092,
+      "finT": 134468189045.48155,
+      "coilT": 163985596393.9396,
+      "dT": 163985596366.44092,
+      "dTfin": 163985596366.44092,
+      "Aneed": 2071322.1757065142,
+      "mDip": 0.2618164522395774,
+      "areaM2": 0.0075429639612690945,
+      "rAvg": 0.03596940827821289,
+      "cool": "passive",
+      "fanQ": 34,
+      "vAir": 0,
+      "Afan": 0.000872,
+      "fan": "6015",
+      "Ploss": 1657057740.5652113,
+      "etaCoil": 6.034792362220179e-06,
+      "etaSys": 5.73305274410917e-06,
+      "checks": [
+       {
+        "n": "系统电压可实现性",
+        "v": "316228 / 39 V RMS",
+        "lim": "所需基波电压 ≤ 母线可用基波",
+        "ok": false
+       },
+       {
+        "n": "系统工作线圈电流",
+        "v": "0.0 A RMS",
+        "lim": "≤ 15 A 持续值",
+        "ok": true
+       },
+       {
+        "n": "利兹线系统电流密度",
+        "v": "0.00 A/mm²",
+        "lim": "≤ 2.00 A/mm²（含20%裕量）",
+        "ok": true
+       },
+       {
+        "n": "利兹线候选电流密度",
+        "v": "5.44 A/mm²",
+        "lim": "目标 2.00 A/mm²；最终以系统电流/Maxwell/温升为准",
+        "ok": false
+       },
+       {
+        "n": "利兹线绕组可布置性",
+        "v": "1.5 / 1.7 mm",
+        "lim": "束线外径 ≤ 单匝径向节距",
+        "ok": true
+       },
+       {
+        "n": "磁板饱和裕度",
+        "v": "47.0 ×",
+        "lim": "≥ 1.5 ×",
+        "ok": true
+       },
+       {
+        "n": "磁板等效磁导率",
+        "v": "3300",
+        "lim": "≥ 800",
+        "ok": true
+       },
+       {
+        "n": "解析温升筛查",
+        "v": "系统边界不可实现",
+        "lim": "需Icepak/样机温度签核",
+        "ok": false
+       },
+       {
+        "n": "绝缘/导热层温降",
+        "v": "0.3 ℃",
+        "lim": "≤ 15 ℃",
+        "ok": true
+       },
+       {
+        "n": "外壳厚度",
+        "v": "未安装",
+        "lim": "≥ 2 mm（结构/爬电）",
+        "ok": true
+       },
+       {
+        "n": "散热筋表面温度",
+        "v": "134468189045 °C",
+        "lim": "≤ 70 °C（接触安全）",
+        "ok": false
+       },
+       {
+        "n": "散热筋间距",
+        "v": "12 mm",
+        "lim": "≥ 6 mm（自然对流）",
+        "ok": true
+       },
+       {
+        "n": "散热筋效率",
+        "v": "100 %",
+        "lim": "≥ 85 %",
+        "ok": true
+       },
+       {
+        "n": "水平偏心 δ",
+        "v": "0 mm",
+        "lim": "≤ 15 mm（15% OD）",
+        "ok": true
+       },
+       {
+        "n": "接收端倾斜",
+        "v": "0.0°",
+        "lim": "≤ 2°（姿态要求）",
+        "ok": true
+       },
+       {
+        "n": "间隙 / 外径",
+        "v": "10.2 %",
+        "lim": "≤ 25 %",
+        "ok": true
+       },
+       {
+        "n": "耦合系数 k",
+        "v": "0.725",
+        "lim": "≥ 0.35",
+        "ok": true
+       },
+       {
+        "n": "解析效率筛查",
+        "v": "系统边界不可实现",
+        "lim": "Maxwell完整工作点/实测",
+        "ok": false
+       },
+       {
+        "n": "30 cm 磁密（公众暴露）",
+        "v": "1 µT",
+        "lim": "≤ 27 µT（ICNIRP）",
+        "ok": true
+       }
+      ],
+      "stack": 6.807412229571614,
+      "ferMass": 0.24000000000000002,
+      "aluMass": 0,
+      "shellMass": 1.6395779999999998e-07,
+      "lenWire": 3.650036864024165,
+      "lenTurn": 226.00245760161104,
+      "coilH": 1.6874122295716147,
+      "ins": 0.1,
+      "tim": 0,
+      "shell": 0.01,
+      "shellMat": "fr4",
+      "shellName": "未安装（空气）",
+      "shellK": 0.026,
+      "shellRho": 1.2,
+      "shellTip": "未安装外壳",
+      "insMat": "pi",
+      "insName": "聚酰亚胺 PI 膜",
+      "insK": 0.2,
+      "timMat": "air",
+      "timName": "未安装（空气）",
+      "timK": 0.026,
+      "Rins": 0.06628694006326336,
+      "Rfer": 0.125,
+      "Rtim": 0,
+      "Rstack": 0.19128694006326336,
+      "stackDT": 0.2799266435393986,
+      "autoInnerC": true,
+      "autoInnerCConverged": true,
+      "autoInnerCPitch": 1.7374122295716148,
+      "autoInnerCRequired": 52.122366887148445,
+      "innerFeasibleC": true,
+      "audit": null
+     }
+    },
+    "locked": false
+   },
+   {
+    "id": "r1796287770526",
+    "ts": "2026-12-03T08:49:30.526Z",
+    "label": "3D",
+    "results": {
+     "fem": null,
+     "fem3d": {
+      "case": "3D Maxwell · 圆形 · TX 单侧 · 平面螺旋 15 匝绕组 · 85 kHz",
+      "side": "tx",
+      "audit": {
+       "case_id": "3d_circ_162336",
+       "base_url": "/artifacts/3d_circ_162336/",
+       "artifacts": {
+        "model": "exports/model_geometry.png",
+        "B_ferrite_0deg": "exports/B_ferrite_0deg.png",
+        "B_ferrite_90deg": "exports/B_ferrite_90deg.png",
+        "B_all_0deg": "exports/B_all_0deg.png",
+        "B_all_front": "exports/B_all_front.png",
+        "B_all_side": "exports/B_all_side.png",
+        "B_all_top": "exports/B_all_top.png"
+       },
+       "errors": []
+      },
+      "model_objects": [
+       {
+        "name": "Region",
+        "material": "vacuum",
+        "dx": 356.86,
+        "dy": 356.86,
+        "dz": 371.89,
+        "zmin": -185.1
+       },
+       {
+        "name": "fer_tx",
+        "material": "fer_mu3300",
+        "dx": 100,
+        "dy": 100,
+        "dz": 5,
+        "zmin": -5.1
+       },
+       {
+        "name": "pi_tx",
+        "material": "WPT_PI",
+        "dx": 100,
+        "dy": 100,
+        "dz": 0.1,
+        "zmin": -0.1
+       },
+       {
+        "name": "tx_spiral",
+        "material": "copper",
+        "dx": 96.34,
+        "dy": 226.6,
+        "dz": 3.11,
+        "zmin": 0
+       }
+      ],
+      "solve_quality": {
+       "passes": 2,
+       "max_passes": 4,
+       "status": "Normal Completion",
+       "converged": true,
+       "elapsed_s": 142
+      },
+      "bmax": {
+       "bmax_T": 0.003735403,
+       "bmax_mT": 3.735,
+       "tile": "fer_tx",
+       "tiles": 1
+      },
+      "desktop": "new-gui",
+      "params": {
+       "OD": 98,
+       "ID": 45.877633112851555,
+       "N": 15,
+       "gap": 10,
+       "tf": 5,
+       "ta": 0.01,
+       "Dfer": 100,
+       "DferL": 100,
+       "Dalu": 97,
+       "DaluL": 97,
+       "timD": 97,
+       "timL": 97,
+       "ferShape": "square",
+       "ferMode": "mono",
+       "ferOn": true,
+       "ferR": 0,
+       "ins": 0.1,
+       "tim": 0.01,
+       "ferMu": 3300,
+       "aluSig": 1e-09,
+       "shape": "circ",
+       "side": "tx",
+       "wireD": 1.14,
+       "coilH3D": 1.69,
+       "RB": 178.42991228745043,
+       "lead_mm": 130
+      },
+      "L_raw": 34.58,
+      "M_raw": null,
+      "k_raw": null,
+      "lead_L": 0.004,
+      "lead_corr": 0.9,
+      "L": 33.67,
+      "M": null,
+      "k": null,
+      "alu_loss": null,
+      "seconds": 284.9,
+      "note": "3D 圆形平面螺旋模型：TX 单侧，15 匝连续圆线（等效铜径 1.14 mm），两端径向引线；L 矩阵按 nH→µH 归一；外部引线按 N² 修正；磁板按整块方板，拼缝见 2D。",
+      "ok": true
+     },
+     "audit": null,
+     "thermal": null,
+     "thermalSrc": null,
+     "view": "ana",
+     "fem3dInputs": {
+      "P": 100,
+      "shape": "circ",
+      "side": "tx",
+      "ddType": "dd",
+      "ddL": 90,
+      "ddW": 90,
+      "gap": 10,
+      "freq": 85000,
+      "app": "hand",
+      "OD": 98,
+      "ID": 45.877633112851555,
+      "Dfer": 100,
+      "DferL": 100,
+      "Dalu": 97,
+      "DaluL": 97,
+      "Dhous": 109,
+      "DhousL": 109,
+      "N": 15,
+      "tile": 100,
+      "nTile": 1,
+      "nTileX": 1,
+      "nTileZ": 1,
+      "gapTile": 0,
+      "ferMode": "mono",
+      "ferShape": "square",
+      "ferAuto": false,
+      "ferSize": 100,
+      "ferR": 0,
+      "aluType": "heatsink",
+      "aluAuto": true,
+      "aluSize": 97,
+      "timAuto": true,
+      "timSize": 97,
+      "timD": 97,
+      "timL": 97,
+      "tf": 5,
+      "ta": 0.01,
+      "ferMat": "pc95",
+      "aluMat": "air",
+      "ferOn": true,
+      "aluOn": false,
+      "shellOn": false,
+      "insOn": true,
+      "timOn": false,
+      "bareCoil": false,
+      "dx": 0,
+      "dy": 0,
+      "delta": 0,
+      "fmis": 1,
+      "misDecay": 0,
+      "gEff": 10,
+      "tilt": 0,
+      "topo": "ss",
+      "topoC": {
+       "Lf": 0,
+       "Cf": 0,
+       "C1": 8.749714092091256e-08,
+       "C2": 8.749714092091256e-08
+      },
+      "det": {
+       "ss": {
+        "pts": [
+         {
+          "dp": -5,
+          "eta": 7.25825844218428e-20,
+          "P": 6.489699191485128e-19,
+          "iTx": 0.0028274318058410597,
+          "iRx": 3.728257678498136e-10,
+          "phaseDiff": -89.99999945185922
+         },
+         {
+          "dp": 0,
+          "eta": 8.042391625688933e-20,
+          "P": 7.190802428238338e-19,
+          "iTx": 0.0028274318058410545,
+          "iRx": 3.924481766840135e-10,
+          "phaseDiff": -90
+         },
+         {
+          "dp": 5,
+          "eta": 8.866736767322036e-20,
+          "P": 7.92785967713274e-19,
+          "iTx": 0.002827431805841049,
+          "iRx": 4.1207058551821343e-10,
+          "phaseDiff": -90.00000054814076
+         }
+        ],
+        "load": {
+         "0.5": {
+          "eta": 4.0211959807094387e-20,
+          "P": 3.5954013642093295e-19
+         },
+         "1.5": {
+          "eta": 1.206358693493852e-19,
+          "P": 1.0786203192087058e-18
+         }
+        },
+        "vin": 316227.7660168379,
+        "nominal": {
+         "eta": 8.042391625688933e-20,
+         "P": 7.190802428238338e-19,
+         "iTx": 0.0028274318058410545,
+         "iRx": 3.924481766840135e-10,
+         "phaseTx": 1.8200150515274073e-21,
+         "phaseRx": -90,
+         "phaseDiff": -90,
+         "iTxComplex": {
+          "r": 0.0028274318058410545,
+          "i": 8.981409254800452e-26
+         },
+         "iRxComplex": {
+          "r": 2.493243235962539e-32,
+          "i": -3.924481766840135e-10
+         }
+        }
+       },
+       "lcc": {
+        "pts": [
+         {
+          "dp": -5,
+          "eta": 5.485016643402803e-19,
+          "P": 0.00037181134945438757,
+          "iTx": 214360466087.34482,
+          "iRx": 0.008923905418102618,
+          "phaseDiff": 90.00000102456686
+         },
+         {
+          "dp": 0,
+          "eta": 6.077580768313325e-19,
+          "P": 0.00041197933457549554,
+          "iTx": 214360466087.34424,
+          "iRx": 0.009393584650634298,
+          "phaseDiff": 89.99999996845722
+         },
+         {
+          "dp": 5,
+          "eta": 6.63352746909474e-19,
+          "P": 0.00044516849276372703,
+          "iTx": 212216861426.4703,
+          "iRx": 0.009764631244334309,
+          "phaseDiff": 89.99999886405173
+         }
+        ],
+        "load": {
+         "0.5": {
+          "eta": 1.215515386147454e-18,
+          "P": 0.0008239581488775172
+         },
+         "1.5": {
+          "eta": 4.0517213477621795e-19,
+          "P": 0.0002746529463564238
+         }
+        },
+        "vin": 316227.7660168379,
+        "nominal": {
+         "eta": 6.077580768313325e-19,
+         "P": 0.00041197933457549554,
+         "iTx": 214360466087.34424,
+         "iRx": 0.009393584650634298,
+         "phaseTx": -4.693500895307602e-08,
+         "phaseRx": 89.9999999215222,
+         "phaseDiff": 89.99999996845722,
+         "iTxComplex": {
+          "r": 214360466087.34424,
+          "i": -175.59775747003886
+         },
+         "iRxComplex": {
+          "r": 1.2866354608064601e-11,
+          "i": 0.009393584650634298
+         }
+        }
+       },
+       "slcc": {
+        "pts": [
+         {
+          "dp": -5,
+          "eta": 5.48938804236535e-19,
+          "P": 4.908130156022085e-18,
+          "iTx": 0.0028274318058410597,
+          "iRx": 1.0253016894790897e-09,
+          "phaseDiff": -179.99999943257052
+         },
+         {
+          "dp": 0,
+          "eta": 6.08242438484825e-19,
+          "P": 5.438371329299225e-18,
+          "iTx": 0.0028274318058410545,
+          "iRx": 1.0792649328492012e-09,
+          "phaseDiff": -179.99999994743817
+         },
+         {
+          "dp": 5,
+          "eta": 6.705872884295154e-19,
+          "P": 5.995804390552345e-18,
+          "iTx": 0.002827431805841049,
+          "iRx": 1.1332281794916566e-09,
+          "phaseDiff": 179.99999950362965
+         }
+        ],
+        "load": {
+         "0.5": {
+          "eta": 1.216484120187541e-18,
+          "P": 1.0876735892115444e-17
+         },
+         "1.5": {
+          "eta": 4.0549504387086515e-19,
+          "P": 3.625581645130904e-18
+         }
+        },
+        "vin": 316227.7660168379,
+        "nominal": {
+         "eta": 6.08242438484825e-19,
+         "P": 5.438371329299225e-18,
+         "iTx": 0.0028274318058410545,
+         "iRx": 1.0792649328492012e-09,
+         "phaseTx": 1.8200150515274776e-21,
+         "phaseRx": -179.99999994743817,
+         "phaseDiff": -179.99999994743817,
+         "iTxComplex": {
+          "r": 0.0028274318058410545,
+          "i": 8.981409254800798e-26
+         },
+         "iRxComplex": {
+          "r": -1.0792649328492012e-09,
+          "i": -9.900926349852405e-19
+         }
+        }
+       }
+      },
+      "workPoint": {
+       "eta": 8.042391625688933e-20,
+       "P": 7.190802428238338e-19,
+       "iTx": 0.0028274318058410545,
+       "iRx": 3.924481766840135e-10,
+       "phaseTx": 1.8200150515274073e-21,
+       "phaseRx": -90,
+       "phaseDiff": -90,
+       "iTxComplex": {
+        "r": 0.0028274318058410545,
+        "i": 8.981409254800452e-26
+       },
+       "iRxComplex": {
+        "r": 2.493243235962539e-32,
+        "i": -3.924481766840135e-10
+       }
+      },
+      "RL": 4.668880142238924,
+      "topoName": "SS 串-串",
+      "Req": 111842756.1589822,
+      "vdc": 48,
+      "vbat": 24,
+      "modIndex": 0.9,
+      "rectType": "full",
+      "chargeMode": "cc",
+      "batteryCurrent": 4.166666666666667,
+      "RdcLoad": 5.76,
+      "rectRacFactor": 0.8105694691387022,
+      "IrxBoundary": 4.628003060581632,
+      "requiredStrands": 1,
+      "requiredCopperArea": 0.0016964590835046327,
+      "minWindow": 25.861183443574223,
+      "windowAvailable": 26.061183443574222,
+      "systemWindowFeasible": true,
+      "vinRequired": 316227.7660168379,
+      "vinAvailable": 38.89366485798699,
+      "voltageMargin": 0.00012299256750248824,
+      "systemCurrent": 0.0028274318058410545,
+      "systemJ": 0.0033230750632973383,
+      "systemFeasible": false,
+      "imaxCoil": 15,
+      "ferName": "TDK PC95",
+      "aluName": "未安装（空气）",
+      "ferTip": "85 kHz 大功率首选；Pv 温度曲线/Bs 25/100°C 已录入",
+      "ferRho": 4800,
+      "aluRho": 1.2,
+      "mu0": 3300,
+      "bs": 0.41,
+      "aluSig": 1e-09,
+      "mu": 3300,
+      "F": 2.029005759421095,
+      "L": 40.06900422714849,
+      "M": 29.066936481918734,
+      "k": 0.7254219824665527,
+      "muHot": 3060,
+      "muEffHot": 3060,
+      "LHot": 39.61386409446644,
+      "THot": 85,
+      "geomLout": 98,
+      "geomWout": 98,
+      "geomLin": 45.877633112851555,
+      "geomWin": 45.877633112851555,
+      "rectAspect": 1,
+      "rectRatioL": 1,
+      "perimFactor": 1,
+      "Im": 2.7217604080583935,
+      "Idesign": 5.553603672697958,
+      "I_MARGIN": 1.2,
+      "Jtarget": 2,
+      "Jactual": 5.439282932204212,
+      "Vcoil": 58.2448104347512,
+      "Cap": 87.49714092091256,
+      "Acu": 1.0210176124166828,
+      "AcuMin": 1.157000765145408,
+      "AcuEng": 2.776801836348979,
+      "nStr": 130,
+      "nStrAuto": 400,
+      "nStrNeed": 148,
+      "nStrEng": 354,
+      "litzArrayInsufficient": false,
+      "litzD": 0.1,
+      "litzTwist": 1.05,
+      "litzFill": 0.55,
+      "turnIns": 0.2,
+      "explicitTurns": true,
+      "leadLen": 130,
+      "leadExit": "center",
+      "bundleOD": 1.5374122295716148,
+      "copperEqD": 1.140175425099138,
+      "turnPitch": 1.7374122295716148,
+      "litzFit": true,
+      "Rcu": 68.08310976738612,
+      "Rdc": 61.63129290868286,
+      "kRac": 1.0520801018630757,
+      "dStr": 0.1,
+      "skin": 0.22672112955839668,
+      "nLayer": 1,
+      "Pcu": 1.458232117621623,
+      "Peddy": 828528868.8192196,
+      "Pcore": 0.00515395278558776,
+      "Pplate": 828528870.2826056,
+      "Bmax": 8.7235802495486,
+      "satMargin": 46.99905179656201,
+      "B200": 3.2727056529947163,
+      "B300": 0.9696905638502867,
+      "Aalu": 0.0122317,
+      "Ains": 0.0075429639612690945,
+      "AferArea": 0.01,
+      "AaluArea": 0.009408999999999999,
+      "Afin": 0,
+      "Aeff": 0.0122317,
+      "finFactor": 1,
+      "finH": 0,
+      "nFin": 0,
+      "finW": 4,
+      "finP": 12,
+      "etaFin": 1,
+      "hEff": 10,
+      "pitchK": 1,
+      "amb": 25,
+      "aluT": 163985596391.44092,
+      "finT": 134468189045.48155,
+      "coilT": 163985596393.9396,
+      "dT": 163985596366.44092,
+      "dTfin": 163985596366.44092,
+      "Aneed": 2071322.1757065142,
+      "mDip": 0.2618164522395774,
+      "areaM2": 0.0075429639612690945,
+      "rAvg": 0.03596940827821289,
+      "cool": "passive",
+      "fanQ": 34,
+      "vAir": 0,
+      "Afan": 0.000872,
+      "fan": "6015",
+      "Ploss": 1657057740.5652113,
+      "etaCoil": 6.034792362220179e-06,
+      "etaSys": 5.73305274410917e-06,
+      "checks": [
+       {
+        "n": "系统电压可实现性",
+        "v": "316228 / 39 V RMS",
+        "lim": "所需基波电压 ≤ 母线可用基波",
+        "ok": false
+       },
+       {
+        "n": "系统工作线圈电流",
+        "v": "0.0 A RMS",
+        "lim": "≤ 15 A 持续值",
+        "ok": true
+       },
+       {
+        "n": "利兹线系统电流密度",
+        "v": "0.00 A/mm²",
+        "lim": "≤ 2.00 A/mm²（含20%裕量）",
+        "ok": true
+       },
+       {
+        "n": "利兹线候选电流密度",
+        "v": "5.44 A/mm²",
+        "lim": "目标 2.00 A/mm²；最终以系统电流/Maxwell/温升为准",
+        "ok": false
+       },
+       {
+        "n": "利兹线绕组可布置性",
+        "v": "1.5 / 1.7 mm",
+        "lim": "束线外径 ≤ 单匝径向节距",
+        "ok": true
+       },
+       {
+        "n": "磁板饱和裕度",
+        "v": "47.0 ×",
+        "lim": "≥ 1.5 ×",
+        "ok": true
+       },
+       {
+        "n": "磁板等效磁导率",
+        "v": "3300",
+        "lim": "≥ 800",
+        "ok": true
+       },
+       {
+        "n": "解析温升筛查",
+        "v": "系统边界不可实现",
+        "lim": "需Icepak/样机温度签核",
+        "ok": false
+       },
+       {
+        "n": "绝缘/导热层温降",
+        "v": "0.3 ℃",
+        "lim": "≤ 15 ℃",
+        "ok": true
+       },
+       {
+        "n": "外壳厚度",
+        "v": "未安装",
+        "lim": "≥ 2 mm（结构/爬电）",
+        "ok": true
+       },
+       {
+        "n": "散热筋表面温度",
+        "v": "134468189045 °C",
+        "lim": "≤ 70 °C（接触安全）",
+        "ok": false
+       },
+       {
+        "n": "散热筋间距",
+        "v": "12 mm",
+        "lim": "≥ 6 mm（自然对流）",
+        "ok": true
+       },
+       {
+        "n": "散热筋效率",
+        "v": "100 %",
+        "lim": "≥ 85 %",
+        "ok": true
+       },
+       {
+        "n": "水平偏心 δ",
+        "v": "0 mm",
+        "lim": "≤ 15 mm（15% OD）",
+        "ok": true
+       },
+       {
+        "n": "接收端倾斜",
+        "v": "0.0°",
+        "lim": "≤ 2°（姿态要求）",
+        "ok": true
+       },
+       {
+        "n": "间隙 / 外径",
+        "v": "10.2 %",
+        "lim": "≤ 25 %",
+        "ok": true
+       },
+       {
+        "n": "耦合系数 k",
+        "v": "0.725",
+        "lim": "≥ 0.35",
+        "ok": true
+       },
+       {
+        "n": "解析效率筛查",
+        "v": "系统边界不可实现",
+        "lim": "Maxwell完整工作点/实测",
+        "ok": false
+       },
+       {
+        "n": "30 cm 磁密（公众暴露）",
+        "v": "1 µT",
+        "lim": "≤ 27 µT（ICNIRP）",
+        "ok": true
+       }
+      ],
+      "stack": 6.807412229571614,
+      "ferMass": 0.24000000000000002,
+      "aluMass": 0,
+      "shellMass": 1.6395779999999998e-07,
+      "lenWire": 3.650036864024165,
+      "lenTurn": 226.00245760161104,
+      "coilH": 1.6874122295716147,
+      "ins": 0.1,
+      "tim": 0,
+      "shell": 0.01,
+      "shellMat": "fr4",
+      "shellName": "未安装（空气）",
+      "shellK": 0.026,
+      "shellRho": 1.2,
+      "shellTip": "未安装外壳",
+      "insMat": "pi",
+      "insName": "聚酰亚胺 PI 膜",
+      "insK": 0.2,
+      "timMat": "air",
+      "timName": "未安装（空气）",
+      "timK": 0.026,
+      "Rins": 0.06628694006326336,
+      "Rfer": 0.125,
+      "Rtim": 0,
+      "Rstack": 0.19128694006326336,
+      "stackDT": 0.2799266435393986,
+      "autoInnerC": true,
+      "autoInnerCConverged": true,
+      "autoInnerCPitch": 1.7374122295716148,
+      "autoInnerCRequired": 52.122366887148445,
+      "innerFeasibleC": true,
+      "audit": null
+     }
+    },
+    "locked": true
+   }
+  ]
+ }
+}

@@ -1,0 +1,193 @@
+# -*- coding: utf-8 -*-
+"""Disk-backed project library: module contract + real static-bridge HTTP path."""
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1]
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import wpt_launcher  # noqa: E402
+import wpt_projects as P  # noqa: E402
+
+
+def _request(url, payload=None, timeout=10.0):
+    data = None
+    headers = {}
+    if payload is not None:
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        headers["Content-Type"] = "application/json; charset=utf-8"
+    req = urllib.request.Request(url, data=data, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        return exc.code, json.loads(exc.read().decode("utf-8"))
+
+
+class ProjectLibraryTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="wpt_projects_test_")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_filename_rules(self):
+        self.assertEqual(P.sanitize_filename("中文 空格+加号"), "中文 空格+加号.wptproj")
+        self.assertEqual(P.sanitize_filename("CON"), "_CON.wptproj")
+        for bad in ("../evil.wptproj", "C:\\Windows\\x.wptproj", "x.exe", "", "NUL.wptproj"):
+            with self.assertRaises(P.ProjectError, msg=bad):
+                P.validate_filename(bad)
+
+    def test_crud_and_atomic_write(self):
+        project = {"input": {"P": 100}, "results": {"fem": {"L": 12.3}},
+                   "runs": [{"id": "r1"}, {"id": "r2", "locked": True}]}
+        saved = P.save_project({"name": "测试工程", "project": project}, self.tmp)
+        self.assertTrue(Path(saved["path"]).is_file())
+        self.assertEqual(list(Path(self.tmp, "projects").glob("*.tmp-*")), [])
+        listed = P.list_projects(self.tmp)
+        item = [i for i in listed["items"] if i["file"] == saved["file"]][0]
+        self.assertTrue(item["has_results"])
+        self.assertEqual(item["runs"], 2)
+        loaded = P.load_project(saved["file"], self.tmp)
+        self.assertEqual(loaded["project"]["input"]["P"], 100)
+        self.assertTrue(loaded["project"]["runs"][1]["locked"])
+        P.delete_project(saved["file"], self.tmp)
+        self.assertFalse(Path(saved["path"]).exists())
+        with self.assertRaises(P.ProjectError) as ctx:
+            P.load_project(saved["file"], self.tmp)
+        self.assertEqual(ctx.exception.code, 404)
+
+    def test_old_name_map_is_unwrapped(self):
+        saved = P.save_project({"name": "旧格式", "project": {
+            "旧格式": {"input": {"P": 7}, "results": {}, "runs": []}
+        }}, self.tmp)
+        loaded = P.load_project(saved["file"], self.tmp)
+        self.assertEqual(loaded["project"]["input"]["P"], 7)
+
+    def test_invalid_payloads_are_rejected(self):
+        bad = [
+            {"name": "x", "project": {"name": "x"}},
+            {"name": "x", "project": {"input": "str"}},
+            {"name": "x", "project": {"input": {}, "runs": {"a": 1}}},
+            {"name": "x", "project": {"input": {}, "results": [1, 2]}},
+        ]
+        for body in bad:
+            with self.assertRaises(P.ProjectError, msg=repr(body)):
+                P.save_project(body, self.tmp)
+
+    def test_invalid_saved_at_is_replaced(self):
+        saved = P.save_project({"name": "坏日期", "project": {
+            "input": {}, "savedAt": "昨天"
+        }}, self.tmp)
+        self.assertNotEqual(saved["savedAt"], "昨天")
+        self.assertGreater(P._parse_iso(saved["savedAt"]), 0)
+
+    def test_settings_and_isolation(self):
+        default = P.default_projects_dir(self.tmp)
+        self.assertEqual(default, Path(self.tmp) / "projects")
+        alt = Path(self.tmp) / "alt 工程"
+        payload = P.save_settings({"dir": str(alt)}, self.tmp)
+        self.assertTrue(payload["custom"])
+        self.assertEqual(Path(payload["dir"]), alt)
+        saved = P.save_project({"name": "新目录工程", "project": {"input": {}}}, self.tmp)
+        self.assertEqual(Path(saved["path"]).parent, alt)
+        with self.assertRaises(P.ProjectError):
+            P.save_settings({"dir": "relative\\path"}, self.tmp)
+        reset = P.save_settings({"dir": ""}, self.tmp)
+        self.assertFalse(reset["custom"])
+        self.assertEqual(Path(reset["dir"]), default)
+
+    def test_seed_projects_import_once(self):
+        first = P.list_projects(self.tmp)
+        names = {item["name"] for item in first["items"]}
+        self.assertIn("AGV-3kW-圆形-A", names)
+        self.assertIn("裸线圈-100W-A", names)
+        self.assertIn("单侧TX+线圈磁板-100W-A", names)
+        second = P.list_projects(self.tmp)
+        self.assertEqual(len(first["items"]), len(second["items"]))
+        tx = [i for i in second["items"] if "TX" in i["name"]][0]
+        project = P.load_project(tx["file"], self.tmp)["project"]
+        self.assertTrue(project["results"]["fem3d"])
+        self.assertEqual([r.get("locked") for r in project["runs"]], [False, True])
+
+    def test_dispatch_rejects_traversal(self):
+        code, body = P.dispatch("GET", "/projects/load",
+                                {"file": ["../evil.wptproj"]}, None, self.tmp)
+        self.assertEqual(code, 400)
+        self.assertFalse(body["ok"])
+        code, body = P.dispatch("POST", "/projects/save", None,
+                                {"file": "C:\\Windows\\x.wptproj", "name": "x",
+                                 "project": {"input": {}}}, self.tmp)
+        self.assertEqual(code, 400)
+
+
+class StaticBridgeProjectHTTPTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="wpt_projects_http_")
+        self.srv, self.thread = wpt_launcher.start_static_bridge(0, Path(self.tmp))
+        self.base = "http://127.0.0.1:%d" % self.srv.server_address[1]
+
+    def tearDown(self):
+        try:
+            self.srv.shutdown()
+            self.srv.server_close()
+        finally:
+            self.thread.join(timeout=5)
+            shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_projects_endpoints(self):
+        code, listing = _request(self.base + "/projects")
+        self.assertEqual(code, 200)
+        self.assertTrue(listing["ok"])
+        self.assertIsInstance(listing["items"], list)
+
+        code, saved = _request(self.base + "/projects/save", {
+            "name": "HTTP 工程+1",
+            "project": {"input": {"P": 55}, "results": {"fem": {"L": 1.0}},
+                        "runs": [{"id": "r1", "locked": True}]},
+        })
+        self.assertEqual(code, 200, saved)
+        file = urllib.parse.quote(saved["file"])
+
+        code, loaded = _request(self.base + "/projects/load?file=" + file)
+        self.assertEqual(code, 200)
+        self.assertEqual(loaded["project"]["input"]["P"], 55)
+        self.assertTrue(loaded["project"]["runs"][0]["locked"])
+
+        code, settings = _request(self.base + "/projects/settings")
+        self.assertEqual(code, 200)
+        self.assertTrue(settings["ok"])
+
+        code, deleted = _request(self.base + "/projects/delete", {"file": saved["file"]})
+        self.assertEqual(code, 200)
+        self.assertTrue(deleted["ok"])
+
+        code, missing = _request(self.base + "/projects/load?file=" + file)
+        self.assertEqual(code, 404)
+
+    def test_origin_guard_blocks_foreign_write(self):
+        req = urllib.request.Request(
+            self.base + "/projects/delete",
+            data=json.dumps({"file": "x.wptproj"}).encode("utf-8"),
+            headers={"Content-Type": "application/json",
+                     "Origin": "http://evil.example"},
+        )
+        try:
+            urllib.request.urlopen(req, timeout=10)
+            self.fail("foreign Origin should be rejected")
+        except urllib.error.HTTPError as exc:
+            self.assertEqual(exc.code, 403)
+
+
+if __name__ == "__main__":
+    unittest.main()

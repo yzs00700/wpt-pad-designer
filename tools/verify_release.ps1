@@ -5,8 +5,12 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
+# onedir: exe and _internal/ are siblings
 $exe = Join-Path $root "WPT Pad.exe"
+$sumsPath = Join-Path $root "SHA256SUMS.txt"
 if (-not (Test-Path $exe)) { throw "WPT Pad.exe not found in $root" }
+if (-not (Test-Path (Join-Path $root "_internal"))) { Write-Warning "onedir _internal/ not found; package may be onefile" }
+$expectedMin = 60   # onedir has far more than 21 files; exact value comes from SHA256SUMS
 $stamp = Get-Date -Format "yyyyMMdd_HHmmss"
 $data = Join-Path $env:TEMP ("WPT-Pad-smoke-" + $stamp)
 New-Item -ItemType Directory -Path $data -Force | Out-Null
@@ -38,6 +42,14 @@ try {
     $page = (Invoke-WebRequest -Uri "http://127.0.0.1:$Port/" -TimeoutSec 30).Content
     if ($page -notmatch "runSelectedBtn") { throw "page missing runSelectedBtn" }
     if ($page -match "simMasterSel") { throw "page still contains removed master switch" }
+    # onedir extra check: project library endpoint
+    try {
+        $pj = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/projects" -TimeoutSec 10
+        if (-not $pj.ok) { throw "GET /projects not ok" }
+        Write-Host ("PROJECTS OK items=" + $pj.items.Count)
+    } catch {
+        Write-Host "PROJECTS MISSING (expected before /projects lands)" -ForegroundColor Yellow
+    }
     Write-Host "PAGE OK" -ForegroundColor Green
 
     if ($Full) {

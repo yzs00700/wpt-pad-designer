@@ -32,6 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote
 
 from wpt_contract import validate_3d_payload, validate_thermal_payload
+import wpt_projects
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -1137,6 +1138,10 @@ class Handler(BaseHTTPRequestHandler):
         if not self._origin_ok(write=False):
             return self._json({"error": "origin not allowed"}, 403)
         path = urlparse(self.path).path
+        if path == "/projects" or path.startswith("/projects/"):
+            query = parse_qs(urlparse(self.path).query)
+            code, obj = wpt_projects.dispatch("GET", path, query, None, _DATA_DIR)
+            return self._json(obj, code)
         if path.startswith("/artifacts/"):
             rel = unquote(path[len("/artifacts/"):]).replace("/", os.sep)
             target = os.path.realpath(os.path.join(AUDIT_OUT, rel))
@@ -1215,6 +1220,15 @@ class Handler(BaseHTTPRequestHandler):
         if not self._origin_ok(write=True):
             return self._json({"error": "origin not allowed"}, 403)
         path = urlparse(self.path).path
+        if path == "/projects" or path.startswith("/projects/"):
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            except Exception as e:
+                return self._json({"ok": False, "error": "请求体解析失败: %s" % e}, 400)
+            query = parse_qs(urlparse(self.path).query)
+            code, obj = wpt_projects.dispatch("POST", path, query, body, _DATA_DIR)
+            return self._json(obj, code)
         if path not in ("/solve", "/solve3d", "/solve3d/cancel", "/solve/cancel",
                         "/thermal", "/thermal/cancel"):
             return self._json({"error": "not found"}, 404)

@@ -26,6 +26,8 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import wpt_projects
+
 APP_NAME = "WPT Pad"
 VERSION = "1.0"
 DISPLAY_VERSION = "2026 R1"
@@ -191,13 +193,30 @@ def start_static_bridge(port: int, data_dir: Path):
     outdir = str(data_dir / "jobs_2d")
 
     class Handler(BaseHTTPRequestHandler):
+        def _allowed_origins(self):
+            port = self.server.server_address[1]
+            return ("http://127.0.0.1:%d" % port, "http://localhost:%d" % port)
+
+        def _origin_ok(self, write=False):
+            origin = self.headers.get("Origin")
+            if origin is None:                 # CLI / curl / same-origin navigation
+                return True
+            if origin in self._allowed_origins():
+                return True
+            if origin == "null" and not write:  # file:// read-only page
+                return True
+            return False
+
         def _json(self, obj, code=200):
             body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.wfile.write(body)
+            except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                pass
 
         def _file(self, name: str, ctype: str):
             path = root / name
@@ -212,7 +231,14 @@ def start_static_bridge(port: int, data_dir: Path):
             self.wfile.write(body)
 
         def do_GET(self):
-            path = urllib.parse.urlparse(self.path).path
+            parsed = urllib.parse.urlparse(self.path)
+            path = parsed.path
+            if path == "/projects" or path.startswith("/projects/"):
+                if not self._origin_ok(write=False):
+                    return self._json({"ok": False, "error": "origin not allowed"}, 403)
+                query = urllib.parse.parse_qs(parsed.query)
+                code, obj = wpt_projects.dispatch("GET", path, query, None, data_dir)
+                return self._json(obj, code)
             if path == "/health":
                 return self._json({"ok": True, "busy": False, "job_active": False,
                                    "mode": "static", "t": time.strftime("%H:%M:%S")})
@@ -232,12 +258,25 @@ def start_static_bridge(port: int, data_dir: Path):
             return self._json({"error": "not found: %s" % path}, 404)
 
         def do_POST(self):
+            parsed = urllib.parse.urlparse(self.path)
+            path = parsed.path
             length = int(self.headers.get("Content-Length") or 0)
+            raw = b""
             if length:
                 try:
-                    self.rfile.read(length)
+                    raw = self.rfile.read(length)
                 except OSError:
-                    pass
+                    raw = b""
+            if path == "/projects" or path.startswith("/projects/"):
+                if not self._origin_ok(write=True):
+                    return self._json({"ok": False, "error": "origin not allowed"}, 403)
+                try:
+                    body = json.loads(raw.decode("utf-8") or "{}")
+                except Exception as exc:
+                    return self._json({"ok": False, "error": "请求体解析失败: %s" % exc}, 400)
+                query = urllib.parse.parse_qs(parsed.query)
+                code, obj = wpt_projects.dispatch("POST", path, query, body, data_dir)
+                return self._json(obj, code)
             return self._json({
                 "error": "未检测到 AEDT，当前为解析模式。2D/3D/热求解需要安装 ANSYS AEDT 及其许可证。",
                 "mode": "static",
