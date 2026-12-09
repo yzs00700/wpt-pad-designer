@@ -104,6 +104,20 @@ class ProjectLibraryTests(unittest.TestCase):
         self.assertNotEqual(saved["savedAt"], "昨天")
         self.assertGreater(P._parse_iso(saved["savedAt"]), 0)
 
+    def test_documents_dir_uses_shell_folder(self):
+        if os.name != "nt":
+            self.skipTest("Windows only")
+        try:
+            import winreg
+            key_path = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+                raw, _ = winreg.QueryValueEx(key, "Personal")
+            expected = Path(os.path.expandvars(raw))
+        except Exception:
+            self.skipTest("registry Personal unavailable")
+        self.assertEqual(P._documents_dir(), expected)
+        self.assertEqual(P.default_projects_dir(), expected / "WPT Pad" / "工程")
+
     def test_path_chars_are_stripped_from_display_name(self):
         saved = P.save_project({"name": "../evil", "project": {"input": {}}}, self.tmp)
         self.assertEqual(saved["file"], "_evil.wptproj")

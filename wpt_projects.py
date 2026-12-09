@@ -59,6 +59,22 @@ def resolve_data_dir(explicit=None) -> Path:
 
 
 def _documents_dir() -> Path:
+    """Resolve the real Documents folder.
+
+    ``USERPROFILE\\Documents`` is wrong when the shell folder is redirected
+    (OneDrive or another drive), which is common on Chinese Windows installs.
+    Prefer the Explorer "Personal" shell folder and fall back to the profile.
+    """
+    if os.name == "nt":
+        try:
+            import winreg
+            key_path = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+                raw, _ = winreg.QueryValueEx(key, "Personal")
+            if isinstance(raw, str) and raw.strip():
+                return _expand(raw)
+        except Exception:
+            pass
     home = Path(os.environ.get("USERPROFILE") or Path.home())
     return home / "Documents"
 
