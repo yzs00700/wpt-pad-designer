@@ -230,7 +230,7 @@
 - [x] 3D 参数扫描 UI（19 项）
 - [ ] 拼块磁板 3D 拼缝
 - [ ] 样机温升 / Rac/Q / EMC 实测
-- [ ] PDF 在 Firefox/Safari 的兼容性
+- [~] PDF 在 Firefox/Safari 的兼容性：Firefox 159 / WebKit 27.2 引擎级已验证报告与 Word；macOS 实机 Safari 仍未验证
 - [x] 本地 CI 自动回归（`python wpt_ci.py`：unittest 61 项 + 2D/3D 存档回归通过）
 - [ ] GitHub Actions 托管运行（当前 token 缺 `workflow` scope，未接入）
 
@@ -334,12 +334,13 @@
   - 启动目标未达成：再次打开实测 3.9–5.1 s，需求目标 2–3 s。
 - 验证：122 项 unittest 通过（退出码 0）；`build_payload.py --check` OK；`wpt_ci.py` 退出码 0，输出 `CI PASS`。
 - 干净环境模拟（2026-12-09 09:40）：最终 zip 解压到空目录、使用全新临时数据目录，跑 `verify_release.ps1 -Full`：`/health` 200、`/detect` 找到 2025 R2、页面检查通过、真实 2D `102.2 s, L 72.6 µH, M 51.29 µH, k 0.7065`，`RELEASE SMOKE PASS`，端口关闭、无残留进程；21 文件校验通过、0 垃圾文件。证据：`E:\Personal\Temp\opencode\wpt-pad-sdd-20261207\clean_sim_20261209\clean_sim_evidence.txt`。**这是同一台机器上的干净目录/干净数据目录模拟，不等于另一台机器实测。**
-- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `48afc52f7b54baae01c4624dd15f7a661f9538c7b7f76f135c0bfe8624270f04`，1135 个文件（2026-12-09 第四次重建）；
+- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `1f7f138b8931a70c948022cd114023878639d2cf03f5974c364b1541628e0ed2`，1135 个文件（2026-12-09 第四次重建）；
   打包方式 onedir（`WPT Pad/WPT Pad.exe + _internal/`），解压后目录内 `SHA256SUMS.txt` 校验通过，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、`/projects` 返回 3 个种子工程、页面检查通过；跑前/跑后 `%TEMP%\_MEI*` 目录数差值为 0。
 - 工程库：`/projects` 端点 + `wpt_projects.py`；默认 `我的文档\WPT Pad\工程`（本机为 `E:\Personal\Documents\WPT Pad\工程`），可修改文件夹、打开外部工程文件、删除；首次启动幂等导入 3 个旧工程（`seed_projects/`）。
 - 启动状态：所有一级标题（左栏与右栏）默认收起，不再持久化展开态。
 - 数据安全：覆盖保存前保留 `*.wptproj.bak`；删除工程时一并清理；结果未变化时重复保存不再堆叠 `runs`。
 - 报告导出：PDF（WebView2/Edge 打印）之外新增 Word（`.doc`，Word 兼容 HTML，图片尽量内嵌），打包 exe 实测下载 4356 B，含标题/`参数报告`/Word 命名空间。
+- 跨引擎：Firefox 159 与 WebKit 27.2（Playwright）下页面 14 个一级/9 个二级全收起，`wpt.collapsed.v5=null`，报告窗口可打开，Word 下载成功，0 JS 错误、无横向溢出；macOS 实机 Safari 与系统安装版 Firefox 的打印对话框仍未测。
 - 热物性：`timK` 与 `tim_k` 已统一为同一 TIM 导热系数；只给一个时两处同时使用，同时给出且不一致返回 400。
 - 验证：145 项 unittest 通过（新增 `tests/test_wpt_projects.py` 15 项、`tests/test_wpt_projects_ui.py` 2 项浏览器测试、页面契约 5 项）；`build_payload.py --check` OK；`wpt_ci.py` 退出码 0，输出 `CI PASS`。
 - 遗留：冷启动窗口出现前约 35 s 无界面（WebView2 + pythonnet 初始化）；再次打开 3.9–5.1 s，未达 2–3 s 目标；**另一台机器/同事机实测未做**（本机干净目录模拟已通过）；150% 缩放 4K 复核未做。
