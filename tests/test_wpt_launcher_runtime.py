@@ -1,0 +1,102 @@
+# -*- coding: utf-8 -*-
+"""Launcher runtime contract: splash content, bridge watchdog, safe --stop."""
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1]
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import wpt_launcher as L  # noqa: E402
+
+
+class SplashContentTests(unittest.TestCase):
+    def test_splash_has_no_long_english_tagline(self):
+        html = L._desktop_loading_html()
+        self.assertNotIn("Wireless Power Transfer", html)
+        self.assertNotIn("tagline", html)
+
+    def test_splash_shows_only_supported_aedt_line(self):
+        html = L._desktop_loading_html()
+        self.assertIn("支持 ANSYS AEDT 2025 R2", html)
+        self.assertNotIn("未安装", html)
+
+    def test_version_sits_right_after_chinese_name(self):
+        html = L._desktop_loading_html()
+        self.assertIn('<span class="ver">2026 R1</span>', html)
+        cn = html.index('class="cn"')
+        ver = html.index('class="ver"')
+        sup = html.index('class="support"')
+        self.assertLess(cn, ver)
+        self.assertLess(ver, sup)
+        self.assertIn(".ver{margin-left:10px;font-size:10px", html)
+
+    def test_splash_status_is_replaceable(self):
+        html = L._desktop_loading_html("桥接已停止，正在自动重启…")
+        self.assertIn("桥接已停止，正在自动重启…", html)
+        self.assertNotIn("__STATUS__", html)
+        self.assertNotIn("__HINT__", html)
+        self.assertNotIn("__LOGO__", html)
+
+    def test_splash_uses_one_grid_column(self):
+        html = L._desktop_loading_html()
+        self.assertIn(".box{width:300px", html)
+        # every block shares the column edges: full-width rule and progress bar
+        self.assertIn(".rule{margin-top:26px;height:1px;width:100%", html)
+        self.assertIn(".b{margin-top:12px;width:100%", html)
+        # status row is left/right aligned inside the column
+        self.assertIn('<div class="row"><span class="l">', html)
+        self.assertIn('<span class="r">首次启动最长约 180 秒</span>', html)
+
+    def test_splash_has_no_capsule_support_badge(self):
+        html = L._desktop_loading_html()
+        self.assertIn('<div class="support">支持 ANSYS AEDT 2025 R2</div>', html)
+        self.assertNotIn("border-radius:999px", html)
+        self.assertNotIn('<div class="support"><i></i>', html)
+
+
+class BridgeResilienceTests(unittest.TestCase):
+    def test_url_port_parsing(self):
+        self.assertEqual(L._url_port("http://127.0.0.1:8765/"), 8765)
+        self.assertIsNone(L._url_port("http://127.0.0.1/"))
+
+    def test_watchdog_and_restart_helpers_exist(self):
+        for name in ("_bridge_watchdog", "_restart_bridge", "_pid_is_bridge"):
+            self.assertTrue(callable(getattr(L, name, None)), name)
+
+    def test_watchdog_reloads_branded_page_instead_of_browser_error(self):
+        src = (HERE / "wpt_launcher.py").read_text(encoding="utf-8")
+        self.assertIn("window.load_html(_desktop_loading_html(", src)
+        self.assertIn("_restart_bridge(data_dir, args)", src)
+
+    def test_watchdog_judges_liveness_by_tcp_port_not_health_latency(self):
+        # a busy bridge (2D/3D solve) may answer /health slowly; it must never be restarted
+        src = (HERE / "wpt_launcher.py").read_text(encoding="utf-8")
+        self.assertIn("if port and port_listening(int(port)):", src)
+
+    def test_warm_open_verifies_bridge_before_opening_window(self):
+        src = (HERE / "wpt_launcher.py").read_text(encoding="utf-8")
+        self.assertIn("if url and port and health(int(port)):", src)
+        self.assertIn("clear_runtime(data_dir)", src)
+
+    @unittest.skipUnless(os.name == "nt", "Windows only")
+    def test_pid_guard_rejects_foreign_process(self):
+        # our own python process is not the bridge -> must not be reported as bridge
+        self.assertFalse(L._pid_is_bridge(os.getpid()))
+
+    def test_stop_background_bridge_clears_stale_runtime(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp)
+            L.write_runtime(data_dir, {"pid": 999999, "port": 8765,
+                                       "url": "http://127.0.0.1:8765/"})
+            self.assertFalse(L.stop_background_bridge(data_dir))
+            self.assertFalse((data_dir / "launcher.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

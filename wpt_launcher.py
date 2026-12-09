@@ -290,13 +290,34 @@ def clear_runtime(data_dir: Path) -> None:
         pass
 
 
-def stop_background_bridge(data_dir: Path) -> None:
+def _pid_is_bridge(pid: int) -> bool:
+    """True only when the PID really is our bridge process (a stale launcher.json
+    may point at a recycled PID belonging to something else)."""
+    try:
+        out = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+             "(Get-CimInstance Win32_Process -Filter \"ProcessId=%d\").CommandLine" % pid],
+            capture_output=True, text=True, timeout=15)
+        return "wpt_bridge.py" in (out.stdout or "")
+    except Exception:
+        return False
+
+
+def stop_background_bridge(data_dir: Path) -> bool:
+    """Stop the warm bridge; returns True when a bridge process was killed."""
     rt = read_runtime(data_dir)
     pid = rt.get("pid")
-    if pid:
+    killed = False
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        pid = 0
+    if pid and _pid_is_bridge(pid):
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        killed = True
     clear_runtime(data_dir)
+    return killed
 
 
 def _app_menu(data_dir: Path, window):
@@ -586,33 +607,39 @@ def _brand_data_uri() -> str:
         return ""
 
 
-def _desktop_loading_html() -> str:
+def _desktop_loading_html(status: str | None = None, hint: str | None = None) -> str:
+    """Branded start page.
+
+    Layout rules: one 380px column, every block spans the same left/right edge,
+    spacing follows a 4px scale (28 / 10 / 26 / 22 / 26 / 12).
+    """
     uri = _brand_data_uri()
     logo = ('<img class="logo" src="' + uri + '" alt="WPT Pad">') if uri else '<div class="logoFallback">⚡</div>'
     html = """<!doctype html><html><head><meta charset="utf-8">
 <style>
-body{margin:0;background:radial-gradient(900px 620px at 50% 42%,#12251d 0%,#0e1a16 62%,#0b1512 100%);
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;padding:32px;background:radial-gradient(900px 620px at 50% 42%,#12251d 0%,#0e1a16 62%,#0b1512 100%);
 color:#d6e4dc;font-family:'Microsoft YaHei UI','Segoe UI',sans-serif;display:flex;align-items:center;
-justify-content:center;height:100vh;overflow:hidden}
-.box{text-align:center;position:relative;transform:translateY(-2vh)}
-.logoWrap{position:relative;width:124px;height:124px;margin:0 auto 22px;display:grid;place-items:center}
+justify-content:center;overflow:hidden}
+.box{width:300px;max-width:100%;margin:0 auto;display:flex;flex-direction:column;align-items:stretch;text-align:center}
+.logoWrap{position:relative;width:124px;height:124px;margin:0 auto 28px;display:grid;place-items:center}
 .logo{width:112px;height:112px;object-fit:contain;border-radius:28px;position:relative;z-index:2;
 animation:float 3.2s ease-in-out infinite;box-shadow:0 16px 44px rgba(0,0,0,.38),0 0 0 1px rgba(39,192,138,.18)}
 .logoFallback{font-size:64px;line-height:112px;width:112px;height:112px;border-radius:28px;background:#16271f;
 position:relative;z-index:2;animation:float 3.2s ease-in-out infinite}
 .logoWrap:after{content:"";position:absolute;inset:0;border-radius:32px;border:1px solid rgba(39,192,138,.5);
 animation:framePulse 3.2s ease-out infinite;pointer-events:none}
-.en{font-size:31px;font-weight:800;letter-spacing:.8px;line-height:1.1}
-.cn{margin-top:6px;font-size:14px;font-weight:600;color:#cfe8dd;letter-spacing:3px}
-.tagline{margin-top:6px;font-size:9.5px;color:#6f9485;letter-spacing:2.4px;text-transform:uppercase}
-.ver{margin-top:7px;font-size:10px;color:#5f7f72;letter-spacing:1.4px}
-.support{display:inline-flex;align-items:center;gap:6px;margin-top:17px;padding:4px 11px;
-border:1px solid rgba(39,192,138,.28);border-radius:999px;background:rgba(39,192,138,.07);
-font-size:11px;color:#a9cdbf;letter-spacing:.3px}
-.support i{width:5px;height:5px;border-radius:50%;background:#27c08a;display:inline-block}
-.s{margin-top:18px;color:#8fb3a5;font-size:12.5px;line-height:1.75}
-.b{margin-top:18px;width:250px;height:3px;background:#20342b;border-radius:2px;overflow:hidden;
-margin-left:auto;margin-right:auto}
+.en{font-size:32px;font-weight:800;letter-spacing:.8px;line-height:1.15}
+.cn{margin-top:10px;font-size:15px;font-weight:600;color:#cfe8dd;letter-spacing:3px}
+.ver{margin-left:10px;font-size:10px;font-weight:500;color:#7fa596;letter-spacing:1.2px}
+.rule{margin-top:26px;height:1px;width:100%;background:linear-gradient(90deg,transparent,rgba(39,192,138,.38),transparent)}
+.support{margin-top:20px;font-size:12px;line-height:1.6;color:#8fb3a5;letter-spacing:.6px}
+.row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:22px;
+font-size:11.5px;line-height:1.6;color:#8fb3a5}
+.row .l{text-align:left;white-space:nowrap}
+.row .r{text-align:right;color:#6f9485;white-space:nowrap}
+.b{margin-top:12px;width:100%;height:3px;background:#20342b;border-radius:2px;overflow:hidden}
 .b i{display:block;width:40%;height:100%;background:#27c08a;animation:m 1.4s ease-in-out infinite}
 @keyframes m{0%{margin-left:-40%}100%{margin-left:100%}}
 @keyframes float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.02)}}
@@ -620,13 +647,16 @@ margin-left:auto;margin-right:auto}
 </style></head><body><div class="box">
 <div class="logoWrap">__LOGO__</div>
 <div class="en">WPT Pad</div>
-<div class="cn">无线充设计器</div>
-<div class="tagline">WPT · Wireless Power Transfer</div>
-<div class="ver">2026 R1</div>
-<div class="support"><i></i>支持 ANSYS AEDT 2025 R2</div>
-<div class="s">正在检测 AEDT 并启动桥接…<br>首次启动最长约 180 秒</div>
+<div class="cn">无线充设计器<span class="ver">2026 R1</span></div>
+<div class="rule"></div>
+<div class="support">支持 ANSYS AEDT 2025 R2</div>
+<div class="row"><span class="l">__STATUS__</span><span class="r">__HINT__</span></div>
 <div class="b"><i></i></div></div></body></html>"""
-    return html.replace("__LOGO__", logo)
+    left = status or "正在检测 AEDT 并启动桥接…"
+    right = hint if hint is not None else ("" if status else "首次启动最长约 180 秒")
+    return (html.replace("__LOGO__", logo)
+                .replace("__STATUS__", left)
+                .replace("__HINT__", right))
 
 
 def _desktop_error_html(msg: str, data_dir: Path) -> str:
@@ -641,13 +671,100 @@ code{background:#182a22;padding:2px 5px;border-radius:4px}</style></head><body><
 <p>修正后请关闭本窗口并重新运行 <code>WPT Pad.exe</code>。</p></div></body></html>""")
 
 
-def _open_native_url(url: str, data_dir: Path) -> int:
+def _url_port(url: str):
+    try:
+        return int(url.rsplit(":", 1)[1].split("/")[0])
+    except (IndexError, ValueError):
+        return None
+
+
+def _restart_bridge(data_dir: Path, args):
+    """Start a fresh bridge (or the parse-only server) and return (url, handle)."""
+    started = time.strftime("%Y-%m-%d %H:%M:%S")
+    info = None if getattr(args, "force_static", False) else detect_aedt(getattr(args, "root", None))
+    if info and info.get("python") and info.get("pyaedt"):
+        port = pick_port(getattr(args, "port", None))
+        proc, _, log = start_bridge(info["python"], port, data_dir)
+        try:
+            wait_ready(proc, port)
+        except Exception:
+            stop_bridge(proc)
+            log.close()
+            raise
+        url = "http://127.0.0.1:%d/" % port
+        write_runtime(data_dir, {"pid": proc.pid, "port": port, "url": url, "started": started})
+        log.close()
+        return url, proc
+    port = pick_port(getattr(args, "port", None))
+    srv, _ = start_static_bridge(port, data_dir)
+    url = "http://127.0.0.1:%d/" % port
+    write_runtime(data_dir, {"pid": None, "port": port, "mode": "static", "url": url,
+                             "started": started})
+    return url, srv
+
+
+def _bridge_watchdog(window, state: dict, data_dir: Path, args) -> None:
+    """Keep the window usable: never let WebView2 show its own error page.
+
+    When the bridge stops answering, load the branded WPT Pad page, restart the
+    bridge in the background and reload the designer page.
+    """
+    fails = 0
+    while not state.get("closing"):
+        time.sleep(2.0)
+        if state.get("closing"):
+            return
+        port = state.get("port")
+        # 只看 TCP 端口：求解期间 /health 可能因为 AEDT 占满 CPU 而变慢，
+        # 不能把“忙”当成“挂了”，否则会在 2D/3D 求解中误杀桥接。
+        if port and port_listening(int(port)):
+            fails = 0
+            continue
+        fails += 1
+        if fails < 2:
+            continue
+        fails = 0
+        try:
+            window.load_html(_desktop_loading_html("桥接已停止，正在自动重启…"))
+        except Exception:
+            return
+        try:
+            url, _handle = _restart_bridge(data_dir, args)
+        except Exception as e:
+            try:
+                window.load_html(_desktop_error_html(
+                    "桥接已停止，自动重启失败：%s" % e, data_dir))
+            except Exception:
+                pass
+            return
+        state["port"] = _url_port(url)
+        if state.get("closing"):
+            return
+        try:
+            window.load_url(url)
+        except Exception:
+            return
+
+
+def _open_native_url(url: str, data_dir: Path, args=None) -> int:
     import webview
+    state = {"closing": False, "port": _url_port(url)}
     window = webview.create_window(APP_NAME + " " + DISPLAY_VERSION, url, width=1600, height=1000,
                                    min_size=(1100, 700), background_color="#0e1a16", text_select=True)
-    webview.start(gui="edgechromium", private_mode=False,
-                  storage_path=str(data_dir / "webview"), icon=_window_icon(),
-                  menu=_app_menu(data_dir, window))
+
+    def on_closed():
+        state["closing"] = True
+
+    window.events.closed += on_closed
+    if args is not None:
+        threading.Thread(target=_bridge_watchdog, args=(window, state, data_dir, args),
+                         daemon=True).start()
+    try:
+        webview.start(gui="edgechromium", private_mode=False,
+                      storage_path=str(data_dir / "webview"), icon=_window_icon(),
+                      menu=_app_menu(data_dir, window))
+    finally:
+        state["closing"] = True
     return 0
 
 
@@ -661,11 +778,19 @@ def run_desktop(args, data_dir: Path) -> int | None:
     existing = None if getattr(args, "force_static", False) else find_existing_bridge(data_dir)
     if existing:
         # Warm bridge: reopen the UI directly, typically 2-3 s.
-        return _open_native_url("http://127.0.0.1:%d/" % existing, data_dir)
+        return _open_native_url("http://127.0.0.1:%d/" % existing, data_dir, args)
     window = webview.create_window(APP_NAME + " " + DISPLAY_VERSION, html=_desktop_loading_html(),
                                    width=1600, height=1000, min_size=(1100, 700),
                                    background_color="#0e1a16", text_select=True)
-    state = {"proc": None, "static": None, "spawned": False, "closing": False, "cleaned": False, "url": None}
+    state = {"proc": None, "static": None, "spawned": False, "closing": False, "cleaned": False,
+             "url": None, "port": None, "watchdog": False}
+
+    def start_watchdog():
+        if state["watchdog"] or state["closing"]:
+            return
+        state["watchdog"] = True
+        threading.Thread(target=_bridge_watchdog, args=(window, state, data_dir, args),
+                         daemon=True).start()
 
     def cleanup():
         if state["cleaned"]:
@@ -691,7 +816,9 @@ def run_desktop(args, data_dir: Path) -> int | None:
             existing = find_existing_bridge(data_dir)
             if existing:
                 state["url"] = "http://127.0.0.1:%d/" % existing
+                state["port"] = existing
                 window.load_url(state["url"])
+                start_watchdog()
                 return
             info = None if getattr(args, "force_static", False) else detect_aedt(args.root, refresh=args.refresh_aedt)
             if info and info.get("python") and info.get("pyaedt"):
@@ -721,7 +848,9 @@ def run_desktop(args, data_dir: Path) -> int | None:
             if state["closing"]:
                 cleanup()
                 return
+            state["port"] = _url_port(state["url"])
             window.load_url(state["url"])
+            start_watchdog()
         except Exception as e:
             if state["closing"]:
                 cleanup()
@@ -735,8 +864,21 @@ def run_desktop(args, data_dir: Path) -> int | None:
         state["closing"] = True
         cleanup()
 
+    shown = threading.Event()
+
+    def on_shown():
+        shown.set()
+
+    window.events.shown += on_shown
     window.events.closed += on_closed
-    threading.Thread(target=boot, daemon=True).start()
+
+    def boot_after_splash():
+        # 先让启动页显示出来，再做耗时的 AEDT 检测与桥接启动，
+        # 避免双击后几十秒屏幕上什么都没有。
+        shown.wait(timeout=10.0)
+        boot()
+
+    threading.Thread(target=boot_after_splash, daemon=True).start()
     try:
         webview.start(gui="edgechromium", private_mode=False,
                       storage_path=str(data_dir / "webview"), icon=_window_icon(),
@@ -811,8 +953,9 @@ def main(argv=None) -> int:
     ensure_data_dirs(data_dir)
 
     if args.stop:
-        stop_background_bridge(data_dir)
-        print("WPT Pad background bridge stopped")
+        killed = stop_background_bridge(data_dir)
+        print("WPT Pad background bridge stopped" if killed
+              else "WPT Pad background bridge was not running")
         return 0
 
     if args.check:
@@ -831,14 +974,18 @@ def main(argv=None) -> int:
             return 0
         rt = read_runtime(data_dir)
         url = rt.get("url")
-        if url:
+        port = rt.get("port")
+        if url and port and health(int(port)):
             if not args.browser:
                 try:
-                    return _open_native_url(url, data_dir)
+                    return _open_native_url(url, data_dir, args)
                 except Exception:
                     pass
             open_page(url)
-        return 0
+            return 0
+        # 另一个启动器进程既没窗口也没可用桥接：
+        # 清掉过期记录，按正常流程启动。
+        clear_runtime(data_dir)
 
     if not args.browser:
         try:
