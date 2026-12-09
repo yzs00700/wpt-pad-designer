@@ -84,6 +84,24 @@ class BridgeResilienceTests(unittest.TestCase):
         self.assertIn("def bridge_api_ok(data)", src)
         self.assertIn("clear_runtime(data_dir)", src)
 
+    def test_window_geometry_centers_inside_work_area(self):
+        x, y, w, h = L._window_geometry(preferred=(1600, 1000), margin=40,
+                                        work_area=(0, 0, 1920, 1040))
+        self.assertEqual((w, h), (1600, 960))
+        self.assertEqual((x, y), (160, 40))
+        self.assertGreaterEqual(y + h, 0)
+        self.assertLessEqual(y + h, 1040)
+
+    def test_window_geometry_shrinks_on_small_screens(self):
+        x, y, w, h = L._window_geometry(preferred=(1600, 1000), margin=40,
+                                        work_area=(0, 0, 1366, 728))
+        self.assertLessEqual(w, 1366)
+        self.assertLessEqual(h, 728)
+        self.assertGreaterEqual(x, 0)
+        self.assertGreaterEqual(y, 0)
+        self.assertLessEqual(x + w, 1366)
+        self.assertLessEqual(y + h, 728)
+
     def test_old_bridge_without_api_version_is_not_reused(self):
         self.assertFalse(L.bridge_api_ok({"ok": True}))
         self.assertFalse(L.bridge_api_ok({"ok": True, "api_version": 1}))

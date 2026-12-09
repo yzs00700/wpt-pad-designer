@@ -1,5 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_all
+from PyInstaller.building.splash import Splash
 
 datas = []
 binaries = []
@@ -27,9 +28,22 @@ a = Analysis(
 )
 pyz = PYZ(a.pure)
 
+# Native splash shown immediately at process start, before WebView2/pythonnet
+# initialize. Closed from wpt_launcher._close_splash() once the window is up.
+splash = Splash(
+    'brand/splash.png',
+    binaries=a.binaries,
+    datas=a.datas,
+    text_pos=None,
+    text_size=12,
+    minify_script=True,
+    always_on_top=True,
+)
+
 exe = EXE(
     pyz,
     a.scripts,
+    splash,
     [],
     name='WPT Pad',
     exclude_binaries=True,          # onedir: 依赖交给 COLLECT
@@ -52,6 +66,7 @@ coll = COLLECT(
     exe,
     a.binaries,
     a.datas,
+    splash.binaries,
     strip=False,
     upx=True,
     upx_exclude=[],

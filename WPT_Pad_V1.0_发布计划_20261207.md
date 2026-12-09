@@ -52,7 +52,7 @@
 - [x] 桥接被外部结束后窗口自动重启桥接并重新加载页面，不出现 WebView2 自带错误页
 - [x] 启动页按 300px 栅格排版：LOGO 居中、`无线充设计器 2026 R1`、支持 AEDT 纯文字行、状态行左右对齐、进度条与列同宽；无长英文副标题、无胶囊标签
 - [x] 无 AEDT 机器：页面可用，求解按钮有明确提示（静态回退实测）
-- [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 1135 个文件校验通过；zip SHA256 `31d36f26…ca0cb4`）
+- [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 1136 个文件校验通过；zip SHA256 `6442cf16…73fc32`）
 - [x] 工程库落盘（`wpt_projects.py` + `/projects`）
 - [x] 启动全部收起
 - [x] onedir 打包（根除 `_MEI` 弹窗）

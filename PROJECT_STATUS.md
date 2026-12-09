@@ -334,8 +334,9 @@
   - 启动目标未达成：再次打开实测 3.9–5.1 s，需求目标 2–3 s。
 - 验证：122 项 unittest 通过（退出码 0）；`build_payload.py --check` OK；`wpt_ci.py` 退出码 0，输出 `CI PASS`。
 - 干净环境模拟（2026-12-09 09:40）：最终 zip 解压到空目录、使用全新临时数据目录，跑 `verify_release.ps1 -Full`：`/health` 200、`/detect` 找到 2025 R2、页面检查通过、真实 2D `102.2 s, L 72.6 µH, M 51.29 µH, k 0.7065`，`RELEASE SMOKE PASS`，端口关闭、无残留进程；21 文件校验通过、0 垃圾文件。证据：`E:\Personal\Temp\opencode\wpt-pad-sdd-20261207\clean_sim_20261209\clean_sim_evidence.txt`。**这是同一台机器上的干净目录/干净数据目录模拟，不等于另一台机器实测。**
-- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `31d36f26ae1cbf6adc7928b7d15773249efc5b0764034a7f0d77d6bfd8ca0cb4`，1135 个文件（2026-12-09 第四次重建）；
+- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `6442cf167e97043a01c74543a34ced3c7a1d7f6c32c6b903332eff24c873fc32`，1136 个文件（2026-12-09 第四次重建，含 PyInstaller 闪屏资源）；
   打包方式 onedir（`WPT Pad/WPT Pad.exe + _internal/`），解压后目录内 `SHA256SUMS.txt` 校验通过，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、`/projects` 返回 3 个种子工程、页面检查通过；跑前/跑后 `%TEMP%\_MEI*` 目录数差值为 0。
+- 启动体验：双击后品牌闪屏 0.2–1.0 s 出现，主窗口 2.0 s 出现；窗口 1600×960，居中于工作区 `(160,40)`，不再被任务栏挡住。
 - 工程库：`/projects` 端点 + `wpt_projects.py`；默认 `我的文档\WPT Pad\工程`（本机为 `E:\Personal\Documents\WPT Pad\工程`），可修改文件夹、打开外部工程文件、删除；首次启动幂等导入 3 个旧工程（`seed_projects/`）。
 - 旧工程恢复：从 Edge `Profile 2` 的 localStorage 解析出 2 个工程（`裸线圈-100W-A`、`单侧TX+线圈磁板-100W-A`），与磁盘 seed 逐字段一致；后者保留 `results.fem/fem3d/audit/thermal` 与 2 条 `runs`（1 条 locked）。证据：`E:\Personal\Temp\claude_20261209\edge_recovered_projects.json`。
 - 启动状态：所有一级标题（左栏与右栏）默认收起，不再持久化展开态。
@@ -344,8 +345,9 @@
 - 报告导出：PDF（WebView2/Edge 打印）之外新增 Word（`.doc`，Word 兼容 HTML，图片尽量内嵌），打包 exe 实测下载 4356 B，含标题/`参数报告`/Word 命名空间。
 - 热签核定标窗口：09 热设置内可录入 HTC、接触热阻、k(T)/cp(T)、网格无关性、样机温度点；支持 JSON 模板导出/导入；数据齐全且偏差 ≤5 K 才显示 `CALIBRATED`（工程内部），否则保持 `NOT_VERIFIED`。
 - 跨引擎：Firefox 159 与 WebKit 27.2（Playwright）下页面 14 个一级/9 个二级全收起，`wpt.collapsed.v5=null`，报告窗口可打开，Word 下载成功，0 JS 错误、无横向溢出；macOS 实机 Safari 与系统安装版 Firefox 的打印对话框仍未测。
+- 3D 场图恢复：`3d_circ_140327` / `3d_circ_162336` 已从仓库 `simulation_outputs` 复制到 `%LOCALAPPDATA%\WPT Pad\simulation_outputs`；实测 `model_geometry.png` 1800×1300 正常加载。图片缺失时显示“原始 AEDT 图未随工程迁移”，不再黑屏。
 - 热物性：`timK` 与 `tim_k` 已统一为同一 TIM 导热系数；只给一个时两处同时使用，同时给出且不一致返回 400。
-- 验证：149 项 unittest 通过（工程库、真实 AEDT 桥接、Playwright 工程/Word/热签核 UI、页面契约）；`build_payload.py --check` OK；`wpt_ci.py` 退出码 0，输出 `CI PASS`。
+- 验证：152 项 unittest 通过（工程库、真实 AEDT 桥接、Playwright 工程/Word/热签核 UI、窗口几何、页面契约）；`build_payload.py --check` OK；`wpt_ci.py` 退出码 0，输出 `CI PASS`。
 - 遗留：冷启动窗口出现前约 35 s 无界面（WebView2 + pythonnet 初始化）；再次打开 3.9–5.1 s，未达 2–3 s 目标；**另一台机器/同事机实测未做**（本机干净目录模拟已通过）；150% 缩放 4K 复核未做。
 
 ## 2026-12-04 后期专项指针

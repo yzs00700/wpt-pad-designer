@@ -823,11 +823,51 @@ def _bridge_watchdog(window, state: dict, data_dir: Path, args) -> None:
             return
 
 
+def _close_splash():
+    """Close the PyInstaller splash once a real window is ready (frozen only)."""
+    try:
+        import pyi_splash  # type: ignore
+        pyi_splash.close()
+    except Exception:
+        pass
+
+
+def _window_geometry(preferred=(1600, 1000), margin=40, work_area=None):
+    """Return (x, y, width, height) centered inside the usable desktop area.
+
+    The window must not be hidden behind the taskbar; use the Windows work area
+    (screen minus taskbar) rather than the full screen.
+    """
+    if work_area is None:
+        left, top, right, bottom = 0, 0, 1920, 1080
+        if os.name == "nt":
+            try:
+                import ctypes
+                from ctypes import wintypes
+                rect = wintypes.RECT()
+                if ctypes.windll.user32.SystemParametersInfoW(
+                        0x0030, 0, ctypes.byref(rect), 0):  # SPI_GETWORKAREA
+                    left, top, right, bottom = rect.left, rect.top, rect.right, rect.bottom
+            except Exception:
+                pass
+    else:
+        left, top, right, bottom = work_area
+    avail_w = max(640, int(right) - int(left))
+    avail_h = max(480, int(bottom) - int(top))
+    width = min(int(preferred[0]), max(640, avail_w - 2 * int(margin)))
+    height = min(int(preferred[1]), max(480, avail_h - 2 * int(margin)))
+    x = int(left) + (avail_w - width) // 2
+    y = int(top) + (avail_h - height) // 2
+    return x, y, width, height
+
+
 def _open_native_url(url: str, data_dir: Path, args=None) -> int:
     import webview
     state = {"closing": False, "port": _url_port(url)}
-    window = webview.create_window(APP_NAME + " " + DISPLAY_VERSION, url, width=1600, height=1000,
-                                   min_size=(1100, 700), background_color="#0e1a16", text_select=True)
+    wx, wy, ww, wh = _window_geometry()
+    window = webview.create_window(APP_NAME + " " + DISPLAY_VERSION, url, width=ww, height=wh,
+                                   x=wx, y=wy, min_size=(min(1100, ww), min(700, wh)),
+                                   background_color="#0e1a16", text_select=True)
 
     def on_closed():
         state["closing"] = True
@@ -839,7 +879,7 @@ def _open_native_url(url: str, data_dir: Path, args=None) -> int:
     try:
         webview.start(gui="edgechromium", private_mode=False,
                       storage_path=str(data_dir / "webview"), icon=_window_icon(),
-                      menu=_app_menu(data_dir, window))
+                      menu=_app_menu(data_dir, window), func=_close_splash)
     finally:
         state["closing"] = True
         if args is not None and getattr(args, "close_bridge", False):
@@ -853,13 +893,16 @@ def run_desktop(args, data_dir: Path) -> int | None:
         import webview
     except Exception as e:
         print("pywebview unavailable, fallback to browser: %s" % e)
+        _close_splash()
         return None
     existing = None if getattr(args, "force_static", False) else find_existing_bridge(data_dir)
     if existing:
         # Warm bridge: reopen the UI directly, typically 2-3 s.
         return _open_native_url("http://127.0.0.1:%d/" % existing, data_dir, args)
+    wx, wy, ww, wh = _window_geometry()
     window = webview.create_window(APP_NAME + " " + DISPLAY_VERSION, html=_desktop_loading_html(),
-                                   width=1600, height=1000, min_size=(1100, 700),
+                                   width=ww, height=wh, x=wx, y=wy,
+                                   min_size=(min(1100, ww), min(700, wh)),
                                    background_color="#0e1a16", text_select=True)
     state = {"proc": None, "static": None, "spawned": False, "closing": False, "cleaned": False,
              "url": None, "port": None, "watchdog": False}
@@ -963,7 +1006,7 @@ def run_desktop(args, data_dir: Path) -> int | None:
     try:
         webview.start(gui="edgechromium", private_mode=False,
                       storage_path=str(data_dir / "webview"), icon=_window_icon(),
-                      menu=_app_menu(data_dir, window))
+                      menu=_app_menu(data_dir, window), func=_close_splash)
     finally:
         state["closing"] = True
         cleanup()
@@ -1038,12 +1081,14 @@ def main(argv=None) -> int:
     data_dir = Path(args.data_dir) if args.data_dir else default_data_dir()
     ensure_data_dirs(data_dir)
 
+    if args.stop or args.check or args.no_gui:
+        _close_splash()
+
     if args.stop:
         killed = stop_background_bridge(data_dir)
         print("WPT Pad background bridge stopped" if killed
               else "WPT Pad background bridge was not running")
         return 0
-
     if args.check:
         info = detect_aedt(args.root, refresh=args.refresh_aedt)
         print(json.dumps({"data_dir": str(data_dir), "aedt": info or {}}, ensure_ascii=False, indent=2))

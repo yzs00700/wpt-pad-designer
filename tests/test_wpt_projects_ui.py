@@ -178,5 +178,29 @@ class ProjectLibraryPageTests(unittest.TestCase):
                 browser.close()
 
 
+    def test_missing_aedt_model_shows_placeholder(self):
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.on("dialog", lambda d: d.accept())
+            try:
+                page.goto(self.base, wait_until="domcontentloaded")
+                page.wait_for_timeout(1200)
+                page.click("#secReport .sech")
+                page.wait_for_timeout(300)
+                page.set_input_files("#projFileInput", str(HERE / "seed_projects" / "edge_1.json"))
+                page.wait_for_function(
+                    "() => document.querySelectorAll('#runList .runItem').length === 2")
+                page.wait_for_function(
+                    "() => { const e=document.querySelector('#aedtModelMissing');"
+                    " return e && getComputedStyle(e).display !== 'none'"
+                    " && e.textContent.includes('未随工程迁移'); }", timeout=20000)
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
