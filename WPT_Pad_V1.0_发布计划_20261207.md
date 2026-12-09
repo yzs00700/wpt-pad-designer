@@ -48,9 +48,11 @@
 - [x] 2D 求解冒烟通过（打包 exe，真实 AEDT）
 - [x] 3D/Icepak 至少各 1 条链路或明确标 `NOT_VERIFIED`（存量 3D/热链路 + CI；热签核 `NOT_VERIFIED`）
 - [x] 数据写入 `%LOCALAPPDATA%\WPT Pad\`（打包 exe 默认目录实测）
-- [x] 关闭后桥接进程消失；再次启动正常（打包 GUI 实测：WM_CLOSE 后 2.0 s 端口释放、`launcher.json` 清理；源码启动器另测）
+- [x] 关闭窗口默认保留后台桥接（热启动 4.0–5.1 s）；`--stop` 完全停止并释放端口、清理 `launcher.json`
+- [x] 桥接被外部结束后窗口自动重启桥接并重新加载页面，不出现 WebView2 自带错误页
+- [x] 启动页按 300px 栅格排版：LOGO 居中、`无线充设计器 2026 R1`、支持 AEDT 纯文字行、状态行左右对齐、进度条与列同宽；无长英文副标题、无胶囊标签
 - [x] 无 AEDT 机器：页面可用，求解按钮有明确提示（静态回退实测）
-- [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 21 个文件校验通过；zip SHA256 `594c2aec…e2741e`）
+- [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 21 个文件校验通过；zip SHA256 `67980100…e8384ec1`）
 - [ ] 版本号 V1.0，日期 2026-12-14
 
 ## 4. 主要风险

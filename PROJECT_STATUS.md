@@ -294,7 +294,7 @@
 - 优化向导：原生 `confirm()` 改为自定义整改弹窗，显示当前值 → 应用值、自动开关变化、清旧结果警告；确认写回，取消不改；股数只写 `<select>` 合法档位，Rac 整改为“单丝 −0.02 mm + 股数升档”，匝数下限 4，删除不可靠 A13；A02/A14 增加“只给建议、不改参数”弹窗（偏移扫描、收敛/网格）。
 - 定标写回：新增圆形/矩形/方形形状选择与矩形尺寸字段；矩形写回 `rectLout/rectWout/rectLin/rectWin`，方形同步 `rectSquare`。Playwright 验证矩形 420×300 / 260×160、方形 400 / 250、圆形 260 / 140 均正确落地，console 0 error。
 - 启动器：`wpt_launcher.py` + `WPT Pad.exe`（PyInstaller 6.22.3，约 16.5 MB）；**原生 WebView2 主窗口**，不是浏览器标签页；自动查找 AEDT/PyAEDT、端口回退、`%LOCALAPPDATA%\WPT Pad\` 数据目录、静态回退、关闭清理、单实例。源码启动器已验证 8767 新起、静态模式、关闭后端口释放。
-- 启动页：方形 LOGO + 方形呼吸光效（LOGO 居中）；LOGO 下显示 `WPT Pad`、`无线充设计器`、`WPT · Wireless Power Transfer`、`2026 R1`；只保留“支持 ANSYS AEDT 2025 R2”，未安装提示不在启动页显示。
+- 启动页：方形 LOGO + 方形呼吸光效（LOGO 居中）；文字为 `WPT Pad`、`无线充设计器 2026 R1`（版本小字紧跟中文名）、`支持 ANSYS AEDT 2025 R2`；整块 320px 居中列、进度条与文字列左右对齐；不含长英文副标题，未安装提示不在启动页显示。
 - 首次运行自动创建桌面快捷方式 `WPT Pad 2026 R1.lnk`，目标为发布目录 `WPT Pad.exe`，图标取 exe 图标。
 - 发布目录 `dist\WPT Pad V1.0\`：exe + 页面 + 桥接/worker/契约/热物性/AEDT 查找 py + `materials.json` + LICENSE + README/CHANGELOG/KNOWN_ISSUES；文件 SHA256 与源码一致。
 - 打包 exe 2D（真实 AEDT）：`j2d_111334_815`，42.9 s，L 72.6 µH、M 51.29 µH、k 0.7065、铝损 0.0173 W；`/detect` 找到 2025 R2 且 `outdir` 落在发布测试数据目录；`/solve` 200；测试后 8797 端口关闭。默认数据目录也已验证：不带 `--data-dir` 启动时 `outdir = C:\Users\dell\AppData\Local\WPT Pad\jobs_2d`。证据：`release_e2e_data\jobs_2d\jobs2d\j2d_111334_815.res.json`、`release_e2e_data\logs\bridge_8797.log`、`release_e2e_summary_20261208.json`。
@@ -310,6 +310,24 @@
 - PDF 报告：单线圈报告 2 页、155 KB；完整 TX+RX 报告 10 页、1.29 MB，全部非空页；A4 打印，版本 `2026 R1`、中文名 `无线充设计器`；PDF 由 Edge/WebView2 内核生成。
 - 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `594c2aecfd4ee4dede773aa658f34ce56410faf3c9973d61350511e9c3e2741e`；解压到空目录后 `SHA256SUMS.txt` 21 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关；`verify_release.ps1 -Full` 自检通过。
 - 边界：打包 exe UI 已实测 2D 电磁 + 自动接续热 + 3D 单侧；热签核 `NOT_VERIFIED`、材料库 `PARTIAL` 不变；干净机/同事机测试未完成。
+
+## 2026-12-09 启动页重排 / 桥接看门狗 / 启动体验
+
+**结论：启动页按 380px 栅格重做（删除长英文、版本号紧跟中文名、整列左右对齐、上下间距成体系）；桥接掉线自动重启已实测；热启动 4.0–5.1 s；冷启动窗口约 35 s（首次启动允许范围）。干净机/同事机测试仍未做，热签核仍 `NOT_VERIFIED`。**
+
+- 启动页（`_desktop_loading_html`）：LOGO 居中 + 方形呼吸光效；`WPT Pad` → `无线充设计器 2026 R1`（版本小字同排）→ 分隔线 → `支持 ANSYS AEDT 2025 R2`（纯文字）→ 状态行（左"正在检测 AEDT 并启动桥接…"、右"首次启动最长约 180 秒"）→ 进度条；所有块共用 300px 列宽，左右边缘对齐；已删除 `WPT · Wireless Power Transfer`。预览：`loading_preview_20261209.png`。
+- 桥接看门狗（`_bridge_watchdog`）：以 TCP 端口存活判定（避免 2D/3D 求解期间 `/health` 变慢被误判为掉线），连续两次不可达后显示 WPT Pad 启动页 → 重启桥接 → 重新加载页面；重启失败显示带日志路径的错误页。**不再出现 WebView2 自带 Edge 错误页。**
+- 热启动安全：单实例路径打开窗口前校验 `/health`；不可用则清理过期 `launcher.json` 并按正常流程启动。
+- `--stop` 安全：仅当目标 PID 命令行含 `wpt_bridge.py` 才结束进程，避免 PID 复用误杀无关进程。
+- 冷启动顺序：窗口显示后再启动桥接（`window.events.shown`，最多等 10 s）。
+- 实测（打包 exe，默认数据目录 `%LOCALAPPDATA%\WPT Pad`）：
+  - 冷启动：窗口 35.1–35.9 s 出现，桥接就绪约 70–80 s，页面随后加载；
+  - 热启动：4.00 / 4.03 / 4.16 / 4.53 / 5.09 s（多次测量）；
+  - 外部 `taskkill` 桥接：窗口自动恢复，新桥接进程接管，全程无 Edge 错误页（`final_after_bridge_kill_20261209.png` / `final_after_recover_20261209.png`）；
+  - `--stop`：端口释放、`launcher.json` 清除。
+- 验证：110 项 unittest OK；`build_payload.py --check` OK；`wpt_ci.py` 输出 `CI PASS`。
+- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `6798010058a8dafe41449e5c7adadcba82a3d47c3e62d7591599eac1e8384ec1`（2026-12-09 重建）；解压到空目录后 21 个文件校验全部通过，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面检查通过。
+- 遗留：冷启动窗口出现前约 35 s 无界面（WebView2 + pythonnet 初始化）；`--close-bridge` 模式下若桥接被外部结束后又被看门狗重启，关窗不会停掉新桥接（可用 `--stop` 收尾）；干净机/同事机测试未做。
 
 ## 2026-12-04 后期专项指针
 
