@@ -118,6 +118,20 @@ class ProjectLibraryTests(unittest.TestCase):
         self.assertEqual(P._documents_dir(), expected)
         self.assertEqual(P.default_projects_dir(), expected / "WPT Pad" / "工程")
 
+    def test_overwrite_keeps_one_backup_and_delete_removes_it(self):
+        saved = P.save_project({"name": "备份工程", "project": {"input": {"P": 1}}}, self.tmp)
+        path = Path(saved["path"])
+        backup = path.with_name(path.name + ".bak")
+        self.assertFalse(backup.exists())
+        P.save_project({"name": "备份工程", "file": saved["file"],
+                        "project": {"input": {"P": 2}}}, self.tmp)
+        self.assertTrue(backup.is_file())
+        self.assertEqual(json.loads(backup.read_text(encoding="utf-8"))["input"]["P"], 1)
+        self.assertEqual(P.load_project(saved["file"], self.tmp)["project"]["input"]["P"], 2)
+        P.delete_project(saved["file"], self.tmp)
+        self.assertFalse(path.exists())
+        self.assertFalse(backup.exists())
+
     def test_path_chars_are_stripped_from_display_name(self):
         saved = P.save_project({"name": "../evil", "project": {"input": {}}}, self.tmp)
         self.assertEqual(saved["file"], "_evil.wptproj")

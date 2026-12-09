@@ -247,10 +247,15 @@ class ThermalMaterialFieldTests(unittest.TestCase):
         self.assertEqual((tim["k_W_mK"], tim["rho_kg_m3"], tim["cp_J_kgK"]), (1.5, 2500.0, 1000.0))
         self.assertEqual((shell["k_W_mK"], shell["rho_kg_m3"], shell["cp_J_kgK"]), (0.30, 1850.0, 1200.0))
 
-    def test_tim_k_matches_top_level_tim_k_when_only_one_key_given(self):
+    def test_tim_k_only_applies_to_both_records(self):
         s = spec.build_thermal_spec(base(tim_k=2.2))
         self.assertEqual(s["tim_thermal"]["k_W_mK"], 2.2)
-        self.assertEqual(s["tim_k_W_mK"], 1.5)  # top-level tim_k reads only timK (see below)
+        self.assertEqual(s["tim_k_W_mK"], 2.2)
+
+    def test_timK_and_tim_k_equal_values_are_accepted(self):
+        s = spec.build_thermal_spec(base(tim_k=2.2, timK=2.2))
+        self.assertEqual(s["tim_thermal"]["k_W_mK"], 2.2)
+        self.assertEqual(s["tim_k_W_mK"], 2.2)
 
     def test_custom_values_flow_into_all_five_classes(self):
         s = spec.build_thermal_spec(base(**CUSTOM_MATERIALS))
@@ -287,12 +292,15 @@ class ThermalMaterialFieldTests(unittest.TestCase):
         # be a deliberate change that updates this count
         self.assertEqual(src.lower().count("shell"), 2)
 
-    def test_timK_and_tim_k_conflict_is_recorded_as_current_behaviour(self):
-        # Records what happens today when both keys disagree. Not a sign-off of the
-        # behaviour: the main session decides whether to unify the two entries.
-        s = spec.build_thermal_spec(base(tim_k=3.0, timK=1.5))
-        self.assertEqual(s["tim_thermal"]["k_W_mK"], 3.0)   # material record prefers tim_k
-        self.assertEqual(s["tim_k_W_mK"], 1.5)              # Icepak input reads timK only
+    def test_timK_and_tim_k_conflict_is_rejected(self):
+        # The two historical keys must agree; otherwise the material record and
+        # the Icepak material would silently use different conductivities.
+        with self.assertRaises(ValueError) as ctx:
+            spec.build_thermal_spec(base(tim_k=3.0, timK=1.5))
+        message = str(ctx.exception)
+        self.assertIn("timK", message)
+        self.assertIn("tim_k", message)
+        self.assertIn("不一致", message)
 
 
 if __name__ == "__main__":

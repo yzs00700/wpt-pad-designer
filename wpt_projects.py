@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -381,6 +382,12 @@ def save_project(body, data_dir=None) -> dict:
     if not project.get("savedAt") or _parse_iso(project["savedAt"]) <= 0:
         project["savedAt"] = _now_iso()
     text = json.dumps(project, ensure_ascii=False, indent=1)
+    if path.is_file():
+        # 覆盖保存前留一份滚动备份，误保存时还能找回上一版
+        try:
+            shutil.copy2(path, path.with_name(path.name + ".bak"))
+        except OSError:
+            pass
     try:
         _atomic_write(path, text)
     except OSError as exc:
@@ -404,6 +411,10 @@ def delete_project(filename: str, data_dir=None) -> dict:
         path.unlink()
     except OSError as exc:
         raise ProjectError(400, "删除失败：%s" % exc)
+    try:
+        path.with_name(path.name + ".bak").unlink()
+    except OSError:
+        pass
     return {"ok": True, "file": path.name}
 
 

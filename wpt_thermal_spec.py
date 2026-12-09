@@ -26,6 +26,14 @@ _TRUE = {True, 1, 1.0, "1", "true", "yes", "on"}
 _FALSE = {False, 0, 0.0, "0", "false", "no", "off"}
 
 
+def _supplied(q, key) -> bool:
+    """True when a payload actually carries a usable value for ``key``."""
+    if key not in q:
+        return False
+    raw = q[key]
+    return raw is not None and not (isinstance(raw, str) and not raw.strip())
+
+
 def _number(q, *keys, default=None, positive=False, nonnegative=False):
     """Read the first present numeric key; preserve zero.
 
@@ -91,6 +99,13 @@ def build_thermal_spec(q) -> dict:
     """
     if not isinstance(q, Mapping):
         raise TypeError("thermal payload 必须是 JSON 对象")
+
+    if _supplied(q, "timK") and _supplied(q, "tim_k"):
+        top = _number(q, "timK", positive=True)
+        mat = _number(q, "tim_k", positive=True)
+        if abs(top - mat) > 1e-9:
+            raise ValueError(
+                "timK 与 tim_k 同时给出且不一致（%g vs %g）；请只给一个或给相同值" % (top, mat))
 
     coil_shape = str(q.get("shape") or q.get("coilShape") or "circ").strip().lower()
     coil_shape = {"circle": "circ", "round": "circ", "square": "sq",
@@ -160,7 +175,7 @@ def build_thermal_spec(q) -> dict:
     tim_t = _number(q, "tim", default=DEFAULT_LAYER_MM["tim"], nonnegative=True)
     fer_t = _number(q, "tf", default=DEFAULT_LAYER_MM["fer"], nonnegative=True)
     alu_t = _number(q, "ta", default=DEFAULT_LAYER_MM["alu"], nonnegative=True)
-    tim_k = _number(q, "timK", default=DEFAULT_TIM_K, positive=True)
+    tim_k = _number(q, "timK", "tim_k", default=DEFAULT_TIM_K, positive=True)
 
     layers = {
         "ins": _layer(_flag(q, "insOn", True), ins_t),
@@ -318,7 +333,7 @@ def build_thermal_spec(q) -> dict:
     tim_thermal = {
         "id": str(q.get("timMat") or "pad"),
         "name": str(q.get("tim_name") or q.get("timMat") or "tim"),
-        "k_W_mK": _number(q, "tim_k", "timK", default=DEFAULT_TIM_K, positive=True),
+        "k_W_mK": tim_k,
         "rho_kg_m3": _number(q, "tim_rho", default=2500.0, positive=True),
         "cp_J_kgK": _number(q, "tim_cp", default=1000.0, positive=True),
         "source": str(q.get("tim_source") or ""),

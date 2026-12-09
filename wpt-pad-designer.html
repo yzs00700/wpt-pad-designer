@@ -833,9 +833,12 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           <button class="btn" id="saveBtn" style="flex:1">保存工程</button>
           <button class="btn" id="pdfBtn" style="flex:1">导出汇报 PDF</button>
         </div>
+        <div class="row" style="margin-top:6px">
+          <button class="btn" id="wordBtn" style="flex:1">导出 Word（.doc）</button>
+        </div>
         <div class="subhd" style="margin-top:9px"><i></i><span>文件导出</span></div>
         <button class="btn ghost" id="export" style="width:100%">导出参数数据（JSON）</button>
-        <div class="note" style="margin-top:6px">PDF 用于项目汇报；JSON 保存输入、计算和仿真结果；原始模型文件见审计 ZIP。</div>
+        <div class="note" style="margin-top:6px">PDF / Word 用于项目汇报；JSON 保存输入、计算和仿真结果；原始模型文件见审计 ZIP。</div>
         <div class="subhd" style="margin-top:9px"><i></i><span>项目库</span></div>
         <div class="row" style="margin-bottom:6px">
           <input type="text" id="projDir" placeholder="工程文件夹" style="flex:1;min-width:0">
@@ -10084,11 +10087,49 @@ $('pdfBtn').addEventListener('click',()=>{
   try{ w.opener=null; }catch(e){}
   setTimeout(()=>URL.revokeObjectURL(url),120000);
 });
+async function inlineReportImages(html){
+  try{
+    const doc=new DOMParser().parseFromString(html,'text/html');
+    for(const img of Array.from(doc.images||[])){
+      const src=img.getAttribute('src')||'';
+      if(!src||src.startsWith('data:')) continue;
+      try{
+        const r=await fetch(src,{cache:'no-store'}); if(!r.ok) continue;
+        const blob=await r.blob();
+        const data=await new Promise(res=>{
+          const fr=new FileReader();
+          fr.onload=()=>res(fr.result); fr.onerror=()=>res(null);
+          fr.readAsDataURL(blob);
+        });
+        if(data) img.setAttribute('src',data);
+      }catch(e){}
+    }
+    return '<!DOCTYPE html>\n'+doc.documentElement.outerHTML;
+  }catch(e){ return html; }
+}
+$('wordBtn').addEventListener('click',async()=>{
+  const d=state.last;
+  if(!d){ alert('请先设置参数'); return; }
+  const b=$('wordBtn'), t=b.textContent;
+  b.textContent='生成 Word…'; b.disabled=true;
+  try{
+    let html=reportHTML(d,state.fem,state.fem3d,state.audit);
+    html=await inlineReportImages(html);
+    html=html.replace('<html','<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"');
+    const blob=new Blob(['\ufeff'+html],{type:'application/msword;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download='wpt-report-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.doc';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),15000);
+  }catch(e){ alert('生成 Word 失败：'+e.message); }
+  finally{ b.textContent=t; b.disabled=false; }
+});
 $('rpClose').addEventListener('click',()=>{
   $('reportWrap').style.display='none';
   $('rpFrame').srcdoc='';
-});
-$('rpPrint').addEventListener('click',()=>{
+});$('rpPrint').addEventListener('click',()=>{
   try{ const w=$('rpFrame').contentWindow; w.focus(); w.print(); }catch(e){ alert('打印失败：'+e.message); }
 });
 

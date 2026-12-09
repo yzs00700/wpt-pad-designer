@@ -74,5 +74,47 @@ class ThermalPagePayloadTests(unittest.TestCase):
         self.assertIn("localhost:8765", line)  # file:// fallback only
 
 
+class ProjectLibraryPageContractTests(unittest.TestCase):
+    def test_project_controls_exist(self):
+        for token in ('id="projDir"', 'id="projDirApply"', 'id="projDirDefault"',
+                      'id="projOpenFile"', 'id="projFileInput"', 'id="projOpenFolder"',
+                      'id="projStatus"', 'id="projList"', 'id="runList"'):
+            self.assertIn(token, HTML, token)
+
+    def test_collapse_starts_closed_without_persistence(self):
+        start = HTML.index("(function initCollapse(){")
+        end = HTML.index("\n})();", start)
+        block = HTML[start:end]
+        self.assertIn("saved['sec'+i]=true", block)
+        self.assertIn("saved['rsec'+i]=true", block)
+        self.assertNotIn("localStorage.getItem", block)
+        self.assertNotIn("localStorage.setItem", block)
+
+    def test_project_store_uses_disk_endpoints(self):
+        for endpoint in ("/projects'", "/projects/load?file=", "/projects/save",
+                         "/projects/delete", "/projects/settings", "/projects/open-folder"):
+            self.assertIn("projApi('" + endpoint if endpoint.endswith("'") else
+                          "projApi('" + endpoint, HTML, endpoint)
+        self.assertNotIn("lsAll(", HTML)
+        self.assertNotIn("localStorage.setItem(LS,", HTML)
+
+    def test_save_dedupes_unchanged_results(self):
+        self.assertIn("function resultsSignature(res)", HTML)
+        self.assertIn("sig!==prevSig", HTML)
+        self.assertIn("sig!==newestSig", HTML)
+
+    def test_word_export_is_available(self):
+        self.assertIn('id="wordBtn"', HTML)
+        self.assertIn("application/msword", HTML)
+        self.assertIn("inlineReportImages", HTML)
+
+    def test_delete_active_project_clears_results(self):
+        start = HTML.index("$('delBtn').addEventListener('click',async()=>{")
+        end = HTML.index("async function applyProjDir(", start)
+        block = HTML[start:end]
+        self.assertIn("activeProject.file===file", block)
+        self.assertIn("clearResultsUI()", block)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
