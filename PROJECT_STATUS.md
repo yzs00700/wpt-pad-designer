@@ -325,10 +325,17 @@
   - 热启动：4.00 / 4.03 / 4.16 / 4.53 / 5.09 s（多次测量）；
   - 外部 `taskkill` 桥接：窗口自动恢复，新桥接进程接管，全程无 Edge 错误页（`final_after_bridge_kill_20261209.png` / `final_after_recover_20261209.png`）；
   - `--stop`：端口释放、`launcher.json` 清除。
-- 验证：110 项 unittest OK；`build_payload.py --check` OK；`wpt_ci.py` 输出 `CI PASS`。
+- 本轮新增（2026-12-09 下午）：
+  - `--close-bridge` 修复：看门狗重启的桥接与热启动复用的桥接，关窗时也会停止；打包 exe 实测 A 冷启动 `--close-bridge` 关窗 → 桥接停止；B 默认模式关窗 → 桥接保留；C 热启动 `--close-bridge` 关窗 → 桥接停止（证据 `close_bridge_fix_20261209.txt`）。
+  - 发布目录残留空 `simulation_outputs/` 已删除，zip 条目 24 → 23。
+  - 热物性测试 +7 项（五类默认/自定义/缺省/非法值/shell 仅报告/`tim_k`–`timK` 冲突当前行为）。**发现不一致**：`tim_k` 与 `timK` 同时给且不同时，材料记录取 `tim_k`，Icepak 取 `timK`；页面只发送同一值，正常不触发；未改生产代码，待主会话决定。
+  - 4K 复核（3840×2160 @100%，headless Edge）：无横向溢出、0 控制台错误，证据 `E:\Personal\Temp\claude_20261209\uhd_4k_check_20261209.json`；正文字号偏小，建议 150% 缩放复核。Firefox 未安装未验证；Safari 不适用于 Windows。
+  - 发布文档校对 10 项不一致已修正，清单 `E:\Personal\Temp\claude_20261209\DOC_PROOFREAD_20261209.md`。
+  - 启动目标未达成：再次打开实测 3.9–5.1 s，需求目标 2–3 s。
+- 验证：122 项 unittest 通过（退出码 0）；`build_payload.py --check` OK；`wpt_ci.py` 退出码 0，输出 `CI PASS`。
 - 干净环境模拟（2026-12-09 09:40）：最终 zip 解压到空目录、使用全新临时数据目录，跑 `verify_release.ps1 -Full`：`/health` 200、`/detect` 找到 2025 R2、页面检查通过、真实 2D `102.2 s, L 72.6 µH, M 51.29 µH, k 0.7065`，`RELEASE SMOKE PASS`，端口关闭、无残留进程；21 文件校验通过、0 垃圾文件。证据：`E:\Personal\Temp\opencode\wpt-pad-sdd-20261207\clean_sim_20261209\clean_sim_evidence.txt`。**这是同一台机器上的干净目录/干净数据目录模拟，不等于另一台机器实测。**
-- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `6798010058a8dafe41449e5c7adadcba82a3d47c3e62d7591599eac1e8384ec1`（2026-12-09 重建）；解压到空目录后 21 个文件校验全部通过，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面检查通过。
-- 遗留：冷启动窗口出现前约 35 s 无界面（WebView2 + pythonnet 初始化）；`--close-bridge` 模式下若桥接被外部结束后又被看门狗重启，关窗不会停掉新桥接（可用 `--stop` 收尾）；**另一台机器/同事机实测未做**（本机干净目录模拟已通过）。
+- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `b958d2f1783c59045c125f41694a06223a756f61010346d9d0bd958f5474cce0`（2026-12-09 第三次重建，含 `--close-bridge` 修复，移除空 `simulation_outputs`）；解压到空目录后 21 个文件校验全部通过，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面检查通过。
+- 遗留：冷启动窗口出现前约 35 s 无界面（WebView2 + pythonnet 初始化）；再次打开 3.9–5.1 s，未达 2–3 s 目标；**另一台机器/同事机实测未做**（本机干净目录模拟已通过）；150% 缩放 4K 复核未做。
 
 ## 2026-12-04 后期专项指针
 
