@@ -326,8 +326,9 @@
   - 外部 `taskkill` 桥接：窗口自动恢复，新桥接进程接管，全程无 Edge 错误页（`final_after_bridge_kill_20261209.png` / `final_after_recover_20261209.png`）；
   - `--stop`：端口释放、`launcher.json` 清除。
 - 验证：110 项 unittest OK；`build_payload.py --check` OK；`wpt_ci.py` 输出 `CI PASS`。
+- 干净环境模拟（2026-12-09 09:40）：最终 zip 解压到空目录、使用全新临时数据目录，跑 `verify_release.ps1 -Full`：`/health` 200、`/detect` 找到 2025 R2、页面检查通过、真实 2D `102.2 s, L 72.6 µH, M 51.29 µH, k 0.7065`，`RELEASE SMOKE PASS`，端口关闭、无残留进程；21 文件校验通过、0 垃圾文件。证据：`E:\Personal\Temp\opencode\wpt-pad-sdd-20261207\clean_sim_20261209\clean_sim_evidence.txt`。**这是同一台机器上的干净目录/干净数据目录模拟，不等于另一台机器实测。**
 - 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `6798010058a8dafe41449e5c7adadcba82a3d47c3e62d7591599eac1e8384ec1`（2026-12-09 重建）；解压到空目录后 21 个文件校验全部通过，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面检查通过。
-- 遗留：冷启动窗口出现前约 35 s 无界面（WebView2 + pythonnet 初始化）；`--close-bridge` 模式下若桥接被外部结束后又被看门狗重启，关窗不会停掉新桥接（可用 `--stop` 收尾）；干净机/同事机测试未做。
+- 遗留：冷启动窗口出现前约 35 s 无界面（WebView2 + pythonnet 初始化）；`--close-bridge` 模式下若桥接被外部结束后又被看门狗重启，关窗不会停掉新桥接（可用 `--stop` 收尾）；**另一台机器/同事机实测未做**（本机干净目录模拟已通过）。
 
 ## 2026-12-04 后期专项指针
 
