@@ -338,7 +338,7 @@
   打包方式 onedir（`WPT Pad/WPT Pad.exe + _internal/`），解压后目录内 `SHA256SUMS.txt` 校验通过，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、`/projects` 返回 3 个种子工程、页面检查通过；跑前/跑后 `%TEMP%\_MEI*` 目录数差值为 0。
 - 工程库：`/projects` 端点 + `wpt_projects.py`；默认 `我的文档\WPT Pad\工程`，可修改文件夹、打开外部工程文件、删除；首次启动幂等导入 3 个旧工程（`seed_projects/`）。
 - 启动状态：所有一级标题（左栏与右栏）默认收起，不再持久化展开态。
-- 验证：132 项 unittest 通过（新增 `tests/test_wpt_projects.py` 10 项）；`build_payload.py --check` OK；`wpt_ci.py` 退出码 0，输出 `CI PASS`。
+- 验证：135 项 unittest 通过（新增 `tests/test_wpt_projects.py` 13 项，含真实 AEDT 桥接与静态桥接的 `/projects` 合同）；`build_payload.py --check` OK；`wpt_ci.py` 退出码 0，输出 `CI PASS`。
 - 遗留：冷启动窗口出现前约 35 s 无界面（WebView2 + pythonnet 初始化）；再次打开 3.9–5.1 s，未达 2–3 s 目标；**另一台机器/同事机实测未做**（本机干净目录模拟已通过）；150% 缩放 4K 复核未做。
 
 ## 2026-12-04 后期专项指针
