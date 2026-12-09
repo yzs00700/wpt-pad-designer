@@ -703,6 +703,29 @@ def _restart_bridge(data_dir: Path, args):
     return url, srv
 
 
+def _track_bridge(state: dict, handle) -> None:
+    """Remember a restarted bridge so window close can release it."""
+    if hasattr(handle, "poll"):
+        state["proc"] = handle
+        state["spawned"] = True
+    else:
+        state["static"] = handle
+
+
+def _release_bridge(state: dict, data_dir: Path, args) -> None:
+    """Apply the window-close policy to whatever bridge is running now."""
+    static = state.get("static")
+    if static is not None:
+        try:
+            static.shutdown()
+            static.server_close()
+        except Exception:
+            pass
+        state["static"] = None
+    if getattr(args, "close_bridge", False):
+        stop_background_bridge(data_dir)
+
+
 def _bridge_watchdog(window, state: dict, data_dir: Path, args) -> None:
     """Keep the window usable: never let WebView2 show its own error page.
 
@@ -729,7 +752,7 @@ def _bridge_watchdog(window, state: dict, data_dir: Path, args) -> None:
         except Exception:
             return
         try:
-            url, _handle = _restart_bridge(data_dir, args)
+            url, handle = _restart_bridge(data_dir, args)
         except Exception as e:
             try:
                 window.load_html(_desktop_error_html(
@@ -737,8 +760,10 @@ def _bridge_watchdog(window, state: dict, data_dir: Path, args) -> None:
             except Exception:
                 pass
             return
+        _track_bridge(state, handle)
         state["port"] = _url_port(url)
         if state.get("closing"):
+            _release_bridge(state, data_dir, args)
             return
         try:
             window.load_url(url)
@@ -765,6 +790,8 @@ def _open_native_url(url: str, data_dir: Path, args=None) -> int:
                       menu=_app_menu(data_dir, window))
     finally:
         state["closing"] = True
+        if args is not None and getattr(args, "close_bridge", False):
+            stop_background_bridge(data_dir)
     return 0
 
 
@@ -810,6 +837,8 @@ def run_desktop(args, data_dir: Path) -> int | None:
                 clear_runtime(data_dir)
             state["proc"] = None
             state["spawned"] = False
+        if getattr(args, "close_bridge", False):
+            stop_background_bridge(data_dir)
 
     def boot():
         try:

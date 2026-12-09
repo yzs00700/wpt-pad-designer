@@ -225,5 +225,75 @@ class ThermalSpecValidationTests(unittest.TestCase):
         self.assertEqual(s["input_snapshot"]["ambient"], 0)
 
 
+CUSTOM_MATERIALS = {
+    "fer_k": 3.3, "fer_rho": 4900, "fer_cp": 800,
+    "alu_k": 200, "alu_rho": 2600, "alu_cp": 880,
+    "ins_k": 0.25, "ins_rho": 1300, "ins_cp": 1000,
+    "tim_k": 3.0, "tim_rho": 2400, "tim_cp": 950,
+    "shell_k": 0.2, "shell_rho": 1700, "shell_cp": 1100,
+}
+
+
+class ThermalMaterialFieldTests(unittest.TestCase):
+    """Five-class material fields (fer / alu / ins / tim / shell) reach the spec."""
+
+    def test_default_material_records_match_built_in_values(self):
+        s = spec.build_thermal_spec(base())
+        fer, alu, ins = s["fer_thermal"], s["alu_thermal"], s["ins_thermal"]
+        tim, shell = s["tim_thermal"], s["shell_thermal"]
+        self.assertEqual((fer["k_W_mK"], fer["rho_kg_m3"], fer["cp_J_kgK"]), (4.0, 4800.0, 750.0))
+        self.assertEqual((alu["k_W_mK"], alu["rho_kg_m3"], alu["cp_J_kgK"]), (167.0, 2700.0, 900.0))
+        self.assertEqual((ins["k_W_mK"], ins["rho_kg_m3"], ins["cp_J_kgK"]), (0.20, 1420.0, 1090.0))
+        self.assertEqual((tim["k_W_mK"], tim["rho_kg_m3"], tim["cp_J_kgK"]), (1.5, 2500.0, 1000.0))
+        self.assertEqual((shell["k_W_mK"], shell["rho_kg_m3"], shell["cp_J_kgK"]), (0.30, 1850.0, 1200.0))
+
+    def test_tim_k_matches_top_level_tim_k_when_only_one_key_given(self):
+        s = spec.build_thermal_spec(base(tim_k=2.2))
+        self.assertEqual(s["tim_thermal"]["k_W_mK"], 2.2)
+        self.assertEqual(s["tim_k_W_mK"], 1.5)  # top-level tim_k reads only timK (see below)
+
+    def test_custom_values_flow_into_all_five_classes(self):
+        s = spec.build_thermal_spec(base(**CUSTOM_MATERIALS))
+        self.assertEqual(s["fer_thermal"]["k_W_mK"], 3.3)
+        self.assertEqual(s["fer_thermal"]["rho_kg_m3"], 4900.0)
+        self.assertEqual(s["alu_thermal"]["k_W_mK"], 200.0)
+        self.assertEqual(s["ins_thermal"]["k_W_mK"], 0.25)
+        self.assertEqual(s["tim_thermal"]["k_W_mK"], 3.0)
+        self.assertEqual(s["shell_thermal"]["k_W_mK"], 0.2)
+        self.assertEqual(s["shell_thermal"]["cp_J_kgK"], 1100.0)
+
+    def test_missing_material_fields_fall_back_to_defaults(self):
+        partial = dict(CUSTOM_MATERIALS)
+        for key in ("fer_rho", "alu_cp", "shell_k"):
+            partial.pop(key)
+        s = spec.build_thermal_spec(base(**partial))
+        self.assertEqual(s["fer_thermal"]["rho_kg_m3"], 4800.0)
+        self.assertEqual(s["alu_thermal"]["cp_J_kgK"], 900.0)
+        self.assertEqual(s["shell_thermal"]["k_W_mK"], 0.30)
+
+    def test_bad_material_values_rejected_with_field_name(self):
+        for key in ("fer_k", "alu_k", "ins_k", "tim_k", "shell_k"):
+            for bad in (0, -1, float("nan"), float("inf")):
+                with self.assertRaises(ValueError, msg="%s=%r" % (key, bad)) as ctx:
+                    spec.build_thermal_spec(base(**{key: bad}))
+                self.assertIn(key, str(ctx.exception))
+
+    def test_shell_is_report_only_not_an_icepak_layer(self):
+        s = spec.build_thermal_spec(base(**CUSTOM_MATERIALS))
+        self.assertIn("shell_thermal", s)
+        self.assertNotIn("shell", s["layers"])
+        src = (HERE / "wpt_icepak_thermal.py").read_text(encoding="utf-8")
+        # the only Icepak reference is the material-name map; a new shell geometry must
+        # be a deliberate change that updates this count
+        self.assertEqual(src.lower().count("shell"), 2)
+
+    def test_timK_and_tim_k_conflict_is_recorded_as_current_behaviour(self):
+        # Records what happens today when both keys disagree. Not a sign-off of the
+        # behaviour: the main session decides whether to unify the two entries.
+        s = spec.build_thermal_spec(base(tim_k=3.0, timK=1.5))
+        self.assertEqual(s["tim_thermal"]["k_W_mK"], 3.0)   # material record prefers tim_k
+        self.assertEqual(s["tim_k_W_mK"], 1.5)              # Icepak input reads timK only
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

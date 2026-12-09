@@ -98,5 +98,62 @@ class BridgeResilienceTests(unittest.TestCase):
             self.assertFalse((data_dir / "launcher.json").exists())
 
 
+class CloseBridgeTests(unittest.TestCase):
+    class _Proc:
+        def poll(self):
+            return None
+
+    class _Server:
+        def __init__(self):
+            self.calls = []
+
+        def shutdown(self):
+            self.calls.append("shutdown")
+
+        def server_close(self):
+            self.calls.append("server_close")
+
+    def test_track_bridge_distinguishes_process_and_server(self):
+        st = {}
+        proc = self._Proc()
+        L._track_bridge(st, proc)
+        self.assertIs(st["proc"], proc)
+        self.assertTrue(st["spawned"])
+
+        st2 = {}
+        srv = self._Server()
+        L._track_bridge(st2, srv)
+        self.assertIs(st2["static"], srv)
+        self.assertNotIn("proc", st2)
+
+    def test_release_static_server_on_close(self):
+        from types import SimpleNamespace
+        srv = self._Server()
+        st = {"static": srv}
+        L._release_bridge(st, Path("."), SimpleNamespace(close_bridge=False))
+        self.assertEqual(srv.calls, ["shutdown", "server_close"])
+        self.assertIsNone(st["static"])
+
+    def test_release_stops_background_bridge_only_with_close_bridge(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        with mock.patch.object(L, "stop_background_bridge") as stop:
+            L._release_bridge({}, Path("."), SimpleNamespace(close_bridge=False))
+            stop.assert_not_called()
+            L._release_bridge({}, Path("."), SimpleNamespace(close_bridge=True))
+            stop.assert_called_once_with(Path("."))
+
+    def test_watchdog_tracks_restarted_bridge_and_releases_if_closed(self):
+        src = (HERE / "wpt_launcher.py").read_text(encoding="utf-8")
+        self.assertIn("url, handle = _restart_bridge(data_dir, args)", src)
+        self.assertIn("_track_bridge(state, handle)", src)
+        self.assertIn("_release_bridge(state, data_dir, args)", src)
+
+    def test_warm_open_and_cleanup_honour_close_bridge(self):
+        src = (HERE / "wpt_launcher.py").read_text(encoding="utf-8")
+        self.assertIn('if args is not None and getattr(args, "close_bridge", False):', src)
+        self.assertGreaterEqual(src.count("stop_background_bridge(data_dir)"), 3)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
