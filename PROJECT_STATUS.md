@@ -334,7 +334,7 @@
   - 启动目标未达成：再次打开实测 3.9–5.1 s，需求目标 2–3 s。
 - 验证：122 项 unittest 通过（退出码 0）；`build_payload.py --check` OK；`wpt_ci.py` 退出码 0，输出 `CI PASS`。
 - 干净环境模拟（2026-12-09 09:40）：最终 zip 解压到空目录、使用全新临时数据目录，跑 `verify_release.ps1 -Full`：`/health` 200、`/detect` 找到 2025 R2、页面检查通过、真实 2D `102.2 s, L 72.6 µH, M 51.29 µH, k 0.7065`，`RELEASE SMOKE PASS`，端口关闭、无残留进程；21 文件校验通过、0 垃圾文件。证据：`E:\Personal\Temp\opencode\wpt-pad-sdd-20261207\clean_sim_20261209\clean_sim_evidence.txt`。**这是同一台机器上的干净目录/干净数据目录模拟，不等于另一台机器实测。**
-- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `c6765ec96d1d3d5a7d7d84ef226c0f00da2249e4674d72109fe195f293a455c8`，1135 个文件（2026-12-09 第四次重建）；
+- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `fa1dfd28205ec68df2a1fe393640d356dcc2af1859ba264d97a8d75f43e6ba13`，1135 个文件（2026-12-09 第四次重建）；
   打包方式 onedir（`WPT Pad/WPT Pad.exe + _internal/`），解压后目录内 `SHA256SUMS.txt` 校验通过，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、`/projects` 返回 3 个种子工程、页面检查通过；跑前/跑后 `%TEMP%\_MEI*` 目录数差值为 0。
 - 工程库：`/projects` 端点 + `wpt_projects.py`；默认 `我的文档\WPT Pad\工程`，可修改文件夹、打开外部工程文件、删除；首次启动幂等导入 3 个旧工程（`seed_projects/`）。
 - 启动状态：所有一级标题（左栏与右栏）默认收起，不再持久化展开态。

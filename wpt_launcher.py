@@ -958,7 +958,12 @@ def run_desktop(args, data_dir: Path) -> int | None:
 
 
 def ensure_desktop_shortcut():
-    """Create a desktop shortcut to the frozen exe once (no-op in source/headless)."""
+    """Create or repair the desktop shortcut so it always points at this exe.
+
+    The old onefile build lived in ``dist\\WPT Pad V1.0``; after switching to
+    onedir the existing shortcut must be retargeted, otherwise users keep
+    launching the stale exe.
+    """
     if os.name != "nt" or not getattr(sys, "frozen", False):
         return
     exe = app_dir() / "WPT Pad.exe"
@@ -969,8 +974,8 @@ def ensure_desktop_shortcut():
     script = (
         "$d=[Environment]::GetFolderPath('Desktop');"
         "$l=Join-Path $d 'WPT Pad 2026 R1.lnk';"
-        "if(-not (Test-Path -LiteralPath $l)){"
         "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($l);"
+        "if($s.TargetPath -ne '" + e + "' -or $s.WorkingDirectory -ne '" + w + "'){"
         "$s.TargetPath='" + e + "';"
         "$s.WorkingDirectory='" + w + "';"
         "$s.IconLocation='" + e + ",0';"

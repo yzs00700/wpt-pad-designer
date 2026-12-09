@@ -354,6 +354,10 @@ def save_project(body, data_dir=None) -> dict:
     filename = body.get("file")
     if not filename:
         filename = sanitize_filename(name)
+        # 显示名与磁盘文件名保持一致（例如 "../evil" → "_evil"），避免列表里出现路径字符
+        stem = filename[: -len(EXT)]
+        if name != stem:
+            name = stem
     directory = _ensure_dir(current_projects_dir(data_dir))
     path = _project_path(directory, filename)
     project = dict(project)

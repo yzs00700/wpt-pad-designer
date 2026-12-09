@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import socket
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import urllib.error
 import urllib.parse
@@ -18,6 +22,14 @@ if str(HERE) not in sys.path:
 
 import wpt_launcher  # noqa: E402
 import wpt_projects as P  # noqa: E402
+
+
+def _free_port() -> int:
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
 
 
 def _request(url, payload=None, timeout=10.0):
@@ -91,6 +103,14 @@ class ProjectLibraryTests(unittest.TestCase):
         }}, self.tmp)
         self.assertNotEqual(saved["savedAt"], "昨天")
         self.assertGreater(P._parse_iso(saved["savedAt"]), 0)
+
+    def test_path_chars_are_stripped_from_display_name(self):
+        saved = P.save_project({"name": "../evil", "project": {"input": {}}}, self.tmp)
+        self.assertEqual(saved["file"], "_evil.wptproj")
+        self.assertEqual(saved["name"], "_evil")
+        listed = P.list_projects(self.tmp)
+        item = [i for i in listed["items"] if i["file"] == saved["file"]][0]
+        self.assertEqual(item["name"], "_evil")
 
     def test_settings_and_isolation(self):
         default = P.default_projects_dir(self.tmp)
@@ -187,6 +207,68 @@ class StaticBridgeProjectHTTPTests(unittest.TestCase):
             self.fail("foreign Origin should be rejected")
         except urllib.error.HTTPError as exc:
             self.assertEqual(exc.code, 403)
+
+
+class AedtBridgeProjectHTTPTests(unittest.TestCase):
+    """The shipped app uses wpt_bridge.py (not the static server); verify /projects there too."""
+
+    def test_projects_endpoints_on_real_bridge(self):
+        tmp = tempfile.mkdtemp(prefix="wpt_bridge_projects_")
+        port = _free_port()
+        env = os.environ.copy()
+        env["WPT_DATA_DIR"] = tmp
+        env["PYTHONIOENCODING"] = "utf-8"
+        proc = subprocess.Popen(
+            [sys.executable, str(HERE / "wpt_bridge.py"), str(port)],
+            cwd=str(HERE), env=env,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        base = "http://127.0.0.1:%d" % port
+        try:
+            listing = None
+            for _ in range(60):
+                try:
+                    code, listing = _request(base + "/projects")
+                    if code == 200:
+                        break
+                except Exception:
+                    time.sleep(0.5)
+            else:
+                self.fail("wpt_bridge.py did not serve /projects in time")
+            self.assertTrue(listing["ok"])
+            self.assertGreaterEqual(len(listing["items"]), 3, "seed projects missing on AEDT bridge")
+
+            code, saved = _request(base + "/projects/save", {
+                "name": "桥接工程",
+                "project": {"input": {"P": 42}, "runs": [{"id": "r1", "locked": True}]},
+            })
+            self.assertEqual(code, 200, saved)
+            code, loaded = _request(base + "/projects/load?file=" + urllib.parse.quote(saved["file"]))
+            self.assertEqual(code, 200)
+            self.assertEqual(loaded["project"]["input"]["P"], 42)
+            self.assertTrue(loaded["project"]["runs"][0]["locked"])
+
+            code, deleted = _request(base + "/projects/delete", {"file": saved["file"]})
+            self.assertEqual(code, 200)
+            self.assertTrue(deleted["ok"])
+
+            req = urllib.request.Request(
+                base + "/projects/delete",
+                data=b'{"file":"x.wptproj"}',
+                headers={"Content-Type": "application/json", "Origin": "http://evil.example"},
+            )
+            try:
+                urllib.request.urlopen(req, timeout=10)
+                self.fail("foreign Origin should be rejected on AEDT bridge")
+            except urllib.error.HTTPError as exc:
+                self.assertEqual(exc.code, 403)
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except Exception:
+                proc.kill()
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":

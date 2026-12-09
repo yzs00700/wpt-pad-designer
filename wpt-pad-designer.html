@@ -8945,7 +8945,11 @@ $('saveBtn').addEventListener('click',async()=>{
   const prev=activeProject.data||{};
   let runs=Array.isArray(prev.runs)?prev.runs.slice():[];
   const has=!!(res.fem||res.fem3d||res.audit||res.thermal);
-  if(has){
+  /* 只有结果相对“已保存结果/最新记录”发生变化时才新增一条，避免反复点保存堆重复记录 */
+  const sig=resultsSignature(res);
+  const prevSig=resultsSignature(prev.results);
+  const newestSig=runs.length?resultsSignature(runs[0].results):'';
+  if(has&&sig!==prevSig&&sig!==newestSig){
     const lbl=[res.fem?'2D':'',res.fem3d?'3D':'',res.audit?'审计':'',res.thermal?'热':''].filter(Boolean).join('+')||'仿真';
     runs.unshift({id:'r'+Date.now(),ts:new Date().toISOString(),label:lbl,results:res,locked:false});
     runs=runs.slice(0,12);
@@ -8971,7 +8975,11 @@ $('delBtn').addEventListener('click',async()=>{
   if(!confirm('确定删除工程「'+(it?it.name:file)+'」？此操作不可恢复。')) return;
   try{
     await projApi('/projects/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({file})});
-    if(activeProject.file===file) activeProject={file:null,data:null};
+    if(activeProject.file===file){
+      activeProject={file:null,data:null};
+      clearResultsUI();
+      if($('projName')) $('projName').value='';
+    }
     await refreshProjects(); renderRuns(); setProjStatus('已删除：'+file,'ok');
   }catch(e){ alert('删除失败：'+e.message); }
 });
@@ -9014,14 +9022,18 @@ $('projFileInput').addEventListener('change',async e=>{
 async function migrateLocalProjects(){
   if(localStorage.getItem(LS_MIGRATED)) return;
   let all={};
-  try{ all=JSON.parse(localStorage.getItem(LS)||'{}'); }catch(e){ all={}; }
+  try{ all=JSON.parse(localStorage.getItem(LS)||'{}'); }catch(e){ return; }  /* 坏数据不标记，留待人工处理 */
   const names=Object.keys(all&&typeof all==='object'?all:{});
+  if(!names.length){ try{ localStorage.setItem(LS_MIGRATED,'1'); }catch(e){} return; }
+  let failed=0;
   for(const k of names){
     try{
       await projApi('/projects/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:k,project:all[k]})});
-    }catch(e){}
+    }catch(e){ failed++; }
   }
-  try{ localStorage.setItem(LS_MIGRATED,'1'); }catch(e){}
+  /* 只有全部迁移成功才打标记；失败的下次打开会重试，避免静默丢工程 */
+  if(failed===0){ try{ localStorage.setItem(LS_MIGRATED,'1'); }catch(e){} }
+  else{ setProjStatus('旧工程迁移未完成：'+failed+' 个失败，下次打开会重试','warn'); }
 }
 (async()=>{ try{ await migrateLocalProjects(); }catch(e){} await refreshProjects(); renderRuns(); })();
 
@@ -9050,6 +9062,12 @@ function applyResults(res){
   try{ if(state.fem3d) render3d(state.fem3d); }catch(e){}
   try{ if(state.thermal) renderThermal(state.thermal,state.thermalSrc||'存档'); }catch(e){}
   try{ if(typeof update3dBtn==='function') update3dBtn(); }catch(e){}
+}
+function resultsSignature(res){
+  if(!res||typeof res!=='object') return '';
+  try{
+    return JSON.stringify([res.fem||null,res.fem3d||null,res.audit||null,res.thermal||null]);
+  }catch(e){ return ''; }
 }
 function projectRuns(){
   return (activeProject.data&&Array.isArray(activeProject.data.runs))?activeProject.data.runs:null;
