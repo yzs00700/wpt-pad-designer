@@ -104,6 +104,7 @@ def patch_docs():
     if marker not in readme:
         raise SystemExit("README marker not found")
     readme = readme.replace(marker, README_SECTION + marker, 1)
+    readme = readme.replace("`WPT Pad 2026 R1` 快捷方式", "`WPT Pad 2026 R1.0.3` 快捷方式")
     (OUT / "README.md").write_text(readme, encoding="utf-8", newline="\n")
 
     changelog = PREV_CHANGELOG.read_text(encoding="utf-8")
