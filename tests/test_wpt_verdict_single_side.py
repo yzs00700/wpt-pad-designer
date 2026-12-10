@@ -72,6 +72,7 @@ class SingleSideVerdictTests(unittest.TestCase):
                     verdict: (document.getElementById('vcVerdict') || {}).textContent,
                     pillStatus: pill ? pill.dataset.status : null,
                     pillText: pill ? pill.textContent.trim() : null,
+                    scopeText: (document.getElementById('vcScope') || {}).textContent || '',
                   };
                 }"""
             )
@@ -89,7 +90,8 @@ class SingleSideVerdictTests(unittest.TestCase):
         self.assertEqual(result["byId"]["A10"]["status"], "NOT_RUN", result["byId"]["A10"])
         self.assertEqual(result["byId"]["A06"]["status"], "NOT_RUN", result["byId"]["A06"])
         self.assertEqual(result["byId"]["A09"]["status"], "NOT_RUN", result["byId"]["A09"])
-        self.assertEqual(result["byId"]["A11"]["status"], "PASS", result["byId"]["A11"])
+        self.assertEqual(result["byId"]["A11"]["status"], "NOT_RUN", result["byId"]["A11"])
+        self.assertIn("线圈级判定", result["scopeText"], result)
         # 没有 FAIL 项时总判定应为未验证，而不是不合格
         self.assertNotEqual(result["verdict"], "不合格", result)
         self.assertEqual(result["pillStatus"], "NOT_VERIFIED", result)

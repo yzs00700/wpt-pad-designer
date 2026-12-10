@@ -949,11 +949,14 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
 
     <section class="sec">
       <div class="sech">系统边界</div>
-      <div class="subhd"><i></i><span>电源整流</span></div>
+      <div class="subhd"><i></i><span>电源 / 负载（解析预筛）</span></div>
       <div class="grid2">
-        <div class="grp"><label>DC母线电压 V</label><input type="number" id="vdc" min="24" max="1000" step="1" value="400"></div>
-        <div class="grp"><label>电池/输出电压 V</label><input type="number" id="vbat" min="12" max="1000" step="1" value="96"></div>
+        <div class="grp"><label>DC 母线电压 V</label><input type="number" id="vdc" min="24" max="1000" step="1" value="400"></div>
+        <div class="grp"><label>负载电压 V</label><input type="number" id="vbat" min="12" max="1000" step="1" value="96" list="vbatPresets">
+          <datalist id="vbatPresets"><option value="12"></option><option value="24"></option><option value="48"></option><option value="96"></option></datalist>
+        </div>
       </div>
+      <div class="stat" id="vinHint" style="margin:4px 0 7px">DC 母线是逆变输入；高频基波由母线 × 调制度计算，不是输入值。负载电压常用 12/24/48/96 V，可自定义。</div>
       <div class="grid2">
         <div class="grp"><label>逆变器调制度</label><input type="number" id="modIndex" min="0.1" max="1" step="0.01" value="0.90"></div>
         <div class="grp"><label>整流器</label><select id="rectType"><option value="full">全桥整流</option><option value="active">同步整流</option></select></div>
@@ -962,7 +965,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <div class="grp"><label>最大持续线圈电流 A</label><input type="number" id="imaxCoil" min="1" max="500" step="1" value="50"></div>
         <div class="grp"><label>目标输出模式</label><select id="chargeMode"><option value="cc">恒流 CC</option><option value="cv">恒压 CV</option><option value="rated">额定点</option></select></div>
       </div>
-      <div class="note">负载以理想全桥方波电流的基波等效计算，用于可行性筛查；真实整流波形、调制、滤波器和控制环必须用电路联合仿真/样机验证。不可行边界将禁止Maxwell签核。</div>
+      <div class="note">本区只做系统级可行性解析，不进入 Maxwell 3D。裸线圈 / 线圈+磁板请以线圈级结果为准；未选择或未建模的系统项（效率、电压比、电流密度、铝板温度）不参与“不合格”判定。负载按理想全桥方波基波等效；真实整流波形、滤波器与控制环需电路联合仿真/样机验证。</div>
     </section>
     </div>
 
@@ -1640,6 +1643,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <div style="flex:1"><div class="k">总判定</div><div class="v" id="vcVerdict" style="font-size:20px">—</div></div>
         <div class="u" id="vcSource" style="text-align:right;font-size:11px;color:var(--tx2);max-width:55%"></div>
       </div>
+      <div class="note" id="vcScope" style="display:none;margin-top:6px"></div>
       <details class="notes" id="vcDetail" style="margin-top:6px">
         <summary>判定明细（A01–A15 + 解析预筛）</summary>
         <table class="tbl multi" id="vcTbl" style="margin-top:6px"></table>
@@ -6589,6 +6593,7 @@ function update(preserveResults){
     row('电池电压',d.vbat.toFixed(0)+' V','电流 '+d.batteryCurrent.toFixed(1)+' A')+
     row('整流负载',d.RL.toFixed(2)+' Ω','等效交流')+
     row('发射电流',d.workPoint.iTx.toFixed(1)+' A','RX '+d.workPoint.iRx.toFixed(1)+' A');
+  if($('vinHint')) $('vinHint').textContent='DC 母线是逆变输入；高频基波 ≈ '+d.vinAvailable.toFixed(1)+' V RMS（母线 × 调制度）。负载电压常用 12/24/48/96 V，可自定义。';
   $('systemNote').textContent=d.systemFeasible
     ?(d.shape==='circ'||d.shape==='dd'?'当前电源、负载和绕组窗口通过本地初筛；圆形/DD仍需严格Maxwell签核。':'系统边界通过本地初筛；该非圆结构请运行 Maxwell 3D，解析结果不能替代3D签核。')
     :'目标工况无法由当前电源/线圈窗口覆盖；候选搜索会给出需调整的尺寸、匝数和Litz截面。不得签核当前点。';
@@ -8677,13 +8682,17 @@ function renderVerdict(){
     add('A10','所需/可用基波电压',rr.toFixed(2),'≤0.90',rr<=0.9?'PASS':(rr<=1.0?'WARN':'FAIL'),'解析 · 系统边界');
   }else add('A10','所需/可用基波电压','—','≤0.90','NOT_RUN','缺系统参数');
   if(Number.isFinite(+d.Jactual)&&Number.isFinite(+d.Jtarget)&&+d.Jtarget>0){
-    const iSide=singleSide?((d.side==='rx')?d.workPoint.iRx:d.workPoint.iTx):Math.max(d.workPoint.iTx||0,d.workPoint.iRx||0);
-    const jSide=iSide*(+d.I_MARGIN||1.2)/Math.max(+d.Acu||0,1e-9);
-    if(Number.isFinite(jSide)&&jSide>0){
-      const rr=jSide/+d.Jtarget;
-      add('A11','电流密度/目标',rr.toFixed(2),'≤1.00',rr<=1.0?'PASS':(rr<=1.05?'WARN':'FAIL'),
-        '解析 · J='+jSide.toFixed(1)+' A/mm²（'+(singleSide?(d.side==='rx'?'RX':'TX'):'较严一侧')+'）');
-    }else add('A11','电流密度/目标','—','≤1.00','NOT_RUN','单侧模型无工作电流');
+    if(singleSide){
+      add('A11','电流密度/目标','—','≤1.00','NOT_RUN','单侧/线圈级模型：电流密度需系统级判定');
+    }else{
+      const iSide=Math.max(d.workPoint.iTx||0,d.workPoint.iRx||0);
+      const jSide=iSide*(+d.I_MARGIN||1.2)/Math.max(+d.Acu||0,1e-9);
+      if(Number.isFinite(jSide)&&jSide>0){
+        const rr=jSide/+d.Jtarget;
+        add('A11','电流密度/目标',rr.toFixed(2),'≤1.00',rr<=1.0?'PASS':(rr<=1.05?'WARN':'FAIL'),
+          '解析 · J='+jSide.toFixed(1)+' A/mm²（较严一侧）');
+      }else add('A11','电流密度/目标','—','≤1.00','NOT_RUN','无工作电流');
+    }
   }else add('A11','电流密度/目标','—','≤1.00','NOT_RUN','缺 J 参数');
   if(d.systemWindowFeasible!=null){
     add('A12','绕组窗口可布置',d.systemWindowFeasible?'是':'否','是',d.systemWindowFeasible?'PASS':'FAIL','解析 · 窗口/线径');
@@ -8763,6 +8772,15 @@ function renderVerdict(){
     $('compTag').textContent=verdict==='PASS'?'':(verdict==='FAIL'?nFail+' 项':(nPending?nPending+' 项待补':''));
   }
   if(tag){tag.textContent=vcCn(verdict);}
+  if($('vcScope')){
+    if(singleSide){
+      $('vcScope').style.display='block';
+      $('vcScope').innerHTML='<b>线圈级判定：</b>只判 L / Bmax / 窗口 / 收敛 / 证据；系统项未建模，不参与不合格。';
+    }else{
+      $('vcScope').style.display='none';
+      $('vcScope').textContent='';
+    }
+  }
   const pill=$('vcPill');
   if(pill) pill.dataset.status=verdict;
   if(vv){vv.textContent=vcCn(verdict); vv.dataset.status=verdict; vv.style.color=verdict==='PASS'?'var(--brand)':(verdict==='FAIL'?'var(--danger)':'var(--warn)');}
