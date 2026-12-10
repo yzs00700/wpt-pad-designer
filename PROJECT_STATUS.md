@@ -315,7 +315,7 @@
 
 **结论：V1.0.1 补丁已构建并发布，只发 zip。包内运行时与 UI 修复已用打包 exe 实测：单侧工程判定为“未验证 10 项待补”，0 项 FAIL；利兹线估算外径 1.54 mm 正常显示；系统边界提示正确。**
 
-- 发布包：`dist\WPT-Pad-V1.0.1-win64.zip`，SHA256 `e256cf7bbe24ff46a5e56ec8f0bb88fb50ebe8630af83772aa41da169c852712`，17,101,029 B，1139 个文件（zip 内 1138 个文件 + 目录条目）。
+- 发布包：`dist\WPT-Pad-V1.0.1-win64.zip`，SHA256 `e256cf7bbe24ff46a5e56ec8f0bb88fb50ebe8630af83772aa41da169c852712`，17,101,029 B，zip 内 1139 个文件；`SHA256SUMS.txt` 覆盖 1138 个文件。
 - 干净目录：1138 项 `SHA256SUMS.txt` 全部匹配；`verify_release.ps1 -Full` 通过：`/health` 200、AEDT 2025 R2、`/projects` 3 个种子工程、页面 OK、真实 2D `44.6 s, L=72.6, M=51.29, k=0.7065`、`PORT CLOSED`。
 - 打包 exe UI 实测：加载 `单侧TX+线圈磁板-100W-A`，`Peddy=0`，总判定 `未验证`，胶囊 `未验证 10 项待补`，FAIL 项 0；A11 按线圈级 `NOT_RUN`；`litzODHint` 显示 `估算成品外径 ≈ 1.54 mm`；系统边界提示 DC 母线/高频基波/负载电压口径。
 - 包内文档：`README.md`、`CHANGELOG.md`、`KNOWN_ISSUES.md` 已写 V1.0.1 补丁说明；`wpt_structure.py` 已随包发布。
