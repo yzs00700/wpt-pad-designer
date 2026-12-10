@@ -451,6 +451,8 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .note:hover:after{color:var(--brand);border-color:var(--brand2)}
 .note.collapsed{max-height:1.75em;overflow:hidden;opacity:.9}
 .note.collapsed:after{transform:rotate(-90deg)}
+.note.noTag{padding-right:0;cursor:default}
+.note.noTag:before,.note.noTag:after{display:none}
 .warnbox{border-left:2px solid var(--warn);background:rgba(245,185,59,.07);padding:7px 9px;border-radius:0 6px 6px 0;font-size:10.5px;color:#e3cc9a;margin-bottom:7px;display:none}
 .memItem{border:1px solid var(--line);border-radius:7px;padding:6px 7px;margin-top:7px;background:var(--panel2);font-size:10.5px}
 .memItem .mt{display:flex;justify-content:space-between;gap:6px;align-items:center;color:var(--tx)}
@@ -1129,6 +1131,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <div class="grp"><label>铜填充率</label><input type="number" id="litzFill" min="0.35" max="0.80" step="0.01" value="0.55"></div>
         <div class="grp"><label>最小匝间绝缘 mm</label><input type="number" id="turnIns" min="0" max="2" step="0.05" value="0.20"></div>
       </div>
+      <div class="stat" id="litzODHint" style="margin:6px 0 4px">估算成品外径 —</div>
       <label class="chk" style="margin-bottom:6px"><input type="checkbox" id="explicitTurns" checked> Maxwell逐匝几何</label>
       <div class="grp" style="margin-top:8px">
         <label>引出线长度 L（每根）mm</label>
@@ -1139,7 +1142,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           <option value="side">顶侧出线</option>
         </select>
       </div>
-      <div class="note" id="leadNote">计入 3D 引线修正</div>
+      <div class="note noTag" id="leadNote">计入 3D 引线修正</div>
       <div class="note">按电流×裕量÷J 初选</div>
 
     </section>
@@ -6630,6 +6633,7 @@ function update(preserveResults){
     row('接收倾斜',d.tilt.toFixed(1)+'°','等效间隙 '+d.gEff.toFixed(1)+' mm')+
     row('X/Y偏心',d.dx+' / '+d.dy+' mm','合偏心 '+d.delta.toFixed(1)+' mm')+
     row('磁板材料',d.ferName,'μ'+d.mu.toFixed(0));
+  if($('litzODHint')) $('litzODHint').textContent='估算成品外径 ≈ '+d.bundleOD.toFixed(2)+' mm · 铜截面 '+d.Acu.toFixed(2)+' mm²（'+d.nStr+' × '+d.litzD.toFixed(2)+' mm，填充率 '+(d.litzFill*100).toFixed(0)+'%）';
 
   {
     const side=state.side||'tx';

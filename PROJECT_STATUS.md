@@ -311,6 +311,16 @@
 - 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `594c2aecfd4ee4dede773aa658f34ce56410faf3c9973d61350511e9c3e2741e`；解压到空目录后 `SHA256SUMS.txt` 21 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关；`verify_release.ps1 -Full` 自检通过。
 - 边界：打包 exe UI 已实测 2D 电磁 + 自动接续热 + 3D 单侧；热签核 `NOT_VERIFIED`、材料库 `PARTIAL` 不变；干净机/同事机测试未完成。
 
+## 2026-12-10 V1.0.1 补丁发布（判定修复 / 参数整理）
+
+**结论：V1.0.1 补丁已构建并发布，只发 zip。包内运行时与 UI 修复已用打包 exe 实测：单侧工程判定为“未验证 10 项待补”，0 项 FAIL；利兹线估算外径 1.54 mm 正常显示；系统边界提示正确。**
+
+- 发布包：`dist\WPT-Pad-V1.0.1-win64.zip`，SHA256 `e256cf7bbe24ff46a5e56ec8f0bb88fb50ebe8630af83772aa41da169c852712`，17,101,029 B，1139 个文件（zip 内 1138 个文件 + 目录条目）。
+- 干净目录：1138 项 `SHA256SUMS.txt` 全部匹配；`verify_release.ps1 -Full` 通过：`/health` 200、AEDT 2025 R2、`/projects` 3 个种子工程、页面 OK、真实 2D `44.6 s, L=72.6, M=51.29, k=0.7065`、`PORT CLOSED`。
+- 打包 exe UI 实测：加载 `单侧TX+线圈磁板-100W-A`，`Peddy=0`，总判定 `未验证`，胶囊 `未验证 10 项待补`，FAIL 项 0；A11 按线圈级 `NOT_RUN`；`litzODHint` 显示 `估算成品外径 ≈ 1.54 mm`；系统边界提示 DC 母线/高频基波/负载电压口径。
+- 包内文档：`README.md`、`CHANGELOG.md`、`KNOWN_ISSUES.md` 已写 V1.0.1 补丁说明；`wpt_structure.py` 已随包发布。
+- 边界：V1.0.1 包含 2026 R2 的“单线圈 / 线性阵列 / 特定耦合结构”分类预留，但阵列、DD、DDQ 仍锁定，不能新建求解；热签核仍 `NOT_VERIFIED`。
+
 ## 2026-12-10 V1.0 / 2026 R1 提前发布（正式交付）
 
 **结论：V1.0 / 2026 R1 于 2026-12-10 提前发布，只发 zip；包内代码与 12-10 已验收版本一致，仅对齐 README/CHANGELOG 日期并重算 SHA256。干净目录复核通过：1135 个文件哈希全匹配，`verify_release.ps1 -Full` 真实 2D 39.5 s、L 72.6 µH / M 51.29 µH / k 0.7065，`RELEASE SMOKE PASS`，端口关闭。**

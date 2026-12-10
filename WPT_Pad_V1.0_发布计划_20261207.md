@@ -109,6 +109,7 @@
 - [x] V1.0 zip/校验和：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 见下方“当前进度”更新
 - [x] 2026-12-10 最新重建：项目面板重排为 `1.1 项目 / 1.2 文件导出 / 1.3 工程文件`，工程文件按项目分组并支持连带删除确认；闪屏文字放大 1.5 倍且行距/段间距同步放大；157 项 unittest、`wpt_ci.py` CI PASS、打包 exe 冒烟与 `_MEI` 差值 0 均通过；zip SHA256 `bcd477aa…996b479`
 - [x] **2026-12-10 提前发布**：只发 zip；包内 README/CHANGELOG 日期对齐后重打包，干净目录 1135 项哈希全匹配，`verify_release.ps1 -Full` 真实 2D 39.5 s / L 72.6 / M 51.29 / k 0.7065，`RELEASE SMOKE PASS`
+- [x] **V1.0.1 补丁（2026-12-10）**：判定修复 + 参数整理 + 判定胶囊 + 利兹线估算外径；`dist\WPT-Pad-V1.0.1-win64.zip`，SHA256 `e256cf7b…c852712`；干净目录 1138 项哈希全匹配，`verify_release.ps1 -Full` 真实 2D 44.6 s，打包 exe UI 实测 0 FAIL
 - [ ] 干净机/同事机测试
 - [x] 代码提交/推送（Gitee + GitHub）；发布包未上传 Release
 
