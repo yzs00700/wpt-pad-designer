@@ -27,7 +27,7 @@ class SplashContentTests(unittest.TestCase):
 
     def test_version_sits_right_after_chinese_name(self):
         html = L._desktop_loading_html()
-        self.assertIn('<span class="ver">2026 R1.0.3</span>', html)
+        self.assertIn('<span class="ver">2026 R1.0.4</span>', html)
         cn = html.index('class="cn"')
         ver = html.index('class="ver"')
         sup = html.index('class="support"')
@@ -46,11 +46,13 @@ class SplashContentTests(unittest.TestCase):
         html = L._desktop_loading_html()
         self.assertIn(".box{width:300px", html)
         # every block shares the column edges: full-width rule and progress bar
-        self.assertIn(".rule{margin-top:26px;height:1px;width:100%", html)
+        self.assertIn(".rule{margin-top:22px;height:1px;width:100%", html)
         self.assertIn(".b{margin-top:12px;width:100%", html)
-        # status row is left/right aligned inside the column
+        # status row is a two-line column, compact line spacing
         self.assertIn('<div class="row"><span class="l">', html)
         self.assertIn('<span class="r">首次启动最长约 180 秒</span>', html)
+        self.assertIn(".row{display:flex;flex-direction:column", html)
+        self.assertIn("line-height:1.3", html)
 
     def test_splash_has_no_capsule_support_badge(self):
         html = L._desktop_loading_html()

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WPT Pad 2026 R1.0.3 · 无线充设计器</title>
+<title>WPT Pad 2026 R1.0.4 · 无线充设计器</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230A1628'/%3E%3Cpath d='M16 5c-6 0-11 5-11 11s5 11 11 11 11-5 11-11' fill='none' stroke='%2338BDF8' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M16 10.5c-3 0-5.5 2.5-5.5 5.5s2.5 5.5 5.5 5.5 5.5-2.5 5.5-5.5' fill='none' stroke='%237DD3FC' stroke-width='1.8'/%3E%3Cpath d='M17.5 5l-5 8h4l-2 7 6.5-9h-4l2-6z' fill='%2338BDF8'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -408,6 +408,14 @@ body[data-theme="light"] #ansysSec .simModuleHead{color:var(--brand2)}
 #ansysSec #runSelectedBtn{background:var(--simAction);border-color:var(--simAction);color:#fff;box-shadow:0 4px 16px var(--simActionGlow);font-size:12px;font-weight:800}
 #ansysSec #runSelectedBtn:hover:not(:disabled){background:color-mix(in srgb,var(--simAction) 88%,#fff);border-color:color-mix(in srgb,var(--simAction) 88%,#fff);color:#fff}
 #ansysSec #runSelectedBtn:disabled{background:var(--panel2);border-color:var(--line);color:var(--tx2);box-shadow:none}
+#ansysSec #runSelectedBtn.busy{position:relative;overflow:hidden}
+#ansysSec #runSelectedBtn.busy:disabled{background:var(--simAction);border-color:var(--simAction);color:#fff;box-shadow:0 4px 16px var(--simActionGlow);opacity:1}
+#ansysSec #runSelectedBtn.busy:after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(100deg,transparent 25%,rgba(255,255,255,.28) 50%,transparent 75%);
+  transform:translateX(-100%);animation:btnshine 1.2s linear infinite}
+.btnspin{display:inline-block;width:11px;height:11px;border:2px solid rgba(255,255,255,.35);
+  border-top-color:#fff;border-radius:50%;margin-right:6px;vertical-align:-1px;animation:simspin .8s linear infinite}
+@keyframes btnshine{to{transform:translateX(100%)}}
 #ansysSec>.rsech{display:flex;align-items:center;gap:7px;font-size:15px;line-height:1.2;min-height:30px;padding:5px 0}
 #ansysSec>.rsech .simSectionName{white-space:nowrap}
 #ansysSec .simModuleHead:focus-visible,#ansysSec .simTaskHead:focus-visible,#ansysSec details.notes summary:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
@@ -547,6 +555,7 @@ details.notes[open] summary:before{transform:rotate(90deg)}
 #exrV{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;color:var(--brand);
   min-width:38px;text-align:right;white-space:nowrap}
 .stage{position:relative;flex:1 1 auto;min-height:200px;overflow:hidden;
+  container-type:inline-size;container-name:stage;
   border-bottom:1px solid var(--line);
   background:radial-gradient(ellipse at 50% 42%,var(--stageA),var(--stageMid) 62%),
     linear-gradient(180deg,var(--stageB),var(--stageC))}
@@ -739,6 +748,28 @@ body.simLocked .side .sech:after{opacity:.85}
 .simdone.bad b{color:var(--tx)}
 .simdone.bad em{color:var(--tx2)}
 @keyframes simdonein{from{opacity:0;transform:translate(18px,-50%)}to{opacity:1;transform:translate(10px,-50%)}}
+/* 3D 视口较窄时，把仿真状态/进度下移，避免与视图按钮、参数按钮重叠 */
+@container stage (max-width: 900px){
+  .simchip{top:50px}
+  .simprogWrap{top:88px}
+}
+@container stage (max-width: 680px){
+  .viewset{left:8px;top:8px;padding:2px;gap:2px}
+  .viewset button{padding:3px 7px;font-size:10px}
+  .xparam{right:8px;top:8px}
+  .xparamHead{padding:3px 7px;font-size:10px}
+  .simchip{left:8px;right:8px;transform:none;justify-content:center;
+    font-size:9.5px;gap:5px;padding:4px 8px}
+  .simchip em{display:none}
+  .simprogWrap{top:88px;width:calc(100% - 32px)}
+  .legend{left:8px;bottom:8px;max-width:calc(100% - 16px);
+    font-size:9.5px;gap:3px 8px;padding:5px 7px}
+}
+@container stage (max-width: 480px){
+  .legend{display:none}
+  .viewset button{padding:2px 5px}
+  .xparamHead{font-size:9px}
+}
 .simwave{position:static;width:220px;height:40px;opacity:.95;flex:none}
 #sweep3dChart{width:100%;height:120px;margin-top:8px;display:none;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
 .fieldline{animation:fieldflow 1.8s linear infinite;filter:drop-shadow(0 0 3px rgba(34,211,238,.55))}
@@ -818,7 +849,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <path d="M16 11c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
         <path d="M17.6 5.5l-5.2 8.3h4.1l-2.1 7.2 6.9-9.4h-4.1l2.4-6.1z" fill="currentColor"/>
       </svg>
-      <div class="tb-txt"><b>WPT Pad</b><span>无线充设计器 · 2026 R1.0.3</span></div>
+      <div class="tb-txt"><b>WPT Pad</b><span>无线充设计器 · 2026 R1.0.4</span></div>
     </div>
     <div class="tb-mid" id="tbMid"></div>
     <div class="tb-tools">
@@ -1683,7 +1714,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       </div>
       <div class="grid2">
         <div class="card"><div class="k">自感 L</div><div class="v" id="rL" style="font-size:18px"></div></div>
-        <div class="card"><div class="k">互感 M</div><div class="v" id="rM" style="font-size:18px"></div></div>
+        <div class="card"><div class="k">互感 M</div><div class="v" id="rM" style="font-size:18px"></div><div class="u" id="rM2" style="font-size:11px;color:var(--tx2)">TX ↔ RX 互感</div></div>
       </div>
     </div>
 
@@ -6587,9 +6618,9 @@ function update(preserveResults){
   const use3=!useFem&&!!(f3&&f3.L!=null);
   const src=useFem?'2D':(use3?'3D':'解析');
   const single=d.side==='tx'||d.side==='rx';
-  const vK=useFem?state.fem.k:(use3?(f3.k!=null?f3.k:(single?null:d.k)):d.k);
+  const vK=single?null:(useFem?state.fem.k:(use3?(f3.k!=null?f3.k:d.k):d.k));
   const vL=useFem?state.fem.L:(use3?f3.L:d.L);
-  const vM=useFem?state.fem.M:(use3?(f3.M!=null?f3.M:(single?null:d.M)):d.M);
+  const vM=single?null:(useFem?state.fem.M:(use3?(f3.M!=null?f3.M:d.M):d.M));
   $('rk').innerHTML=(vK==null?'—':vK.toFixed(3))+(src!=='解析'?'<span class="u" style="color:var(--blue)"> '+src+'</span>':'');
   const q=vK==null?['单侧','warn']:(vK>0.6?['优','ok']:(vK>0.35?['可用','warn']:['偏低','bad']));
   const dirTxt=d.delta>0.5?` · 方向 ${(Math.atan2(d.dy,d.dx)*180/Math.PI).toFixed(0)}°`:'';
@@ -6599,6 +6630,7 @@ function update(preserveResults){
     +(src!=='解析'?'<br>主值口径：ANSYS Maxwell '+src:'');
   $('rL').innerHTML=`${vL==null?'—':vL.toFixed(1)}<span class="u">µH</span>`;
   $('rM').innerHTML=`${vM==null?'—':vM.toFixed(1)}<span class="u">µH</span>`;
+  if($('rM2')) $('rM2').textContent=single?'单侧模型不适用':'TX ↔ RX 互感';
   const qv=(d.freq&&vL&&d.Rcu>0)?(2*Math.PI*d.freq*(vL*1e-6)/(d.Rcu*1e-3)):null;
   const sideNow=state.side||'tx';
   if($('rQ')) $('rQ').innerHTML=qv==null?'—':qv.toFixed(0);
@@ -7909,12 +7941,13 @@ function updateViewCards(){
   const use3=!useFem&&!!(f3&&f3.L!=null);
   const src=useFem?'2D':(use3?'3D':'解析');
   const single=d.side==='tx'||d.side==='rx';
-  const vK=useFem?state.fem.k:(use3?(f3.k!=null?f3.k:(single?null:d.k)):d.k);
+  const vK=single?null:(useFem?state.fem.k:(use3?(f3.k!=null?f3.k:d.k):d.k));
   const vL=useFem?state.fem.L:(use3?f3.L:d.L);
-  const vM=useFem?state.fem.M:(use3?(f3.M!=null?f3.M:(single?null:d.M)):d.M);
+  const vM=single?null:(useFem?state.fem.M:(use3?(f3.M!=null?f3.M:d.M):d.M));
   $('rk').innerHTML=(vK==null?'—':vK.toFixed(3))+(src!=='解析'?'<span class="u" style="color:var(--blue)"> '+src+'</span>':'');
   $('rL').innerHTML=`${vL.toFixed(1)}<span class="u">µH</span>`;
   $('rM').innerHTML=vM==null?'<span class="u">—</span>':`${vM.toFixed(1)}<span class="u">µH</span>`;
+  if($('rM2')) $('rM2').textContent=single?'单侧模型不适用':'TX ↔ RX 互感';
   const qv=(d.freq&&vL&&d.Rcu>0)?(2*Math.PI*d.freq*(vL*1e-6)/(d.Rcu*1e-3)):null;
   const sideNow=state.side||'tx';
   if($('rQ')) $('rQ').innerHTML=qv==null?'—':qv.toFixed(0);
@@ -8154,9 +8187,23 @@ function setSolve2DDisabled(on){
 }
 /* ---- 仿真期间锁定参数界面：只保留中止按钮 ---- */
 let simLockOn=false, simLockedEls=[];
+function setRunBtnBusy(on){
+  const b=$('runSelectedBtn'); if(!b) return;
+  if(on){
+    if(!b.dataset.idle) b.dataset.idle=b.innerHTML;
+    b.classList.add('busy');
+    b.setAttribute('aria-busy','true');
+    b.innerHTML='<span class="btnspin"></span>仿真运行中…';
+  }else{
+    b.classList.remove('busy');
+    b.removeAttribute('aria-busy');
+    if(b.dataset.idle) b.innerHTML=b.dataset.idle;
+  }
+}
 function setSimLock(on){
   if(on===simLockOn) return;
   simLockOn=!!on;
+  setRunBtnBusy(simLockOn);
   if(on){
     simLockedEls=[];
     const sel='.side input:not([type=hidden]),.side select,.side textarea,.side button,'+
@@ -9997,7 +10044,7 @@ ${mos.map(o=>`<tr><td>${esc(o.name)}</td><td>${esc(o.material||'—')}</td><td>$
  @media print{body{margin:14mm}}
 </style></head><body>
 <h1>${esc(name)} · ${sideName}参数报告</h1>
-<div class="meta">WPT Pad 2026 R1.0.3 · 无线充设计器 · 生成时间 ${now} · 结构：${combo}</div>
+<div class="meta">WPT Pad 2026 R1.0.4 · 无线充设计器 · 生成时间 ${now} · 结构：${combo}</div>
 ${vcBlock}
 <h2>1. 线圈几何</h2>
 <table>
@@ -10176,7 +10223,7 @@ ${th.image_url?`<div class="fig"><img src="${/^https?:/i.test(th.image_url)?th.i
   .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin:3mm 0}.kpi{padding:2.5mm;border:1px solid #d8e0e7;background:#fbfcfd}.kpi b{display:block;font:700 14pt Consolas,monospace;color:#10231b}.kpi span{font-size:7.5pt;color:#5d6b79}
   table{width:100%;border-collapse:collapse;font-size:8.5pt}th,td{text-align:left;padding:1.5mm 2mm;border-bottom:1px solid #dce3e9;vertical-align:top}th{background:#edf3f0;color:#30453b}.num{font-family:Consolas,monospace;white-space:nowrap}.small{font-size:7.7pt;color:#596777}.pics{display:grid;grid-template-columns:1fr 1fr;gap:2mm}.pics img{width:100%;height:68mm;object-fit:contain;border:1px solid #d8e0e7}.footer{margin-top:4mm;border-top:1px solid #d8e0e7;padding-top:2mm;font-size:7.5pt;color:#657386}
   </style></head><body>
-  <h1>${esc(name)} · 无线充电耦合器设计评审</h1><div class="meta">WPT·Pad 2026 R1.0.3 · ${now} · AEDT ${audit?'2025 R2严格网格':(fem3d?'2025 R2 3D':'未执行严格签核')} · 单位 mm / kHz / µH / A / W</div>
+  <h1>${esc(name)} · 无线充电耦合器设计评审</h1><div class="meta">WPT·Pad 2026 R1.0.4 · ${now} · AEDT ${audit?'2025 R2严格网格':(fem3d?'2025 R2 3D':'未执行严格签核')} · 单位 mm / kHz / µH / A / W</div>
   <div class="status ${!d.systemFeasible?'bad':(audit?'ok':(fem3d?'warn':'warn'))}"><b>${!d.systemFeasible?'结论：当前系统边界不可实现，禁止按当前工况签核。':(audit?'结论：Maxwell严格网格签核完成，仍需样机/热验证。':(fem3d?'结论：已完成 Maxwell 3D 电磁校核；工作点损耗、Icepak 与样机尚未闭环。':'结论：设计初选，尚未完成Maxwell工程签核。'))}</b><br>
   输出${d.P} W，电池${d.vbat.toFixed(0)} V，母线${d.vdc.toFixed(0)} V；TX/RX电流${d.workPoint.iTx.toFixed(1)}/${d.workPoint.iRx.toFixed(1)} A RMS，所需基波${d.vinRequired.toFixed(0)} V，可用${d.vinAvailable.toFixed(0)} V；${!d.systemFeasible?'母线电压或绕组窗口不足。':'输入边界通过初步可行性检查。'}</div>
   <div class="kpis">${kpi(d.P,'W','输出目标')}${kpi(d.vbat.toFixed(0),'V','电池')}${kpi(d.systemJ.toFixed(2),'A/mm²','系统电流密度')}${kpi(d.nStr,'股','Litz候选')}</div>
@@ -10328,12 +10375,12 @@ ul.limits{margin:2mm 0 0 5mm;padding:0;font-size:8.8pt;color:#5b6877;line-height
 </style></head><body>
 
 <div class="cover">
-  <div class="brandline">WPT PAD 2026 R1.0.3 · DETAILED ENGINEERING APPENDIX</div>
+  <div class="brandline">WPT PAD 2026 R1.0.4 · DETAILED ENGINEERING APPENDIX</div>
   <div>
     <h1>${esc(name)}</h1>
     <div class="csub">大功率无线充电线圈 · 磁板 · 铝板 设计计算报告</div>
     <div class="cgrid">
-      <div class="cbox"><div class="k">项目 / 版本</div><div class="v">${esc(name)} · 2026 R1.0.3</div></div>
+      <div class="cbox"><div class="k">项目 / 版本</div><div class="v">${esc(name)} · 2026 R1.0.4</div></div>
       <div class="cbox"><div class="k">生成时间</div><div class="v">${now}</div></div>
       <div class="cbox"><div class="k">额定功率 / 频率</div><div class="v">${d.P} W / ${(d.freq/1000).toFixed(0)} kHz</div></div>
       <div class="cbox"><div class="k">耦合系数 / 效率</div><div class="v">k ${vK.toFixed(3)} / ${d.etaCoil.toFixed(1)}%</div></div>
@@ -10341,7 +10388,7 @@ ul.limits{margin:2mm 0 0 5mm;padding:0;font-size:8.8pt;color:#5b6877;line-height
     ${systemVerdict}
     <div class="docmeta">文件类型：工程汇报 · 单位：mm / µH / W · 数据级别：${audit?'Maxwell严格网格审计':'解析初选'}${fem3d?' + Maxwell 3D':''}</div>
   </div>
-  <div class="cfoot"><span>WPT Pad 2026 R1.0.3 · 无线充设计器 · 自动生成</span><span>A4 · 建议打印比例 100% · 页边距 18 / 16 / 20 / 16 mm</span></div>
+  <div class="cfoot"><span>WPT Pad 2026 R1.0.4 · 无线充设计器 · 自动生成</span><span>A4 · 建议打印比例 100% · 页边距 18 / 16 / 20 / 16 mm</span></div>
 </div>
 <div class="pagebreak"></div>
 <div class="toc"><b>报告结构</b>
@@ -10486,31 +10533,21 @@ ${appendix}
 <tr><th>编制</th><td></td><th>审核</th><td></td><th>批准</th><td></td><th>日期</th><td></td></tr>
 </table></div>
 
-<div class="foot">本报告由 WPT Pad 2026 R1.0.3（无线充设计器）自动生成 · ${now} · 工程定型前请以 ANSYS Maxwell 三维仿真与样机实测为准。</div>
+<div class="foot">本报告由 WPT Pad 2026 R1.0.4（无线充设计器）自动生成 · ${now} · 工程定型前请以 ANSYS Maxwell 三维仿真与样机实测为准。</div>
 </body></html>`;
 }
 $('pdfBtn').addEventListener('click',()=>{
   const d=state.last;
   if(!d){ alert('请先设置参数'); return; }
-  let html=reportHTML(d,state.fem,state.fem3d,state.audit);
-  const bar='<div class="rptool" id="rptool"><span>WPT Pad 设计报告</span>'+
-    '<button type="button" onclick="window.print()">打印 / 另存为 PDF</button>'+
-    '<button type="button" onclick="window.close()">关闭</button></div>'+
-    '<style>.rptool{position:fixed;right:14px;bottom:14px;z-index:9999;display:flex;gap:8px;align-items:center;'+
-    'padding:8px 10px;border:1px solid #cfdcd6;border-radius:8px;background:rgba(255,255,255,.96);'+
-    'font:12px/1.2 system-ui,"Microsoft YaHei",sans-serif;color:#334;box-shadow:0 6px 22px rgba(0,0,0,.18)}'+
-    '.rptool span{color:#5b6b7a;margin-right:4px}.rptool button{border:1px solid #0f6b4f;background:#0f6b4f;'+
-    'color:#fff;border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit}'+
-    '.rptool button+button{background:#fff;color:#0f6b4f}'+
-    '@media print{.rptool{display:none!important}}</style>';
-  html=html.replace('</body>',bar+'</body>');
-  let url='';
-  try{ url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'})); }
-  catch(e){ alert('生成报告失败：'+e.message); return; }
-  const w=window.open(url,'_blank');
-  if(!w){ URL.revokeObjectURL(url); alert('浏览器拦截了新窗口。请允许本站弹出窗口后重试。'); return; }
-  try{ w.opener=null; }catch(e){}
-  setTimeout(()=>URL.revokeObjectURL(url),120000);
+  const html=reportHTML(d,state.fem,state.fem3d,state.audit);
+  const f=$('rpFrame');
+  if(!f){ alert('报告预览组件缺失'); return; }
+  f.onload=()=>{
+    f.onload=null;
+    setTimeout(()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} },250);
+  };
+  f.srcdoc=html;
+  $('reportWrap').style.display='flex';
 });
 async function inlineReportImages(html){
   try{

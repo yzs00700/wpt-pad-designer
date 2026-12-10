@@ -29,8 +29,8 @@ from pathlib import Path
 import wpt_projects
 
 APP_NAME = "WPT Pad"
-VERSION = "1.0.3"
-DISPLAY_VERSION = "2026 R1.0.3"
+VERSION = "1.0.4"
+DISPLAY_VERSION = "2026 R1.0.4"
 # Bump when the bridge HTTP contract changes; old warm bridges must not be reused.
 API_VERSION = 2
 PORTS = list(range(8765, 8786))
@@ -392,7 +392,7 @@ def _app_menu(data_dir: Path, window):
             import ctypes
             ctypes.windll.user32.MessageBoxW(
                 0,
-                "WPT Pad 2026 R1.0.3\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
+                "WPT Pad 2026 R1.0.4\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
                 "未安装 AEDT 时可使用本地解析计算。",
                 "关于 WPT Pad", 0x40)
         except Exception:
@@ -683,14 +683,14 @@ position:relative;z-index:2;animation:float 3.2s ease-in-out infinite}
 .logoWrap:after{content:"";position:absolute;inset:0;border-radius:32px;border:1px solid rgba(39,192,138,.5);
 animation:framePulse 3.2s ease-out infinite;pointer-events:none}
 .en{font-size:32px;font-weight:800;letter-spacing:.8px;line-height:1.15}
-.cn{margin-top:10px;font-size:15px;font-weight:600;color:#cfe8dd;letter-spacing:3px}
+.cn{margin-top:10px;font-size:15px;font-weight:600;color:#cfe8dd;letter-spacing:3px;line-height:1.2}
 .ver{margin-left:10px;font-size:10px;font-weight:500;color:#7fa596;letter-spacing:1.2px}
-.rule{margin-top:26px;height:1px;width:100%;background:linear-gradient(90deg,transparent,rgba(39,192,138,.38),transparent)}
-.support{margin-top:20px;font-size:12px;line-height:1.6;color:#8fb3a5;letter-spacing:.6px}
-.row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:22px;
-font-size:11.5px;line-height:1.6;color:#8fb3a5}
-.row .l{text-align:left;white-space:nowrap}
-.row .r{text-align:right;color:#6f9485;white-space:nowrap}
+.rule{margin-top:22px;height:1px;width:100%;background:linear-gradient(90deg,transparent,rgba(39,192,138,.38),transparent)}
+.support{margin-top:16px;font-size:12px;line-height:1.3;color:#8fb3a5;letter-spacing:.6px}
+.row{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;margin-top:14px;
+font-size:11.5px;line-height:1.3;color:#8fb3a5}
+.row .l{text-align:center;white-space:nowrap}
+.row .r{text-align:center;color:#6f9485;white-space:nowrap;font-size:10.5px}
 .b{margin-top:12px;width:100%;height:3px;background:#20342b;border-radius:2px;overflow:hidden}
 .b i{display:block;width:40%;height:100%;background:#27c08a;animation:m 1.4s ease-in-out infinite}
 @keyframes m{0%{margin-left:-40%}100%{margin-left:100%}}
@@ -699,7 +699,7 @@ font-size:11.5px;line-height:1.6;color:#8fb3a5}
 </style></head><body><div class="box">
 <div class="logoWrap">__LOGO__</div>
 <div class="en">WPT Pad</div>
-<div class="cn">无线充设计器<span class="ver">2026 R1.0.3</span></div>
+<div class="cn">无线充设计器<span class="ver">2026 R1.0.4</span></div>
 <div class="rule"></div>
 <div class="support">支持 ANSYS AEDT 2025 R2</div>
 <div class="row"><span class="l">__STATUS__</span><span class="r">__HINT__</span></div>
@@ -716,7 +716,7 @@ def _desktop_error_html(msg: str, data_dir: Path) -> str:
     return ("""<!doctype html><html><head><meta charset="utf-8">
 <style>body{margin:0;background:#0e1a16;color:#d6e4dc;font-family:'Microsoft YaHei UI','Segoe UI',sans-serif;
 display:flex;align-items:center;justify-content:center;height:100vh}.box{max-width:760px;padding:28px}
-h1{font-size:22px;margin:0 0 12px}p{color:#a9c7bb;line-height:1.7;font-size:13px}
+h1{font-size:22px;margin:0 0 12px}p{color:#a9c7bb;line-height:1.3;font-size:13px}
 code{background:#182a22;padding:2px 5px;border-radius:4px}</style></head><body><div class="box">
 <h1>WPT Pad 启动失败</h1><p>""" + html.escape(str(msg)) + """</p>
 <p>日志目录：<code>""" + html.escape(str(data_dir / "logs")) + """</code></p>
@@ -861,8 +861,17 @@ def _window_geometry(preferred=(1600, 1000), margin=40, work_area=None):
     return x, y, width, height
 
 
+def _enable_webview_downloads(webview_module) -> None:
+    """Allow Word/JSON downloads inside the embedded WebView2 window."""
+    try:
+        webview_module.settings["ALLOW_DOWNLOADS"] = True
+    except Exception:
+        pass
+
+
 def _open_native_url(url: str, data_dir: Path, args=None) -> int:
     import webview
+    _enable_webview_downloads(webview)
     state = {"closing": False, "port": _url_port(url)}
     wx, wy, ww, wh = _window_geometry()
     window = webview.create_window(APP_NAME + " " + DISPLAY_VERSION, url, width=ww, height=wh,
@@ -895,6 +904,7 @@ def run_desktop(args, data_dir: Path) -> int | None:
         print("pywebview unavailable, fallback to browser: %s" % e)
         _close_splash()
         return None
+    _enable_webview_downloads(webview)
     existing = None if getattr(args, "force_static", False) else find_existing_bridge(data_dir)
     if existing:
         # Warm bridge: reopen the UI directly, typically 2-3 s.
@@ -1029,13 +1039,13 @@ def ensure_desktop_shortcut():
     w = str(app_dir()).replace("'", "''")
     script = (
         "$d=[Environment]::GetFolderPath('Desktop');"
-        "$l=Join-Path $d 'WPT Pad 2026 R1.0.3.lnk';"
+        "$l=Join-Path $d 'WPT Pad 2026 R1.0.4.lnk';"
         "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($l);"
         "if($s.TargetPath -ne '" + e + "' -or $s.WorkingDirectory -ne '" + w + "'){"
         "$s.TargetPath='" + e + "';"
         "$s.WorkingDirectory='" + w + "';"
         "$s.IconLocation='" + e + ",0';"
-        "$s.Description='WPT Pad 2026 R1.0.3';"
+        "$s.Description='WPT Pad 2026 R1.0.4';"
         "$s.Save()}"
     )
     try:
