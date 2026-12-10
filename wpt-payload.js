@@ -18,6 +18,9 @@
     if (!isFinite(baseHtc) || baseHtc <= 0) baseHtc = 10;
     return {
       OD: d.OD, ID: d.ID, shape: d.shape,
+      structureType: d.structureType, coilShape: d.coilShape,
+      arrayLayout: d.arrayLayout, arrayCount: d.arrayCount, arrayPitch: d.arrayPitch,
+      arrayOverlap: d.arrayOverlap, arrayPlaneGap: d.arrayPlaneGap, arrayActiveTx: d.arrayActiveTx,
       geomLout: d.geomLout || 0, geomWout: d.geomWout || 0,
       geomLin: d.geomLin || 0, geomWin: d.geomWin || 0,
       gap: d.gap, Dfer: d.Dfer, DferL: d.DferL, Dalu: d.Dalu, DaluL: d.DaluL,
@@ -91,6 +94,9 @@
     opts = opts || {};
     var p = {
       shape: d.shape, ddType: d.ddType, ddL: d.ddL, ddW: d.ddW, OD: d.OD, ID: d.ID,
+      structureType: d.structureType, coilShape: d.coilShape,
+      arrayLayout: d.arrayLayout, arrayCount: d.arrayCount, arrayPitch: d.arrayPitch,
+      arrayOverlap: d.arrayOverlap, arrayPlaneGap: d.arrayPlaneGap, arrayActiveTx: d.arrayActiveTx,
       side: d.side || 'both',
       dx: +(d.dx || 0), dy: +(d.dy || 0), tilt: +(d.tilt || 0),
       geomLout: d.geomLout, geomWout: d.geomWout, geomLin: d.geomLin, geomWin: d.geomWin,
