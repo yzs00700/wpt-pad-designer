@@ -14,6 +14,8 @@ batch.log
 # 仿真产物 / 大文件（不入库）
 simulation_outputs/
 engineering_audit/
+dist_v*/
+build_v*/
 *.aedt
 *.aedtresults/
 *.aedt.auto
