@@ -20,6 +20,8 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from wpt_structure import normalize_project
+
 APP_NAME = "WPT Pad"
 EXT = ".wptproj"
 SETTINGS_NAME = "projects_settings.json"
@@ -353,6 +355,8 @@ def load_project(filename: str, data_dir=None) -> dict:
     project = _unwrap(project)
     if not isinstance(project, dict):
         raise ProjectError(400, "工程文件格式错误")
+    # 旧工程只在内存迁移：补 structureType/coilShape，不写盘、不改几何。
+    project = normalize_project(project)
     return {"ok": True, "file": path.name, "project": project}
 
 
@@ -388,6 +392,8 @@ def save_project(body, data_dir=None) -> dict:
     directory = _ensure_dir(current_projects_dir(data_dir))
     path = _project_path(directory, filename)
     project = dict(project)
+    # 新字段在保存时落盘；旧工程首次另存后即升级为 schema_version=2。
+    project = normalize_project(project, persist=True)
     project["name"] = name
     project["project"] = project_name
     if not project.get("savedAt") or _parse_iso(project["savedAt"]) <= 0:

@@ -10,8 +10,10 @@ import math
 from typing import Iterable, Mapping
 
 from wpt_thermal_spec import build_thermal_spec
+from wpt_structure import normalize_inputs, structure_shape, validate_structure
 
-# 2026-12-04：DD/DDQ/BP 开发暂停；桥接层也拒绝新的 DD 系列作业。
+# 2026-12：DD/DDQ/BP 仍暂停；2026 R2 的分阶段开关集中在 wpt_structure.py。
+# 这里保留常量给旧调用方；Phase 2 开放 DD 时以 wpt_structure.STRUCTURE_ENABLED 为准。
 DD_PAUSED = True
 SHAPES = ("circ", "sq", "rect", "dd")
 SIDES = ("tx", "rx", "both", "compare")
@@ -54,13 +56,17 @@ def validate_3d_payload(q: Mapping) -> list[str]:
         return ["payload 必须是 JSON 对象"]
 
     shape = str(q.get("shape") or "").strip().lower()
+    structure_type = str(q.get("structureType") or "").strip().lower()
     side = str(q.get("side") or "both").strip().lower()
-    if shape not in SHAPES:
+    if not shape and not structure_type and not q.get("coilShape"):
         errors.append("shape 必须是 circ/sq/rect（DD 系列暂停）")
+    elif shape and shape not in SHAPES and not structure_type:
+        errors.append("shape 必须是 circ/sq/rect（DD 系列暂停）")
+    else:
+        errors.extend(validate_structure(q))
+        shape = structure_shape(q)
     if side not in SIDES:
         errors.append("side 必须是 tx/rx/both/compare")
-    if shape == "dd" and DD_PAUSED:
-        errors.append("DD/DDQ/BP 开发暂停（延期），桥接拒绝新的 DD 系列 3D 作业")
 
     for key in _3D_NUMERIC_KEYS:
         if _present(q, key) and _finite_number(q, key) is None:
