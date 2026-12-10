@@ -78,8 +78,20 @@ class ProjectLibraryPageContractTests(unittest.TestCase):
     def test_project_controls_exist(self):
         for token in ('id="projDir"', 'id="projDirApply"', 'id="projDirDefault"',
                       'id="projOpenFile"', 'id="projFileInput"', 'id="projOpenFolder"',
-                      'id="projStatus"', 'id="projList"', 'id="runList"'):
+                      'id="projStatus"', 'id="projList"', 'id="runList"',
+                      'id="newProjectBtn"', 'id="delProjectBtn"',
+                      'id="engName"', 'id="newEngBtn"'):
             self.assertIn(token, HTML, token)
+
+    def test_project_section_is_grouped_and_has_no_notes(self):
+        start = HTML.index('<section class="sec" id="secReport">')
+        end = HTML.index('</section>', start)
+        block = HTML[start:end]
+        for label in ('<span>项目</span>', '<span>文件导出</span>', '<span>工程文件</span>'):
+            self.assertIn(label, block, label)
+        self.assertEqual(block.count('class="subhd"'), 3)
+        self.assertNotIn('class="note"', block)
+        self.assertIn('class="subLite"', block)
 
     def test_collapse_starts_closed_without_persistence(self):
         start = HTML.index("(function initCollapse(){")
@@ -92,7 +104,8 @@ class ProjectLibraryPageContractTests(unittest.TestCase):
 
     def test_project_store_uses_disk_endpoints(self):
         for endpoint in ("/projects'", "/projects/load?file=", "/projects/save",
-                         "/projects/delete", "/projects/settings", "/projects/open-folder"):
+                         "/projects/delete", "/projects/delete-group'",
+                         "/projects/settings", "/projects/open-folder"):
             self.assertIn("projApi('" + endpoint if endpoint.endswith("'") else
                           "projApi('" + endpoint, HTML, endpoint)
         self.assertNotIn("lsAll(", HTML)
@@ -128,6 +141,14 @@ class ProjectLibraryPageContractTests(unittest.TestCase):
         block = HTML[start:end]
         self.assertIn("activeProject.file===file", block)
         self.assertIn("clearResultsUI()", block)
+        self.assertIn("const last=siblings.length<=1", block)
+        self.assertIn("if(last) $('projName').value=''", block)
+
+    def test_project_group_save_and_delete_wiring(self):
+        self.assertIn("project_name:projectName", HTML)
+        self.assertIn("/projects/delete-group", HTML)
+        self.assertIn("$('delProjectBtn').addEventListener", HTML)
+        self.assertIn("$('newProjectBtn').addEventListener", HTML)
 
 
 if __name__ == "__main__":

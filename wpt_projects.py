@@ -320,9 +320,13 @@ def list_projects(data_dir=None) -> dict:
         if not isinstance(project, dict):
             continue
         results = project.get("results")
+        project_name = project.get("project")
+        if not isinstance(project_name, str) or not project_name.strip():
+            project_name = str(project.get("name") or file.stem)
         items.append({
             "file": file.name,
             "name": str(project.get("name") or file.stem),
+            "project": project_name,
             "savedAt": str(project.get("savedAt") or _iso_from_ts(stat.st_mtime)),
             "size": int(stat.st_size),
             "has_results": isinstance(results, dict) and bool(results),
@@ -368,6 +372,12 @@ def save_project(body, data_dir=None) -> dict:
     if project.get("results") is not None and not isinstance(project["results"], dict):
         raise ProjectError(400, "results 必须是对象")
     name = str(body.get("name") or project.get("name") or "").strip() or "未命名工程"
+    raw_project_name = body.get("project_name")
+    if not isinstance(raw_project_name, str) or not raw_project_name.strip():
+        raw_project_name = project.get("project")
+    if not isinstance(raw_project_name, str) or not raw_project_name.strip():
+        raw_project_name = project.get("name")
+    project_name = str(raw_project_name or "").strip() or name
     filename = body.get("file")
     if not filename:
         filename = sanitize_filename(name)
@@ -379,6 +389,7 @@ def save_project(body, data_dir=None) -> dict:
     path = _project_path(directory, filename)
     project = dict(project)
     project["name"] = name
+    project["project"] = project_name
     if not project.get("savedAt") or _parse_iso(project["savedAt"]) <= 0:
         project["savedAt"] = _now_iso()
     text = json.dumps(project, ensure_ascii=False, indent=1)
@@ -396,6 +407,7 @@ def save_project(body, data_dir=None) -> dict:
         "ok": True,
         "file": path.name,
         "name": name,
+        "project": project_name,
         "path": str(path),
         "savedAt": project["savedAt"],
         "size": len(text.encode("utf-8")),
@@ -416,6 +428,41 @@ def delete_project(filename: str, data_dir=None) -> dict:
     except OSError:
         pass
     return {"ok": True, "file": path.name}
+
+
+def delete_project_group(project_name: str, data_dir=None) -> dict:
+    """Delete every engineering file that belongs to one project name."""
+    project_name = str(project_name or "").strip()
+    if not project_name:
+        raise ProjectError(400, "project 不能为空")
+    directory = current_projects_dir(data_dir)
+    deleted = []
+    try:
+        files = list(directory.glob("*" + EXT))
+    except OSError:
+        files = []
+    for file in files:
+        try:
+            project = _unwrap(json.loads(file.read_text(encoding="utf-8")))
+        except Exception:
+            continue
+        if not isinstance(project, dict):
+            continue
+        owner = project.get("project")
+        if not isinstance(owner, str) or not owner.strip():
+            owner = str(project.get("name") or file.stem)
+        if owner != project_name:
+            continue
+        try:
+            file.unlink()
+        except OSError as exc:
+            raise ProjectError(400, "删除失败：%s" % exc)
+        try:
+            file.with_name(file.name + ".bak").unlink()
+        except OSError:
+            pass
+        deleted.append(file.name)
+    return {"ok": True, "project": project_name, "deleted": deleted, "count": len(deleted)}
 
 
 def save_settings(body, data_dir=None) -> dict:
@@ -475,6 +522,9 @@ def dispatch(method: str, path: str, query=None, body=None, data_dir=None):
         if method == "POST" and path == "/projects/delete":
             filename = (body or {}).get("file", "") if isinstance(body, dict) else ""
             return 200, delete_project(filename, data_dir)
+        if method == "POST" and path == "/projects/delete-group":
+            project_name = (body or {}).get("project", "") if isinstance(body, dict) else ""
+            return 200, delete_project_group(project_name, data_dir)
         if method == "POST" and path == "/projects/settings":
             return 200, save_settings(body, data_dir)
         if method == "POST" and path == "/projects/open-folder":

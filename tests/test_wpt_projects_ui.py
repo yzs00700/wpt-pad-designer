@@ -114,6 +114,60 @@ class ProjectLibraryPageTests(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_project_and_engineering_file_grouping(self):
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.on("dialog", lambda d: d.accept())
+            try:
+                page.goto(self.base, wait_until="domcontentloaded")
+                page.wait_for_timeout(1500)
+                page.click("#secReport .sech")
+                page.wait_for_timeout(300)
+                self.assertEqual(page.locator("#secReport .note").count(), 0)
+                page.wait_for_function(
+                    "() => document.querySelectorAll('#secReport .subno').length === 3")
+                labels = page.eval_on_selector_all(
+                    "#secReport .subhd",
+                    "els => els.map(e => e.textContent.replace(/\\s+/g, ''))")
+                self.assertEqual(labels, ["1.1项目", "1.2文件导出", "1.3工程文件"])
+
+                before = page.eval_on_selector_all(
+                    "#projList option", "els => els.filter(e => e.textContent).length")
+                page.fill("#projName", "项目甲")
+                page.fill("#engName", "方案一")
+                page.click("#saveBtn")
+                page.wait_for_function(
+                    "() => [...document.querySelectorAll('#projList option')]"
+                    ".some(o => o.textContent === '方案一')")
+                page.fill("#engName", "方案二")
+                page.click("#newEngBtn")
+                page.wait_for_function(
+                    "n => [...document.querySelectorAll('#projList option')]"
+                    ".filter(o => o.textContent).length === n", arg=before + 2)
+                groups = page.eval_on_selector_all(
+                    "#projList optgroup", "els => els.map(e => e.label)")
+                self.assertIn("项目甲", groups)
+                status = page.inner_text("#projStatus")
+                self.assertIn("已保存工程文件", status)
+
+                page.click("#delProjectBtn")
+                page.wait_for_function(
+                    "() => document.querySelector('#projName').value === ''")
+                page.wait_for_function(
+                    "n => [...document.querySelectorAll('#projList option')]"
+                    ".filter(o => o.textContent).length === n", arg=before)
+                self.assertFalse(page.eval_on_selector_all(
+                    "#projList option",
+                    "els => els.some(o => o.textContent === '方案一' || o.textContent === '方案二')"))
+                self.assertNotIn("项目甲", page.eval_on_selector_all(
+                    "#projList optgroup", "els => els.map(e => e.label)"))
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
     def test_word_report_download(self):
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)

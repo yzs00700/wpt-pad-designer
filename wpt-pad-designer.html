@@ -469,6 +469,10 @@ body{padding-bottom:30px}
 .btn.primary:disabled{background:var(--panel2);border-color:var(--line);color:var(--tx2);cursor:not-allowed;box-shadow:none}
 .btn.ghost{background:transparent;border-color:transparent;color:var(--tx2)}
 .btn.ghost:hover{background:var(--panel2);border-color:var(--line);color:var(--brand)}
+.btn.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 40%,var(--line))}
+.btn.danger:hover{color:var(--danger);border-color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent)}
+.projStatus{font-size:10.5px;color:var(--tx2);margin-top:6px;line-height:1.45;min-height:14px}
+.runEmpty{font-size:10.5px;color:var(--tx2);margin:2px 0 0}
 .btn:focus-visible,.seg button:focus-visible,.themes button:focus-visible,.sech:focus-visible,.rsech:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .ract{position:sticky;bottom:-10px;margin:8px -12px -10px;padding:7px 12px 9px;z-index:6;
   background:var(--panel);border-top:1px solid var(--line);box-shadow:0 -10px 22px rgba(0,0,0,.12)}
@@ -828,38 +832,52 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     <div class="groupHead">系统设置 <span>SYSTEM SETTINGS</span></div>
     <section class="sec" id="secReport">
       <div class="sech">项目文件</div>
-      <div class="subhd"><i></i><span>工程信息</span></div>
-      <div class="grp" style="margin-bottom:8px">
-        <input type="text" id="projName" placeholder="AGV-3kW-A" value="AGV-3kW-A">
+
+      <div class="subhd"><i></i><span>项目</span></div>
+      <div class="grp">
+        <label>项目名称</label>
+        <input type="text" id="projName" placeholder="新建项目名称" value="AGV-3kW-A">
         <div class="row" style="margin-top:8px">
-          <button class="btn" id="saveBtn" style="flex:1">保存工程</button>
+          <button class="btn" id="newProjectBtn" style="flex:1">新建项目</button>
+          <button class="btn danger" id="delProjectBtn" style="flex:1">删除项目</button>
+        </div>
+      </div>
+
+      <div class="subhd"><i></i><span>文件导出</span></div>
+      <div class="grp">
+        <div class="row">
           <button class="btn" id="pdfBtn" style="flex:1">导出汇报 PDF</button>
+          <button class="btn" id="wordBtn" style="flex:1" title="导出 Word（.doc）">导出 Word</button>
         </div>
-        <div class="row" style="margin-top:6px">
-          <button class="btn" id="wordBtn" style="flex:1">导出 Word（.doc）</button>
-        </div>
-        <div class="subhd" style="margin-top:9px"><i></i><span>文件导出</span></div>
-        <button class="btn ghost" id="export" style="width:100%">导出参数数据（JSON）</button>
-        <div class="note" style="margin-top:6px">PDF / Word 用于项目汇报；JSON 保存输入、计算和仿真结果；原始模型文件见审计 ZIP。</div>
-        <div class="subhd" style="margin-top:9px"><i></i><span>项目库</span></div>
-        <div class="row" style="margin-bottom:6px">
-          <input type="text" id="projDir" placeholder="工程文件夹" style="flex:1;min-width:0">
-        </div>
-        <div class="row" style="margin-bottom:6px">
-          <button class="btn mini" id="projDirApply">应用文件夹</button>
-          <button class="btn mini" id="projDirDefault">恢复默认</button>
-          <button class="btn mini" id="projOpenFolder">打开文件夹</button>
-        </div>
-        <div class="row" style="margin-bottom:6px">
+        <button class="btn ghost" id="export" style="width:100%;margin-top:6px">导出参数数据（JSON）</button>
+      </div>
+
+      <div class="subhd"><i></i><span>工程文件</span></div>
+      <div class="grp">
+        <label>工程文件名称</label>
+        <input type="text" id="engName" placeholder="新建工程名称">
+        <div class="row" style="margin-top:8px">
+          <button class="btn" id="newEngBtn" style="flex:1">新建工程文件</button>
           <button class="btn" id="projOpenFile" style="flex:1">打开工程文件…</button>
           <input type="file" id="projFileInput" accept=".wptproj,.json,application/json" style="display:none">
         </div>
-        <div class="row">
-          <select id="projList" style="flex:1"><option value="">— 已保存工程 —</option></select>
-          <button class="btn" id="delBtn" title="删除当前选中工程">删除</button>
+        <div class="row" style="margin-top:6px">
+          <button class="btn" id="saveBtn" style="flex:1">保存工程文件</button>
+          <button class="btn danger" id="delBtn" style="flex:1">删除工程文件</button>
         </div>
-        <div class="note" id="projStatus" style="margin-top:6px">工程保存在磁盘；可设置默认文件夹或直接打开外部工程文件。</div>
-        <div class="subhd" style="margin-top:9px"><i></i><span>仿真记录</span></div>
+
+        <div class="subLite" style="margin-top:10px"><i></i><span>工程文件夹</span></div>
+        <input type="text" id="projDir" placeholder="工程文件夹">
+        <div class="row" style="margin-top:6px">
+          <button class="btn mini" id="projDirApply">应用</button>
+          <button class="btn mini" id="projDirDefault">恢复默认</button>
+          <button class="btn mini" id="projOpenFolder">打开文件夹</button>
+        </div>
+
+        <div style="margin-top:9px"><select id="projList"><option value="">— 选择工程文件 —</option></select></div>
+        <div id="projStatus" class="projStatus" role="status"></div>
+
+        <div class="subLite" style="margin-top:9px"><i></i><span>仿真记录</span></div>
         <div id="runList"></div>
       </div>
     </section>
@@ -8968,6 +8986,9 @@ async function projApi(path,opts){
   if(!r.ok||j.ok===false) throw new Error(j.error||('HTTP '+r.status));
   return j;
 }
+function projectNameOf(item){
+  return String((item&&(item.project||item.name))||'').trim();
+}
 async function refreshProjects(){
   const sel=$('projList'); if(!sel) return;
   try{
@@ -8976,10 +8997,21 @@ async function refreshProjects(){
     projDir=j.dir||'';
     if($('projDir') && document.activeElement!==$('projDir')) $('projDir').value=projDir;
     const cur=activeProject.file||sel.value;
-    sel.innerHTML='<option value="">— 已保存工程 —</option>'+
-      projItems.map(i=>'<option value="'+escHtml(i.file)+'">'+escHtml(i.name)+'</option>').join('');
+    const groups=new Map();
+    projItems.forEach(it=>{
+      const k=projectNameOf(it)||'未命名项目';
+      if(!groups.has(k)) groups.set(k,[]);
+      groups.get(k).push(it);
+    });
+    let html='<option value="">— 选择工程文件 —</option>';
+    for(const [proj,items] of groups){
+      html+='<optgroup label="'+escHtml(proj)+'">'+
+        items.map(i=>'<option value="'+escHtml(i.file)+'">'+escHtml(i.name)+'</option>').join('')+
+        '</optgroup>';
+    }
+    sel.innerHTML=html;
     if(cur&&projItems.some(i=>i.file===cur)) sel.value=cur;
-    setProjStatus(projItems.length?('共 '+projItems.length+' 个工程 · '+projDir):('暂无工程 · '+projDir),'ok');
+    setProjStatus(projItems.length?('共 '+projItems.length+' 个工程文件 · '+groups.size+' 个项目'):'暂无工程文件','ok');
   }catch(e){ setProjStatus('读取工程列表失败：'+e.message,'warn'); }
 }
 function clearResultsUI(){
@@ -8997,12 +9029,13 @@ async function loadProject(file){
     const j=await projApi('/projects/load?file='+encodeURIComponent(file));
     const p=j.project||{};
     activeProject={file:j.file||file,data:p};
-    $('projName').value=p.name||'';
+    $('projName').value=p.project||p.name||'';
+    $('engName').value=p.name||'';
     clearResultsUI();
     if(p.input) applyInput(p.input);
     if(p.results) applyResults(p.results);
     renderRuns();
-    setProjStatus('已加载：'+(p.name||j.file),'ok');
+    setProjStatus('已打开：'+(p.name||j.file),'ok');
   }catch(e){ setProjStatus('加载失败：'+e.message,'warn'); alert('加载失败：'+e.message); }
 }
 function applyInput(inp){
@@ -9131,8 +9164,24 @@ function applyInput(inp){
   try{ if(window.WPTView&&WPTView.reset) WPTView.reset(); }catch(e){}
   lastFix=null; renderFixBar();
 }
-$('saveBtn').addEventListener('click',async()=>{
-  const name=($('projName').value||'').trim()||'未命名工程';
+function currentProjectName(){
+  return (($('projName').value||'').trim()) ||
+    String((activeProject.data&&(activeProject.data.project||activeProject.data.name))||'').trim();
+}
+function currentEngName(){
+  return (($('engName').value||'').trim()) || currentProjectName() || '未命名工程';
+}
+function findProjectFiles(name){
+  return projItems.filter(it=>projectNameOf(it)===name);
+}
+async function saveEngineeringFile(asNew){
+  const projectName=currentProjectName()||'未命名项目';
+  const engName=currentEngName();
+  if(asNew){
+    const stem=engName.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/^[ .]+|[ .]+$/g,'').slice(0,80)||'project';
+    const clash=projItems.find(it=>it.name===engName||it.file===stem+'.wptproj');
+    if(clash&&!confirm('工程文件「'+clash.name+'」已存在，是否覆盖？')) return;
+  }
   const res=snapshotResults();
   const prev=activeProject.data||{};
   let runs=Array.isArray(prev.runs)?prev.runs.slice():[];
@@ -9146,33 +9195,79 @@ $('saveBtn').addEventListener('click',async()=>{
     runs.unshift({id:'r'+Date.now(),ts:new Date().toISOString(),label:lbl,results:res,locked:false});
     runs=runs.slice(0,12);
   }
-  const project={name,savedAt:new Date().toISOString(),input:readInputs(),results:res,runs};
-  const body={name,project};
-  if(activeProject.file) body.file=activeProject.file;
+  const project=Object.assign({},prev,{name:engName,project:projectName,savedAt:new Date().toISOString(),input:readInputs(),results:res,runs});
+  const body={name:engName,project_name:projectName,project};
+  if(!asNew&&activeProject.file) body.file=activeProject.file;
   const b=$('saveBtn'), t=b.textContent;
   b.textContent='保存中…';
   try{
     const j=await projApi('/projects/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    project.name=j.name||engName;
+    project.project=j.project||projectName;
     activeProject={file:j.file,data:project};
+    $('projName').value=project.project;
+    $('engName').value=project.name;
     await refreshProjects(); $('projList').value=j.file; renderRuns();
-    b.textContent='已保存 ✓'; setProjStatus('已保存：'+j.path,'ok');
+    b.textContent='已保存 ✓'; setProjStatus('已保存工程文件：'+j.file,'ok');
     setTimeout(()=>b.textContent=t,1200);
   }catch(e){ b.textContent=t; alert('保存失败：'+e.message); setProjStatus('保存失败：'+e.message,'warn'); }
+}
+$('saveBtn').addEventListener('click',()=>saveEngineeringFile(false));
+$('newEngBtn').addEventListener('click',()=>saveEngineeringFile(true));
+$('newProjectBtn').addEventListener('click',()=>{
+  const name=($('projName').value||'').trim();
+  if(!name){ alert('请先输入项目名称'); $('projName').focus(); return; }
+  if(!confirm('新建项目「'+name+'」会清除当前结果，是否继续？')) return;
+  activeProject={file:null,data:null};
+  clearResultsUI();
+  $('engName').value='';
+  $('projList').value='';
+  renderRuns();
+  setProjStatus('已新建项目：'+name+'（尚未保存工程文件）','ok');
 });
 $('projList').addEventListener('change',e=>loadProject(e.target.value));
+$('delProjectBtn').addEventListener('click',async()=>{
+  const name=currentProjectName();
+  if(!name){ alert('请先输入或选择项目'); return; }
+  const files=findProjectFiles(name);
+  let msg='确定删除项目「'+name+'」？';
+  if(files.length){
+    const list=files.slice(0,8).map(it=>'· '+it.name).join('\n');
+    msg+='\n\n项目内有 '+files.length+' 个工程文件，将一并删除：\n'+list+(files.length>8?'\n…':'')+'\n\n此操作不可恢复。';
+  }else{
+    msg+='\n\n该项目下没有工程文件。';
+  }
+  if(!confirm(msg)) return;
+  try{
+    const j=await projApi('/projects/delete-group',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project:name})});
+    activeProject={file:null,data:null};
+    clearResultsUI();
+    $('projName').value='';
+    $('engName').value='';
+    await refreshProjects(); renderRuns();
+    setProjStatus(j.count?('已删除项目：'+name+'（含 '+j.count+' 个工程文件）'):('已删除项目：'+name),'ok');
+  }catch(e){ alert('删除项目失败：'+e.message); }
+});
 $('delBtn').addEventListener('click',async()=>{
-  const file=$('projList').value;
-  if(!file){ alert('请先在下拉框选择要删除的工程'); return; }
+  const file=$('projList').value||activeProject.file;
+  if(!file){ alert('请先选择工程文件'); return; }
   const it=projItems.find(x=>x.file===file);
-  if(!confirm('确定删除工程「'+(it?it.name:file)+'」？此操作不可恢复。')) return;
+  const name=it?it.name:file;
+  const owner=it?projectNameOf(it):currentProjectName();
+  const siblings=findProjectFiles(owner);
+  const last=siblings.length<=1;
+  let msg='确定删除工程文件「'+name+'」？此操作不可恢复。';
+  if(last) msg+='\n\n这是项目「'+owner+'」的最后一个工程文件；删除后项目也将移除。';
+  if(!confirm(msg)) return;
   try{
     await projApi('/projects/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({file})});
     if(activeProject.file===file){
       activeProject={file:null,data:null};
       clearResultsUI();
-      if($('projName')) $('projName').value='';
+      if(last) $('projName').value='';
+      $('engName').value='';
     }
-    await refreshProjects(); renderRuns(); setProjStatus('已删除：'+file,'ok');
+    await refreshProjects(); renderRuns(); setProjStatus('已删除工程文件：'+file,'ok');
   }catch(e){ alert('删除失败：'+e.message); }
 });
 async function applyProjDir(dir){
@@ -9204,10 +9299,12 @@ $('projFileInput').addEventListener('change',async e=>{
     }
     if(!project||typeof project!=='object'||typeof project.input!=='object') throw new Error('文件缺少 input 对象');
     const name=String(project.name||f.name.replace(/\.(wptproj|json)$/i,'')).trim()||'外部工程';
-    const j=await projApi('/projects/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,project})});
+    const projectName=String(project.project||name).trim()||name;
+    project.name=name; project.project=projectName;
+    const j=await projApi('/projects/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,project_name:projectName,project})});
     await refreshProjects();
     await loadProject(j.file);
-    setProjStatus('已导入：'+j.file,'ok');
+    setProjStatus('已打开工程文件：'+j.file,'ok');
   }catch(err){ alert('打开工程文件失败：'+err.message); setProjStatus('打开失败：'+err.message,'warn'); }
   finally{ e.target.value=''; }
 });
@@ -9267,7 +9364,7 @@ function projectRuns(){
 function renderRuns(){
   const box=$('runList'); if(!box) return;
   const runs=projectRuns()||[];
-  if(!runs.length){ box.innerHTML='<div class="note" style="margin:4px 0 0">暂无仿真记录：保存工程时若已跑过 2D/3D/热，会自动记录（带日期与版本），可加载/锁定/删除。</div>'; return; }
+  if(!runs.length){ box.innerHTML='<div class="runEmpty">暂无仿真记录</div>'; return; }
   box.innerHTML=runs.map((r,i)=>{
     const ts=new Date(r.ts).toLocaleString('zh-CN');
     const cid=(r.results&&r.results.fem3d&&r.results.fem3d.audit&&r.results.fem3d.audit.case_id)||(r.results&&r.results.audit&&r.results.audit.case_id)||'';
@@ -9284,11 +9381,16 @@ function renderRuns(){
 async function persistActiveProject(){
   if(!activeProject.data) return false;
   const p=activeProject.data;
-  const body={name:p.name||($('projName').value||'').trim()||'未命名工程',project:p};
+  const projectName=p.project||($('projName').value||'').trim()||p.name||'未命名项目';
+  const body={name:p.name||($('engName').value||'').trim()||($('projName').value||'').trim()||'未命名工程',
+              project_name:projectName,project:p};
   if(activeProject.file) body.file=activeProject.file;
   try{
     const j=await projApi('/projects/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    activeProject.file=j.file; return true;
+    activeProject.file=j.file;
+    p.name=j.name||p.name;
+    p.project=j.project||projectName;
+    return true;
   }catch(e){ alert('保存失败：'+e.message); return false; }
 }
 async function loadRun(id){

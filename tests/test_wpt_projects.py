@@ -79,6 +79,44 @@ class ProjectLibraryTests(unittest.TestCase):
             P.load_project(saved["file"], self.tmp)
         self.assertEqual(ctx.exception.code, 404)
 
+    def test_project_group_and_bulk_delete(self):
+        seeded = {i["file"] for i in P.list_projects(self.tmp)["items"]}
+        a1 = P.save_project({"name": "方案1", "project_name": "项目A",
+                             "project": {"input": {"P": 1}}}, self.tmp)
+        a2 = P.save_project({"name": "方案2", "project_name": "项目A",
+                             "project": {"input": {"P": 2}}}, self.tmp)
+        b1 = P.save_project({"name": "方案B", "project_name": "项目B",
+                             "project": {"input": {"P": 3}}}, self.tmp)
+        listed = {i["file"]: i for i in P.list_projects(self.tmp)["items"]}
+        self.assertEqual(listed[a1["file"]]["project"], "项目A")
+        self.assertEqual(listed[a2["file"]]["project"], "项目A")
+        self.assertEqual(listed[b1["file"]]["project"], "项目B")
+        self.assertEqual(P.load_project(a1["file"], self.tmp)["project"]["project"], "项目A")
+
+        result = P.delete_project_group("项目A", self.tmp)
+        self.assertEqual(result["count"], 2)
+        self.assertEqual(sorted(result["deleted"]), sorted([a1["file"], a2["file"]]))
+        remaining = {i["file"] for i in P.list_projects(self.tmp)["items"]}
+        self.assertEqual(remaining, seeded | {b1["file"]})
+        with self.assertRaises(P.ProjectError) as ctx:
+            P.load_project(a1["file"], self.tmp)
+        self.assertEqual(ctx.exception.code, 404)
+        code, body = P.dispatch("POST", "/projects/delete-group", None,
+                                {"project": "项目B"}, self.tmp)
+        self.assertEqual(code, 200)
+        self.assertEqual(body["count"], 1)
+
+    def test_legacy_file_project_falls_back_to_name(self):
+        directory = P.current_projects_dir(self.tmp)
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / "旧工程.wptproj"
+        path.write_text(json.dumps({"name": "旧工程", "input": {}}, ensure_ascii=False),
+                        encoding="utf-8")
+        item = [i for i in P.list_projects(self.tmp)["items"] if i["file"] == path.name][0]
+        self.assertEqual(item["project"], "旧工程")
+        self.assertEqual(P.delete_project_group("旧工程", self.tmp)["count"], 1)
+        self.assertFalse(path.exists())
+
     def test_old_name_map_is_unwrapped(self):
         saved = P.save_project({"name": "旧格式", "project": {
             "旧格式": {"input": {"P": 7}, "results": {}, "runs": []}
@@ -204,15 +242,22 @@ class StaticBridgeProjectHTTPTests(unittest.TestCase):
 
         code, saved = _request(self.base + "/projects/save", {
             "name": "HTTP 工程+1",
+            "project_name": "HTTP 项目",
             "project": {"input": {"P": 55}, "results": {"fem": {"L": 1.0}},
                         "runs": [{"id": "r1", "locked": True}]},
         })
         self.assertEqual(code, 200, saved)
+        self.assertEqual(saved["project"], "HTTP 项目")
         file = urllib.parse.quote(saved["file"])
+
+        code, listing = _request(self.base + "/projects")
+        item = [i for i in listing["items"] if i["file"] == saved["file"]][0]
+        self.assertEqual(item["project"], "HTTP 项目")
 
         code, loaded = _request(self.base + "/projects/load?file=" + file)
         self.assertEqual(code, 200)
         self.assertEqual(loaded["project"]["input"]["P"], 55)
+        self.assertEqual(loaded["project"]["project"], "HTTP 项目")
         self.assertTrue(loaded["project"]["runs"][0]["locked"])
 
         code, settings = _request(self.base + "/projects/settings")
@@ -222,6 +267,17 @@ class StaticBridgeProjectHTTPTests(unittest.TestCase):
         code, deleted = _request(self.base + "/projects/delete", {"file": saved["file"]})
         self.assertEqual(code, 200)
         self.assertTrue(deleted["ok"])
+
+        for stem in ("批量1", "批量2"):
+            code, _ = _request(self.base + "/projects/save", {
+                "name": stem, "project_name": "批量项目",
+                "project": {"input": {"P": 1}},
+            })
+            self.assertEqual(code, 200)
+        code, grouped = _request(self.base + "/projects/delete-group",
+                                 {"project": "批量项目"})
+        self.assertEqual(code, 200)
+        self.assertEqual(grouped["count"], 2)
 
         code, missing = _request(self.base + "/projects/load?file=" + file)
         self.assertEqual(code, 404)

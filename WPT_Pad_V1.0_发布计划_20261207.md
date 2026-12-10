@@ -51,9 +51,10 @@
 - [x] 关闭窗口默认保留后台桥接（热启动 4.0–5.1 s）；`--stop` 完全停止并释放端口、清理 `launcher.json`
 - [x] 桥接被外部结束后窗口自动重启桥接并重新加载页面，不出现 WebView2 自带错误页
 - [x] 启动页按 300px 栅格排版：LOGO 居中、`无线充设计器 2026 R1`、支持 AEDT 纯文字行、状态行左右对齐、进度条与列同宽；无长英文副标题、无胶囊标签
+- [x] 品牌闪屏文字缩至约一半（标题约 11 pt、副标题/状态约 6.5 pt），打包 exe 实测 0.3 s 出现
 - [x] 无 AEDT 机器：页面可用，求解按钮有明确提示（静态回退实测）
-- [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 1136 个文件校验通过；zip SHA256 `6442cf16…73fc32`）
-- [x] 工程库落盘（`wpt_projects.py` + `/projects`）
+- [x] README/CHANGELOG/已知限制/SHA256 齐全（`SHA256SUMS.txt` 1136 个文件校验通过；zip SHA256 `f035a79d…74b5c0`）
+- [x] 工程库落盘（`wpt_projects.py` + `/projects`）；项目/工程文件两级管理（1.1 项目、1.2 文件导出、1.3 工程文件；按项目分组、批量删除）
 - [x] 启动全部收起
 - [x] onedir 打包（根除 `_MEI` 弹窗）
 - [x] `--close-bridge` 关窗释放桥接（冷启动 / 热启动两条路径，打包 exe 实测）
@@ -104,6 +105,7 @@
 - [x] 一键自检脚本 `verify_release.ps1`：health/detect/page，`-Full` 2D 通过
 - [x] 3D circular/dd/sq/rect 基线重算与完整 `wpt_ci.py`：CI PASS
 - [x] V1.0 zip/校验和：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 见下方“当前进度”更新
+- [x] 2026-12-10 第五次重建：项目面板重排为 `1.1 项目 / 1.2 文件导出 / 1.3 工程文件`，工程文件按项目分组并支持连带删除确认；闪屏文字减半；157 项 unittest、`wpt_ci.py` CI PASS、打包 exe 冒烟与 `_MEI` 差值 0 均通过；zip SHA256 `f035a79d…74b5c0`
 - [ ] 干净机/同事机测试
 - [x] 代码提交/推送（Gitee + GitHub）；发布包未上传 Release
 

@@ -311,6 +311,20 @@
 - 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `594c2aecfd4ee4dede773aa658f34ce56410faf3c9973d61350511e9c3e2741e`；解压到空目录后 `SHA256SUMS.txt` 21 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关；`verify_release.ps1 -Full` 自检通过。
 - 边界：打包 exe UI 已实测 2D 电磁 + 自动接续热 + 3D 单侧；热签核 `NOT_VERIFIED`、材料库 `PARTIAL` 不变；干净机/同事机测试未完成。
 
+## 2026-12-10 项目面板重排 / 两级工程文件 / 闪屏文字减半
+
+**结论：项目面板改为 `1.1 项目 / 1.2 文件导出 / 1.3 工程文件` 三段，项目下可管理多个工程文件；删除项目/最后一个工程文件均有连带删除确认；面板内说明性“备注”全部移除；闪屏文字缩至原来约一半。157 项 unittest、`wpt_ci.py` 与打包 exe 冒烟均通过。**
+
+- 面板结构：`1.1 项目`（项目名称、新建项目、删除项目）；`1.2 文件导出`（PDF / Word / JSON）；`1.3 工程文件`（工程文件名称、新建、打开、保存、删除、工程文件夹、按项目分组的工程文件列表、仿真记录）。
+- 两级模型：工程文件 JSON 新增 `project` 字段；`name` 仍为工程文件名；`GET /projects` 每项返回 `project`，无该字段的旧文件自动归入同名项目。
+- 删除确认：删除项目时列出其下工程文件并二次确认，`POST /projects/delete-group` 批量删除（含 `.bak`）；删除工程文件时，若是项目内最后一个，提示项目将一并移除。
+- 保存联动：工程文件保存同时写入项目名；活动工程保存/导出前仍会持久化当前工程文件，不再单独提供“保存工程”按钮。
+- 启动图：`brand/splash.png` 重新生成，标题约 11 pt、副标题与状态约 6.5 pt（原来约 22/13 pt），LOGO 与 640×360 布局不变；打包 exe PrintWindow 实测文字清晰、居中。
+- 打包实测（2026-12-10）：闪屏 0.3 s 出现，主窗口 1.67 s 出现，窗口 `(160,40)` / `1600×960`；`verify_release.ps1` 通过（`/health`、`/detect` 2025 R2、`/projects` 3 个种子工程、页面检查）；真实 exe 内新建 2 个工程文件 → 按项目批量删除 2 个 → 剩余 3 个种子工程；`%TEMP%\_MEI*` 跑前/跑后 48 → 48（差值 0）。
+- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `f035a79d9f33875b5cd9349fb680918b25dabab38d6ef2512cc5dd376a74b5c0`，1136 个文件，17,020,800 B（2026-12-10 第五次重建）。
+- 验证：157 项 unittest 通过；`build_payload.py --check` OK；`wpt_ci.py` 输出 `CI PASS`。
+- 遗留不变：热启动 4–5 s 未达 2–3 s；热签核 `NOT_VERIFIED`；另一台机器/同事机实测未做。
+
 ## 2026-12-09 启动页重排 / 桥接看门狗 / 启动体验
 
 **结论：启动页按 380px 栅格重做（删除长英文、版本号紧跟中文名、整列左右对齐、上下间距成体系）；桥接掉线自动重启已实测；热启动 4.0–5.1 s；冷启动窗口约 35 s（首次启动允许范围）。干净机/同事机测试仍未做，热签核仍 `NOT_VERIFIED`。**
@@ -334,10 +348,10 @@
   - 启动目标未达成：再次打开实测 3.9–5.1 s，需求目标 2–3 s。
 - 验证：122 项 unittest 通过（退出码 0）；`build_payload.py --check` OK；`wpt_ci.py` 退出码 0，输出 `CI PASS`。
 - 干净环境模拟（2026-12-09 09:40）：最终 zip 解压到空目录、使用全新临时数据目录，跑 `verify_release.ps1 -Full`：`/health` 200、`/detect` 找到 2025 R2、页面检查通过、真实 2D `102.2 s, L 72.6 µH, M 51.29 µH, k 0.7065`，`RELEASE SMOKE PASS`，端口关闭、无残留进程；21 文件校验通过、0 垃圾文件。证据：`E:\Personal\Temp\opencode\wpt-pad-sdd-20261207\clean_sim_20261209\clean_sim_evidence.txt`。**这是同一台机器上的干净目录/干净数据目录模拟，不等于另一台机器实测。**
-- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `6442cf167e97043a01c74543a34ced3c7a1d7f6c32c6b903332eff24c873fc32`，1136 个文件（2026-12-09 第四次重建，含 PyInstaller 闪屏资源）；
+- 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `f035a79d9f33875b5cd9349fb680918b25dabab38d6ef2512cc5dd376a74b5c0`，1136 个文件（2026-12-10 第五次重建，含两级工程文件与半号闪屏文字）；
   打包方式 onedir（`WPT Pad/WPT Pad.exe + _internal/`），解压后目录内 `SHA256SUMS.txt` 校验通过，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、`/projects` 返回 3 个种子工程、页面检查通过；跑前/跑后 `%TEMP%\_MEI*` 目录数差值为 0。
 - 启动体验：双击后品牌闪屏 0.2–1.0 s 出现，主窗口 2.0 s 出现；窗口 1600×960，居中于工作区 `(160,40)`，不再被任务栏挡住。
-- 工程库：`/projects` 端点 + `wpt_projects.py`；默认 `我的文档\WPT Pad\工程`（本机为 `E:\Personal\Documents\WPT Pad\工程`），可修改文件夹、打开外部工程文件、删除；首次启动幂等导入 3 个旧工程（`seed_projects/`）。
+- 工程库：`/projects` 端点 + `wpt_projects.py`；默认 `我的文档\WPT Pad\工程`（本机为 `E:\Personal\Documents\WPT Pad\工程`），可修改文件夹、打开外部工程文件、删除；首次启动幂等导入 3 个旧工程（`seed_projects/`）。2026-12-10 起工程文件带 `project` 字段，列表按项目分组，并支持 `POST /projects/delete-group` 批量删除。
 - 旧工程恢复：从 Edge `Profile 2` 的 localStorage 解析出 2 个工程（`裸线圈-100W-A`、`单侧TX+线圈磁板-100W-A`），与磁盘 seed 逐字段一致；后者保留 `results.fem/fem3d/audit/thermal` 与 2 条 `runs`（1 条 locked）。证据：`E:\Personal\Temp\claude_20261209\edge_recovered_projects.json`。
 - 启动状态：所有一级标题（左栏与右栏）默认收起，不再持久化展开态。
 - 旧桥接保护：`/health` 增加 `api_version=2`；新版不会复用 8765 上缺少 `/projects` 的旧后台桥接，实测自动在 8766 启动新桥并返回 3 个工程。
@@ -347,7 +361,7 @@
 - 跨引擎：Firefox 159 与 WebKit 27.2（Playwright）下页面 14 个一级/9 个二级全收起，`wpt.collapsed.v5=null`，报告窗口可打开，Word 下载成功，0 JS 错误、无横向溢出；macOS 实机 Safari 与系统安装版 Firefox 的打印对话框仍未测。
 - 3D 场图恢复：`3d_circ_140327` / `3d_circ_162336` 已从仓库 `simulation_outputs` 复制到 `%LOCALAPPDATA%\WPT Pad\simulation_outputs`；实测 `model_geometry.png` 1800×1300 正常加载。图片缺失时显示“原始 AEDT 图未随工程迁移”，不再黑屏。
 - 热物性：`timK` 与 `tim_k` 已统一为同一 TIM 导热系数；只给一个时两处同时使用，同时给出且不一致返回 400。
-- 验证：152 项 unittest 通过（工程库、真实 AEDT 桥接、Playwright 工程/Word/热签核 UI、窗口几何、页面契约）；`build_payload.py --check` OK；`wpt_ci.py` 退出码 0，输出 `CI PASS`。
+- 验证：157 项 unittest 通过（工程库、真实 AEDT 桥接、Playwright 工程/Word/热签核 UI、窗口几何、页面契约）；`build_payload.py --check` OK；`wpt_ci.py` 退出码 0，输出 `CI PASS`。
 - 遗留：冷启动窗口出现前约 35 s 无界面（WebView2 + pythonnet 初始化）；再次打开 3.9–5.1 s，未达 2–3 s 目标；**另一台机器/同事机实测未做**（本机干净目录模拟已通过）；150% 缩放 4K 复核未做。
 
 ## 2026-12-04 后期专项指针
