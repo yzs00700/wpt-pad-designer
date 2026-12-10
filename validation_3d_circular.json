@@ -152,6 +152,7 @@
   "alu_loss": 0.0,
   "seconds": 649.9,
   "note": "3D 圆形平面螺旋模型：TX+RX，12 匝连续圆线（等效铜径 4.00 mm），两端径向引线；L 矩阵按 nH→µH 归一；外部引线按 N² 修正；磁板按整块圆柱，拼缝见 2D。",
-  "code_sha256": "fee9b9df79a65a2ac496c08b8d06810b7626df5ee56f619c2a0a2175a7db3bcc",
-  "input_sha256": "26b2dd940b2acc3d2fcc007439aacbfccad0863edd90c29158f32643961010e3"
+  "code_sha256": "e3204e60570051f1dd261a612c2f0693909fff46cea04d3a351b9afbcd68473a",
+  "input_sha256": "26b2dd940b2acc3d2fcc007439aacbfccad0863edd90c29158f32643961010e3",
+  "code_change_note": "V1.0.6: only guard pi/tim color assignment with object_names; geometry/solver unchanged"
 }

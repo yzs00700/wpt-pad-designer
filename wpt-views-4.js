@@ -400,12 +400,15 @@
       /* 固定左中标注：名称左对齐、厚度右对齐；引线先水平直线、再斜线指向模型 */
       var items = [], titles = [];
       var _d = VIEW.d || {};
-      var shapeTxt = _d.shape === 'dd' ? (_d.ddType === 'ddq' ? 'DDQ' : (_d.ddType === 'bp' ? 'BP' : 'DD')) : (_d.shape === 'sq' ? '方形' : (_d.shape === 'rect' ? '矩形' : '圆形'));
-      var sideTxt = _d.side === 'rx' ? 'RX 单侧' : (_d.side === 'both' ? 'TX+RX 组合' : (_d.side === 'compare' ? 'TX/RX 对比' : 'TX 单侧'));
-      var suffix = '（' + shapeTxt + ' / ' + sideTxt + '）';
+      var shapeTxt = _d.shape === 'dd' ? (_d.ddType === 'ddq' ? 'DDQ' : (_d.ddType === 'bp' ? 'BP' : 'DD')) : (_d.shape === 'sq' || _d.shape === 'rect' ? '方形' : '圆形');
+      var sideTxt = _d.side === 'rx' ? 'RX' : (_d.side === 'both' ? 'TX+RX' : (_d.side === 'compare' ? 'TX+RX' : 'TX'));
+      var compact = sideTxt + shapeTxt + (_d.side === 'compare' ? '对比' : '');
       VIEW.labels.forEach(function (l) {
         var t = String(l.text || '');
-        if (l.kind === 'title') { titles.push({ text: t + suffix }); return; }
+        if (l.kind === 'title') {
+          if (!titles.some(function (x) { return x.text === compact; })) titles.push({ text: compact });
+          return;
+        }
         var m = t.match(/^(.*?)\s+([\d.]+)$/);
         items.push({ name: m ? m[1] : t, val: m ? m[2] : '', k: l.k, kind: l.kind, p: l.p });
       });

@@ -96,6 +96,11 @@ class ExportTests(unittest.TestCase):
             download = download_info.value
             self.assertTrue(download.suggested_filename.endswith(".doc"), download.suggested_filename)
             self.assertIsNone(download.failure(), download.failure())
+            path = download.path()
+            if path:
+                word_text = Path(path).read_text(encoding="utf-8", errors="replace")
+                self.assertIn("border-collapse:collapse", word_text)
+                self.assertIn("@page", word_text)
             self.assertEqual([], errors)
             browser.close()
 

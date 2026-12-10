@@ -311,6 +311,16 @@
 - 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `594c2aecfd4ee4dede773aa658f34ce56410faf3c9973d61350511e9c3e2741e`；解压到空目录后 `SHA256SUMS.txt` 21 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关；`verify_release.ps1 -Full` 自检通过。
 - 边界：打包 exe UI 已实测 2D 电磁 + 自动接续热 + 3D 单侧；热签核 `NOT_VERIFIED`、材料库 `PARTIAL` 不变；干净机/同事机测试未完成。
 
+## 2026-12-10 V1.0.6 修复发布
+
+**结论：V1.0.6 已构建并更新桌面。原生启动图重做、3D 标注缩写、非最大化不再缩按钮、AEDT 未安装层报错修复、数据记忆自动保存并写入工程、Word 报告专用样式。184 项测试通过，CI PASS。**
+
+- 发布包：`dist\WPT-Pad-V1.0.6-win64.zip`，SHA256 `65befdbd056c28b160525452d7aca2e4f737e7cbf499743ed7cabffae639eee0`，17,249,576 B，zip 内 1139 个文件；`SHA256SUMS.txt` 覆盖 1138 个文件。
+- 桌面版：`dist\WPT Pad\` 已更新为 V1.0.6；旧版备份 `dist\WPT Pad V1.0-old-20261210i`；快捷方式 `WPT Pad 2026 R1.0.6.lnk`；标题/顶栏 `2026 R1.0.6`。
+- 干净目录：1138 项哈希全部匹配；`verify_release.ps1 -Full` 通过：真实 2D `38.5 s, L 72.6 / M 51.29 / k 0.7065`，`RELEASE SMOKE PASS`。
+- 修复记录：`WPT_Pad_V1.0.6修复记录_20261210.md`。
+- 边界：热签核 `NOT_VERIFIED`；阵列/DD/DDQ 仍锁定。
+
 ## 2026-12-10 V1.0.5 启动页间距与失败记录发布
 
 **结论：V1.0.5 已构建并更新桌面。启动页块间距压缩到约一个字高；3D 失败自动写入工程 runs 并保存，仿真记录显示 job_id 与 AEDT 错误；导出/窄窗口/仿真动效沿用 V1.0.4。182 项测试通过。**

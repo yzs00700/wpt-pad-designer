@@ -171,6 +171,7 @@
   "alu_loss": 0.01,
   "seconds": 71.4,
   "note": "3D DD 双 D 按同向串联（每环 6/6 匝；AEDT 将同一环两端子按两组串联计，故每端子 3 匝）；TX+RX；L 矩阵 nH→µH；外部引线按 0.5·N² 近似修正；磁板/铝板按整块矩形，拼缝未建模。",
-  "code_sha256": "fee9b9df79a65a2ac496c08b8d06810b7626df5ee56f619c2a0a2175a7db3bcc",
-  "input_sha256": "d6fa5352c8a16fcfcb6b2560d40caa5cb46c2680d9b4dc20899f06fa38ff360f"
+  "code_sha256": "e3204e60570051f1dd261a612c2f0693909fff46cea04d3a351b9afbcd68473a",
+  "input_sha256": "d6fa5352c8a16fcfcb6b2560d40caa5cb46c2680d9b4dc20899f06fa38ff360f",
+  "code_change_note": "V1.0.6: only guard pi/tim color assignment with object_names; geometry/solver unchanged"
 }

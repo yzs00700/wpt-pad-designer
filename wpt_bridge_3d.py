@@ -575,7 +575,8 @@ def build_and_solve_3d(q):
         for _nm, _rgb in (("pi_tx", (120, 175, 235)), ("pi_rx", (120, 175, 235)),
                           ("tim_tx", (250, 205, 120)), ("tim_rx", (250, 205, 120))):
             try:
-                m.modeler[_nm].color = _rgb
+                if _nm in mdl.object_names:
+                    mdl[_nm].color = _rgb
             except Exception:
                 pass
 
@@ -1065,7 +1066,8 @@ def build_and_solve_rect_3d(q):
         for _nm, _rgb in (("pi_tx", (120, 175, 235)), ("pi_rx", (120, 175, 235)),
                           ("tim_tx", (250, 205, 120)), ("tim_rx", (250, 205, 120))):
             try:
-                m.modeler[_nm].color = _rgb
+                if _nm in mdl.object_names:
+                    mdl[_nm].color = _rgb
             except Exception:
                 pass
 
@@ -1608,7 +1610,8 @@ def build_and_solve_dd_3d(q):
         for _nm, _rgb in (("pi_tx", (120, 175, 235)), ("pi_rx", (120, 175, 235)),
                           ("tim_tx", (250, 205, 120)), ("tim_rx", (250, 205, 120))):
             try:
-                m.modeler[_nm].color = _rgb
+                if _nm in mdl.object_names:
+                    mdl[_nm].color = _rgb
             except Exception:
                 pass
 

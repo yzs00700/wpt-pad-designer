@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WPT Pad 2026 R1.0.5 · 无线充设计器</title>
+<title>WPT Pad 2026 R1.0.6 · 无线充设计器</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230A1628'/%3E%3Cpath d='M16 5c-6 0-11 5-11 11s5 11 11 11 11-5 11-11' fill='none' stroke='%2338BDF8' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M16 10.5c-3 0-5.5 2.5-5.5 5.5s2.5 5.5 5.5 5.5 5.5-2.5 5.5-5.5' fill='none' stroke='%237DD3FC' stroke-width='1.8'/%3E%3Cpath d='M17.5 5l-5 8h4l-2 7 6.5-9h-4l2-6z' fill='%2338BDF8'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -754,21 +754,13 @@ body.simLocked .side .sech:after{opacity:.85}
   .simprogWrap{top:88px}
 }
 @container stage (max-width: 680px){
-  .viewset{left:8px;top:8px;padding:2px;gap:2px}
-  .viewset button{padding:3px 7px;font-size:10px}
-  .xparam{right:8px;top:8px}
-  .xparamHead{padding:3px 7px;font-size:10px}
   .simchip{left:8px;right:8px;transform:none;justify-content:center;
-    font-size:9.5px;gap:5px;padding:4px 8px}
-  .simchip em{display:none}
+    max-width:calc(100% - 16px);overflow:hidden}
   .simprogWrap{top:88px;width:calc(100% - 32px)}
-  .legend{left:8px;bottom:8px;max-width:calc(100% - 16px);
-    font-size:9.5px;gap:3px 8px;padding:5px 7px}
 }
 @container stage (max-width: 480px){
   .legend{display:none}
-  .viewset button{padding:2px 5px}
-  .xparamHead{font-size:9px}
+  .simchip em{display:none}
 }
 .simwave{position:static;width:220px;height:40px;opacity:.95;flex:none}
 #sweep3dChart{width:100%;height:120px;margin-top:8px;display:none;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
@@ -849,7 +841,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <path d="M16 11c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
         <path d="M17.6 5.5l-5.2 8.3h4.1l-2.1 7.2 6.9-9.4h-4.1l2.4-6.1z" fill="currentColor"/>
       </svg>
-      <div class="tb-txt"><b>WPT Pad</b><span>无线充设计器 · 2026 R1.0.5</span></div>
+      <div class="tb-txt"><b>WPT Pad</b><span>无线充设计器 · 2026 R1.0.6</span></div>
     </div>
     <div class="tb-mid" id="tbMid"></div>
     <div class="tb-tools">
@@ -2546,8 +2538,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     fitDist: 900, fitOrtho: 260, fitRadius: 200, center: [0, 0, 0], ext: [0, 0, 0], orthoR: 0,
     meshes: [], labels: [], grid: null, tilt: 0, dx: 0, dy: 0,
     flow: false, flowPhase: 0, flowRAF: 0,
-    field: true, fieldPhase: 0, fieldRAF: 0,
-    thermal: true, thermalPhase: 0, thermalRAF: 0, cam: null,
+    field: true, fieldPhase: 0, fieldRAF: 0, cam: null,
     gl: null, raf: 0, booted: false
   };
   var TH_KEYS = ['shell', 'coil', 'ins', 'fer', 'tim', 'alu', 'fin'];
@@ -2643,71 +2634,67 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     var aiO = aoI - bpPitch, biO = boI - bpPitch;
     var aiI = aiO - (bpNT - 1) * bpPitch, biI = biO - (bpNT - 1) * bpPitch;
     if (d.shape === 'dd') {
-      var wD = (L - gapC) / 2, dD = W * 0.80, cxD = gapC / 2 + wD / 2;
-      var inD = Math.max(4, Math.min(wD, dD) * 0.16);
-      var lead = Math.max(cw * 0.62, 1.2), riserW = Math.max(cw, 1.2), brH = Math.max(cw * 1.2, 1.2);
-      var lowZ = -(dD / 2 + Math.min(16, (d.Dhous - (d.ddW || d.OD)) / 2 + 6));
-      /* 螺旋：起点在外缘下沿（-Z 出线侧），由外向内绕到 inD 内窗；T 决定终点落在 x 轴或 -x 轴上 */
-      function ringPts(cx, w0, d0, T) {
-        /* w0/d0 传外圈中心线；节距 = 线径 (cw) + 匝间绝缘 (turnGap)，线靠线 */
-        var pw = Math.max(4, w0 - 2 * T * (cw + turnGap));
-        var pd = Math.max(4, d0 - 2 * T * (cw + turnGap));
-        return spiralPts(w0, d0, pw, pd, T, false, -Math.PI / 2).map(function (p) { return [p[0] + cx, p[1]]; });
-      }
-      function mirrorPts(pts) { return pts.map(function (p) { return [-p[0], p[1]]; }); }
-      function riser(m, x, z, yLow, yHigh) {
-        var h = riserW / 2;
-        addPrism(m, ensureCCW([[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]]), yLow, yHigh, xf);
-      }
-      /* 跨线桥：架在绕组上方，两端用竖直立柱落回绕组层 */
-      function bridge(m, pts, ya, yb, yLow) {
-        addSpiralRibbon(m, pts, cw, ya, yb, xf);
-        riser(m, pts[0][0], pts[0][1], yLow, yb);
-        riser(m, pts[pts.length - 1][0], pts[pts.length - 1][1], yLow, yb);
-      }
-
       if (ddType === 'bp') {
-        /* BP：两个独立螺旋，中间留间隙、无公共边；左右镜像 → 左顺时针、右逆时针；
-           外端从底部直接出线，内端经跨线桥穿过绕组到底部 */
-        var gapBP = Math.max(gapC * 2, L * 0.06), cxB = gapBP / 2 + wD / 2;
-        var bpLP = ringPts(-cxB, wD - cw, dD - cw, Math.max(1, Math.round(halfN)));
-        var bpOut = [[bpLP[0][0], lowZ]].concat(bpLP);
-        var bpIn = bpLP[bpLP.length - 1];
-        var bpBr = [bpIn, [bpIn[0] + 2 * lead, bpIn[1]], [bpIn[0] + 2 * lead, lowZ]];
-        addSpiralRibbon(mesh, bpOut, cw, y0, y1, xf);
-        bridge(mesh, bpBr, y1, y1 + brH, y0);
-        addSpiralRibbon(mesh, mirrorPts(bpOut), cw, y0, y1, xf);
-        bridge(mesh, mirrorPts(bpBr), y1, y1 + brH, y0);
+        /* 与 AEDT 一致：单根连续矩形螺旋，按线径限匝；导线按等效铜径圆截面近似 */
+        var bpYc = (y0 + y1) / 2, bpTh = Math.min(bpWD, Math.max(0.5, y1 - y0));
+        var bpY0 = bpYc - bpTh / 2, bpY1 = bpYc + bpTh / 2;
+        var bpOuter = spiralPts(2 * aoO, 2 * boO, 2 * aoI, 2 * boI, bpNT, false, -Math.PI / 2);
+        addSpiralRibbon(mesh, bpOuter, bpWD, bpY0, bpY1, xf);
+        var bpInner = spiralPts(2 * aiO, 2 * biO, 2 * aiI, 2 * biI, bpNT, false, Math.PI / 2);
+        addSpiralRibbon(mesh, bpInner, bpWD * 0.92, bpY0, bpY1, xf);
+      } else if (ddType === 'ddq') {
+        var wC = (L - gapC) / 2, dC = W * 0.52;
+        rectSpiral(mesh, wC, dC, halfN, cw, (gapC / 2 + wC / 2), 0, y0, y1, xf);
+        rectSpiral(mesh, wC, dC, halfN, cw, -(gapC / 2 + wC / 2), 0, y0, y1, xf);
+        if (qmesh) {
+          var wQ = L * 0.52, dQ = (W - gapC) / 2, zQ = (gapC / 2 + dQ / 2);
+          var qh = Math.max(1.2, (y1 - y0) * 0.55);
+          var qLayer0 = y1 + 0.6, qLayer1 = qLayer0 + qh;
+          rectSpiral(qmesh, wQ, dQ, halfN, cw * 0.92, 0, zQ, qLayer0, qLayer1, xf);
+          rectSpiral(qmesh, wQ, dQ, halfN, cw * 0.92, 0, -zQ, qLayer0, qLayer1, xf);
+        }
       } else {
-        /* DD（D 层）：单线连续，两个 D 经中线跨接；左 S 外端出线，右 E 外端出线，均从底部引出 */
-        var dLP = ringPts(-cxD, wD - cw, dD - cw, Math.max(1, halfN - 0.75));
-        var dRP = mirrorPts(dLP);
-        addSpiralRibbon(mesh, [[dLP[0][0], lowZ]].concat(dLP), cw, y0, y1, xf);
-        addSpiralRibbon(mesh, dRP.slice().reverse().concat([[dRP[0][0], lowZ]]), cw, y0, y1, xf);
-        bridge(mesh, [dLP[dLP.length - 1], dRP[dRP.length - 1]], y1, y1 + brH, y0);
+        var wD = (L - gapC) / 2, dD = W * 0.80;
+        rectSpiral(mesh, wD, dD, halfN, cw, (gapC / 2 + wD / 2), 0, y0, y1, xf);
+        rectSpiral(mesh, wD, dD, halfN, cw, -(gapC / 2 + wD / 2), 0, y0, y1, xf);
       }
-
-      if (ddType === 'ddq' && qmesh) {
-        /* DDQ：Q 为上层正交绕组，前后两瓣各自独立（前瓣缺口朝中心、后瓣朝外）；
-           前瓣外端经中央开口、外侧走廊下到底部，后瓣直接从底部出线；内端经跨线桥引出 */
-        var wQ = L * 0.52, dQ = (W - gapC) / 2, zQ = gapC / 2 + dQ / 2;
-        var qh = Math.max(1.2, (y1 - y0) * 0.55), qy0 = y1 + 0.6, qy1 = qy0 + qh, qyB = qy1 + brH;
-        var qT = Math.max(1, halfN - 0.25);
-        /* Q 线径 = 利兹外径 (cw)，节距 = 线径 + 匝间绝缘；w0/d0 为外圈中心线 */
-        var qw0 = wQ - cw, qd0 = dQ - cw;
-        var qw = Math.max(4, qw0 - 2 * qT * (cw + turnGap));
-        var qd = Math.max(4, qd0 - 2 * qT * (cw + turnGap));
-        var xcQ = wQ / 2 + lead * 2;
-        var fP = spiralPts(qw0, qd0, qw, qd, qT, false, -Math.PI / 2).map(function (p) { return [p[0], p[1] + zQ]; });
-        var fOut = [[xcQ, lowZ], [xcQ, gapC / 4], [0, gapC / 4]].concat(fP);
-        var fIn = fP[fP.length - 1];
-        addSpiralRibbon(qmesh, fOut, cw, qy0, qy1, xf);
-        bridge(qmesh, [fIn, [-xcQ, fIn[1]], [-xcQ, lowZ]], qy1, qyB, qy0);
-        var bP = spiralPts(qw0, qd0, qw, qd, qT, false, -Math.PI / 2).map(function (p) { return [p[0], p[1] - zQ]; });
-        var bOut = [[bP[0][0], lowZ]].concat(bP);
-        var bIn = bP[bP.length - 1];
-        addSpiralRibbon(qmesh, bOut, cw, qy0, qy1, xf);
-        bridge(qmesh, [bIn, [bIn[0], lowZ]], qy1, qyB, qy0);
+      var lo = Math.min(16, (d.Dhous - (d.ddW || d.OD)) / 2 + 6);
+      if (ddType === 'bp') {
+        /* 上一版布局：外圈端部在 -Y，内圈两端在 +Y；只把外圈外端改成 +Z 竖直出线。 */
+        var hw = bpWD / 2, stub = bpWD * 2.0;
+        function boxXZ(x0, x1, z0, z1, ya, yb) {
+          addPrism(mesh, ensureCCW([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]), ya, yb, xf);
+        }
+        /* 已跑通版本：外圈外端在 -Y 平出，内端在下方回线；内圈两端 +Y 抬高出线 */
+        boxXZ(-hw, hw, -boO - stub, -boO + hw, bpY0, bpY1);
+        var yDn1 = bpY0 - Math.max(0.5, bpWD * 0.35), yDn0 = yDn1 - bpWD * 0.9;
+        boxXZ(-hw, hw, -boI - stub, -boI + hw, yDn0, yDn1);
+        boxXZ(-hw, hw, -boI - hw, -boI + hw, yDn1, bpY0);
+        var yUp0 = bpY1 + Math.max(0.5, bpWD * 0.35), yUp1 = yUp0 + bpWD * 0.9;
+        boxXZ(-hw, hw, biI - hw, biI + stub, yUp0, yUp1);
+        boxXZ(-hw, hw, biI - hw, biI + hw, bpY1, yUp0);
+        boxXZ(-hw, hw, biO - hw, biO + stub, yUp0, yUp1);
+        boxXZ(-hw, hw, biO - hw, biO + hw, bpY1, yUp0);
+      } else {
+        /* DD：每个 D 线圈两根引线都从「本线圈中心」沿同一 +Z 方向平行引出（画面下端），
+           外圈端在 +dD/2 处、内圈端在 +dD/2 - 2·cw 处，两线都落在本 D 的线圈上，不跨过另一个 D。 */
+        var leadCw = Math.max(cw * 0.62, 1.2), u = leadCw * 1.5;
+        [-(gapC / 2 + wD / 2), (gapC / 2 + wD / 2)].forEach(function (cx) {
+          addPrism(mesh, ensureCCW([[cx - u - leadCw / 2, dD / 2 - leadCw / 2], [cx - u + leadCw / 2, dD / 2 - leadCw / 2],
+            [cx - u + leadCw / 2, dD / 2 - 2 * cw + lo * 0.5], [cx - u - leadCw / 2, dD / 2 - 2 * cw + lo * 0.5]]), y0, y1, xf);
+          addPrism(mesh, ensureCCW([[cx + u - leadCw / 2, dD / 2 - 2 * cw - leadCw / 2], [cx + u + leadCw / 2, dD / 2 - 2 * cw - leadCw / 2],
+            [cx + u + leadCw / 2, dD / 2 - 2 * cw + lo * 0.5], [cx + u - leadCw / 2, dD / 2 - 2 * cw + lo * 0.5]]), y0, y1, xf);
+        });
+        if (ddType === 'ddq' && qmesh) {
+          /* Q：第二层（蓝），两根引线从「同侧」平行引出，方向与内缘一致 */
+          var qLead = Math.max(cw * 0.62, 1.2), qu = qLead * 1.5;
+          [zQ, -zQ].forEach(function (cz) {
+            addPrism(qmesh, ensureCCW([[-qu - qLead / 2, cz + dQ / 2 - qLead / 2], [-qu + qLead / 2, cz + dQ / 2 - qLead / 2],
+              [-qu + qLead / 2, cz - dQ / 2], [-qu - qLead / 2, cz - dQ / 2]]), qLayer0, qLayer1, xf);
+            addPrism(qmesh, ensureCCW([[qu - qLead / 2, cz + dQ / 2 - qLead / 2], [qu + qLead / 2, cz + dQ / 2 - qLead / 2],
+              [qu + qLead / 2, cz - dQ / 2], [qu - qLead / 2, cz - dQ / 2]]), qLayer0, qLayer1, xf);
+          });
+        }
       }
       return;
     }
@@ -2754,9 +2741,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     var dirX = d.DferL || d.Dfer, dirZ = d.Dfer;
     var nX = Math.max(1, Math.ceil(dirX / Math.max(20, d.tile || 100)));
     var nZ = Math.max(1, Math.ceil(dirZ / Math.max(20, d.tile || 100)));
-    /* 预览里拼缝按视觉放大，保证能看到方形拼块而不是一整片 */
-    var sx = dirX / nX, sz = dirZ / nZ;
-    var g = Math.max(dirX / 60, Math.min(sx, sz) * 0.06, (d.gapTile || 0.1) * 4);
+    var sx = dirX / nX, sz = dirZ / nZ, g = Math.max(0.35, (d.gapTile || 0.1) * 4);
     var clip = ensureCCW(outlineForD(d, d.Dfer));
     for (var i = 0; i < nX; i++) for (var j = 0; j < nZ; j++) {
       var x0 = -dirX / 2 + i * sx + g / 2, x1 = -dirX / 2 + (i + 1) * sx - g / 2;
@@ -3279,7 +3264,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         out += '<line x1="' + X(-fL / 2).toFixed(1) + '" y1="' + Y(zz).toFixed(1) + '" x2="' + X(fL / 2).toFixed(1) + '" y2="' + Y(zz).toFixed(1) + '" stroke="' + P.tile + '" stroke-opacity=".22" stroke-width="0.7" clip-path="url(#clipTX)"/>';
       }
     }
-    var ddType = d.ddType || 'dd', nC = Math.max(2, Math.round(d.N / 2)), halfN2 = nC;
+    var ddType = d.ddType || 'dd', nC = Math.max(2, Math.round(d.N / 2));
     function rectSpiralSvg(w0, d0, cmX, cmY, color, dash, op, innerRatio) {
       var inner = Math.max(4, Math.min(w0, d0) * (innerRatio || 0.16));
       var step = Math.max(1, (Math.min(w0, d0) - inner) / 2 / nC);
@@ -3292,68 +3277,48 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           (dash ? ' stroke-dasharray="' + dash + '"' : ''));
       }
     }
-    /* 连续矩形螺旋（与 3D 预览/ AEDT 同口径）；w0/d0 传外圈中心线，节距=线径+匝间绝缘 */
-    function addSpiralSvg(w0, d0, cmX, cmY, turns, a0, color, dash, op, cw, gap, span) {
-      var pitch = (cw || 2) + (gap == null ? 0.2 : gap);
-      var sp = span == null ? turns : span;
-      var w1 = Math.max(4, w0 - 2 * sp * pitch);
-      var d1 = Math.max(4, d0 - 2 * sp * pitch);
-      var pts = spiralPts(w0, d0, w1, d1, turns, false, a0);
-      var d = 'M' + pts.map(function (p) {
-        return X(cmX + p[0]).toFixed(1) + ',' + Y(cmY + p[1]).toFixed(1);
-      }).join('L');
-      /* 线宽按实际束径换算成像素，匝间只留 turnIns，视觉上线靠线 */
-      var sw = Math.max(0.9, (cw || 2) * sc);
-      out += '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + sw.toFixed(2) + '" stroke-linejoin="round" stroke-opacity="' +
-        (op == null ? 0.95 : op) + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/>';
-    }
     if (isDD) {
       var gapC = Math.max(2, Lc * 0.03);
-      var planWire = Math.max(0.8, +d.bundleOD || +d.copperEqD || 2);
-      var planGap = +d.turnIns > 0 ? +d.turnIns : 0.2;
       if (ddType === 'bp') {
-        /* 与 3D 同参数：等节距（按束径+匝间绝缘），外圈/内圈两组 */
-        var bpP3 = planWire + planGap;
+        /* 与 3D 同参数：等节距、7 匝/圈（按束径+匝间绝缘） */
+        var bpW3 = Math.max(0.8, +d.copperEqD || +d.bundleOD || 4);
+        var bpP3 = Math.max(bpW3 * 1.02, (+d.bundleOD || bpW3) + (+d.turnIns || 0.2));
         var nt3 = (window.bpTurnsFor ? window.bpTurnsFor(d) : nC) || nC;
-        var aO3 = Lc / 2 - planWire / 2, bO3 = Wc / 2 - planWire / 2;
+        var aO3 = Lc / 2 - bpW3 / 2, bO3 = Wc / 2 - bpW3 / 2;
         var aI3 = aO3 - (nt3 - 1) * bpP3, bI3 = bO3 - (nt3 - 1) * bpP3;
         var aiO3 = aI3 - bpP3, biO3 = bI3 - bpP3;
         var aiI3 = aiO3 - (nt3 - 1) * bpP3, biI3 = biO3 - (nt3 - 1) * bpP3;
-        addSpiralSvg(2 * aO3, 2 * bO3, 0, 0, nt3, -Math.PI / 2, P.coil, null, null, planWire, planGap, nt3 - 1);
-        addSpiralSvg(2 * aiO3, 2 * biO3, 0, 0, nt3, Math.PI / 2, P.coil2, '4 2', 0.65, planWire, planGap, nt3 - 1);
+        for (var kb = 0; kb < nt3; kb++) {
+          var aoK = aO3 - kb * bpP3, boK = bO3 - kb * bpP3;
+          if (aoK < 5 || boK < 5) break;
+          out += rectSvg(0, 0, 2 * aoK, 2 * boK, Math.min(boK * 0.35, 12),
+            'fill="none" stroke="' + P.coil + '" stroke-width="' + (kb === 0 ? 0.95 : 0.55) +
+            '" stroke-opacity="' + (kb === 0 ? 0.95 : 0.5) + '"');
+        }
+        for (var kc = 0; kc < nt3; kc++) {
+          var aioK = aiO3 - kc * bpP3, bioK = biO3 - kc * bpP3;
+          if (aioK < 5 || bioK < 5) break;
+          out += rectSvg(0, 0, 2 * aioK, 2 * bioK, Math.min(bioK * 0.35, 12),
+            'fill="none" stroke="' + P.coil2 + '" stroke-width="0.55" stroke-opacity="0.65" stroke-dasharray="4 2"');
+        }
         out += svgText(X(0), Y(0) + 3, 'BP 双极 · 等节距', 'middle', 9, P.coil);
         out += svgArrow(X(-Lc * 0.28), Y(Wc * 0.56), X(Lc * 0.28), Y(Wc * 0.56), P.coil, 1);
         out += svgArrow(X(Lc * 0.28), Y(-Wc * 0.56), X(-Lc * 0.28), Y(-Wc * 0.56), P.coil2, 1);
       } else if (ddType === 'ddq') {
-        var wC = (Lc - gapC) / 2, dC = Wc * 0.80, cxo = gapC / 2 + wC / 2;
-        addSpiralSvg(wC - planWire, dC - planWire, -cxo, 0, Math.max(1, halfN2 - 0.75), Math.PI / 2, P.coil, null, null, planWire, planGap);
-        addSpiralSvg(wC - planWire, dC - planWire, cxo, 0, Math.max(1, halfN2 - 0.75), Math.PI / 2, P.coil, null, null, planWire, planGap);
+        var wC = (Lc - gapC) / 2, dC = Wc * 0.52, cxo = gapC / 2 + wC / 2;
+        rectSpiralSvg(wC, dC, cxo, 0, P.coil);
+        rectSpiralSvg(wC, dC, -cxo, 0, P.coil);
         var wQ = Lc * 0.52, dQ = (Wc - gapC) / 2, czo = gapC / 2 + dQ / 2;
-        addSpiralSvg(wQ - planWire, dQ - planWire, 0, czo, Math.max(1, halfN2 - 0.25), -Math.PI / 2, P.q, '2 2', 0.85, planWire, planGap);
-        addSpiralSvg(wQ - planWire, dQ - planWire, 0, -czo, Math.max(1, halfN2 - 0.25), Math.PI / 2, P.q, '2 2', 0.85, planWire, planGap);
-        /* Q 引线：内端经中央开口到外侧走廊，再下到 -Y（与 3D 预览一致） */
-        var qLeadW = planWire;
-        var qLead = Math.max(1.4, Math.min(3.2, (+d.bundleOD || 2) * 0.55));
-        var xqIn = wQ / 2 + qLead * 2.2, xqOut = xqIn + qLead * 2.6;
-        var yPad = -Wc * 0.62;
-        [[czo, xqOut], [-czo, xqIn]].forEach(function (q) {
-          var cy = q[0], xq = q[1];
-          var yIn = cy - (cy > 0 ? 1 : -1) * (dQ / 2 - 2);
-          [-xq, xq].forEach(function (xl) {
-            out += '<polyline points="' + X(0).toFixed(1) + ',' + Y(yIn).toFixed(1) + ' ' +
-              X(xl).toFixed(1) + ',' + Y(yIn).toFixed(1) + ' ' +
-              X(xl).toFixed(1) + ',' + Y(yPad).toFixed(1) + '" fill="none" stroke="' + P.q +
-              '" stroke-width="' + Math.max(0.9, qLeadW * sc).toFixed(2) + '" stroke-linecap="round" stroke-opacity=".9"/>';
-          });
-        });
+        rectSpiralSvg(wQ, dQ, 0, czo, P.q, '2 2', 0.8);
+        rectSpiralSvg(wQ, dQ, 0, -czo, P.q, '2 2', 0.8);
         out += svgText(X(-cxo), Y(0) + 3, 'D1', 'middle', 9, P.coil);
         out += svgText(X(cxo), Y(0) + 3, 'D2', 'middle', 9, P.coil);
         out += svgText(X(0), Y(czo) + 3, 'Q·2F', 'middle', 9, P.q);
         out += svgText(X(0), Y(-czo) + 3, 'Q·2F', 'middle', 9, P.q);
       } else {
         var wD = (Lc - gapC) / 2, dD = Wc * 0.80, cxd = gapC / 2 + wD / 2;
-        addSpiralSvg(wD - planWire, dD - planWire, -cxd, 0, Math.max(1, halfN2 - 0.75), Math.PI / 2, P.coil, null, null, planWire, planGap);
-        addSpiralSvg(wD - planWire, dD - planWire, cxd, 0, Math.max(1, halfN2 - 0.75), Math.PI / 2, P.coil, null, null, planWire, planGap);
+        rectSpiralSvg(wD, dD, cxd, 0, P.coil);
+        rectSpiralSvg(wD, dD, -cxd, 0, P.coil);
         out += svgText(X(-cxd), Y(0) + 3, 'D1', 'middle', 9, P.coil);
         out += svgText(X(cxd), Y(0) + 3, 'D2', 'middle', 9, P.coil);
         out += svgArrow(X(-Lc * 0.28), Y(Wc * 0.62), X(-Lc * 0.08), Y(Wc * 0.62), P.coil, 1);
@@ -3774,7 +3739,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
   }
   function drawField(ctx, cam, d) {
     if (!VIEW.field || !d) return;
-    /* 磁力线只是仿真运行时的动画特效，不是求解结果：未运行仿真时不画 */
+    /* 磁力线特效只在仿真进行中显示 */
     var fx = el('simFx');
     if (!fx || !fx.classList.contains('on')) return;
     var side = d.side || 'both';
@@ -3833,219 +3798,6 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     }
   }
 
-  function thermalRGB(t, t0, t1) {
-    var stops = [
-      [0.00, [30, 90, 255]], [0.25, [0, 205, 255]], [0.50, [35, 220, 120]],
-      [0.70, [255, 220, 60]], [0.86, [255, 140, 40]], [1.00, [255, 45, 35]]
-    ];
-    var x = t1 <= t0 ? 0 : Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
-    for (var i = 1; i < stops.length; i++) {
-      if (x <= stops[i][0]) {
-        var a = stops[i - 1], b = stops[i], u = (x - a[0]) / Math.max(1e-9, b[0] - a[0]);
-        return [Math.round(a[1][0] + (b[1][0] - a[1][0]) * u),
-                Math.round(a[1][1] + (b[1][1] - a[1][1]) * u),
-                Math.round(a[1][2] + (b[1][2] - a[1][2]) * u)];
-      }
-    }
-    return stops[stops.length - 1][1];
-  }
-
-  function thermalLayerY(d, side, key) {
-    var th = thickness(d), keys = ['shell', 'coil', 'ins', 'fer', 'tim', 'alu', 'fin'];
-    var cursor = side === 'tx' ? -d.gap / 2 : d.gap / 2;
-    for (var i = 0; i < keys.length; i++) {
-      var k = keys[i], t = th[k];
-      if (k === 'fer' && d.ferOn === false) continue;
-      if (k === 'shell' && d.shellOn === false) continue;
-      if ((k === 'ins' || k === 'tim') && d.ferOn === false) continue;
-      if (k === 'ins' && d.insOn === false) continue;
-      if (k === 'tim' && d.timOn === false) continue;
-      if ((k === 'alu' || k === 'fin') && d.aluOn === false) continue;
-      if (!(t > 0.001)) continue;
-      if (k === key) return side === 'tx' ? cursor - t / 2 : cursor + t / 2;
-      cursor += side === 'tx' ? -t : t;
-    }
-    return null;
-  }
-
-  function drawThermal(ctx, cam, d) {
-    if (!VIEW.thermal || !d || !state.thermal) return;
-    var fx = el('simFx');
-    if (!fx || !fx.classList.contains('on')) return; /* 只在仿真进行中显示热像 */
-    var r = state.thermal;
-    if (r.hottest_C == null) return;
-    var amb = +(r.ambient_C != null ? r.ambient_C : (d.amb != null ? d.amb : 25));
-    var hottest = +r.hottest_C;
-    var t1 = Math.max(amb + 15, hottest + 0.8);
-    var sideList = d.side === 'rx' ? ['rx'] : (d.side === 'tx' ? ['tx'] : ['tx', 'rx']);
-    var specs = [
-      ['coil', '线圈', r.coil_tx_max_C != null ? r.coil_tx_max_C : r.coil_max_C, r.coil_rx_max_C != null ? r.coil_rx_max_C : r.coil_max_C],
-      ['fer', '磁板', r.ferrite_tx_max_C != null ? r.ferrite_tx_max_C : r.ferrite_max_C, r.ferrite_rx_max_C != null ? r.ferrite_rx_max_C : r.ferrite_max_C],
-      ['alu', (d.finH > 0 ? '铝板/散热器' : '铝板'), r.aluminum_tx_max_C != null ? r.aluminum_tx_max_C : r.aluminum_max_C, r.aluminum_rx_max_C != null ? r.aluminum_rx_max_C : r.aluminum_max_C]
-    ];
-    var coilIn = Math.max(0.12, Math.min(0.92, (d.shape === 'rect' || d.shape === 'sq')
-      ? Math.min(d.geomLin || 0, d.geomWin || 0) / Math.max(1, Math.min(d.geomLout || 100, d.geomWout || 100))
-      : (d.ID || 0) / Math.max(1, d.OD || 100)));
-    var phase = VIEW.thermalPhase || 0;
-    function thermalShape3D(key, y, scale, side) {
-      var w, h, shape, rad;
-      if (key === 'coil') {
-        shape = (d.shape === 'rect' || d.shape === 'sq') ? 'rect' : 'round';
-        w = shape === 'rect' ? (d.geomLout || d.OD || 250) : (d.OD || 250);
-        h = shape === 'rect' ? (d.geomWout || d.OD || 250) : (d.OD || 250);
-        rad = Math.min(w, h) * 0.08;
-      } else if (key === 'fer') {
-        shape = d.ferShape === 'square' ? 'rect' : 'round';
-        w = d.DferL || d.Dfer || 300;
-        h = d.Dfer || 300;
-        rad = d.ferR || 0;
-      } else {
-        var useFin = d.finH > 0 && d.aluType === 'heatsink';
-        shape = d.ferShape === 'square' ? 'rect' : 'round';
-        w = useFin ? (d.DhousL || d.Dhous || 300) : (d.DaluL || d.Dalu || 291);
-        h = useFin ? (d.Dhous || 300) : (d.Dalu || 291);
-        rad = d.ferR || 0;
-      }
-      var out = [];
-      if (shape === 'round') {
-        var rw = w * scale / 2, rh = h * scale / 2;
-        for (var i = 0; i < 48; i++) {
-          var a = i / 48 * TAU;
-          out.push([Math.cos(a) * rw, y, Math.sin(a) * rh]);
-        }
-      } else {
-        var poly = roundRectPath(w * scale, h * scale, Math.max(0.5, rad * scale), 14);
-        poly.forEach(function (p) { out.push([p[0], y, p[1]]); });
-      }
-      var xf = side === 'rx' ? tiltXf(d) : null;
-      return xf ? out.map(xf) : out;
-    }
-    function traceThermalPath(pts, reverse, noBegin) {
-      if (!noBegin) ctx.beginPath();
-      var started = false;
-      for (var i = 0; i < pts.length; i++) {
-        var idx = reverse ? pts.length - 1 - i : i;
-        var s = project(pts[idx], cam.vp);
-        if (!s) { started = false; continue; }
-        if (!started) { ctx.moveTo(s[0], s[1]); started = true; }
-        else ctx.lineTo(s[0], s[1]);
-      }
-      ctx.closePath();
-    }
-    sideList.forEach(function (side) {
-      var pts = [];
-      specs.forEach(function (sp) {
-        var key = sp[0], label = sp[1];
-        var yKey = (key === 'alu' && d.finH > 0 && d.aluType === 'heatsink') ? 'fin' : key;
-        var y = thermalLayerY(d, side, yKey);
-        if (y == null) return;
-        var c = project([0, y, 0], cam.vp);
-        if (!c) return;
-        var temp = +(side === 'tx' ? sp[2] : sp[3]);
-        if (!isFinite(temp)) return;
-        pts.push({ key: key, label: label, temp: temp, c: c, y: y });
-        /* 3D 轮廓投影的等温色带：随相机旋转/缩放，始终贴合真实部件外形 */
-        var levels = 7;
-        for (var li = levels - 1; li >= 0; li--) {
-          var f = li / (levels - 1);
-          var sOut = 0.58 + 0.42 * f;
-          var sIn = li > 0 ? (0.58 + 0.42 * ((li - 1) / (levels - 1))) : 0;
-          var td = temp - (temp - amb) * (0.08 + 0.88 * f);
-          var cc = thermalRGB(td, amb, t1);
-          var alpha = (0.035 + 0.06 * (1 - f)).toFixed(3);
-          ctx.fillStyle = 'rgba(' + cc[0] + ',' + cc[1] + ',' + cc[2] + ',' + alpha + ')';
-          traceThermalPath(thermalShape3D(key, y, sOut, side), false);
-          if (sIn > 0.001) traceThermalPath(thermalShape3D(key, y, sIn, side), true, true);
-          ctx.fill('evenodd');
-          ctx.strokeStyle = 'rgba(' + cc[0] + ',' + cc[1] + ',' + cc[2] + ',.18)';
-          ctx.lineWidth = 0.7;
-          ctx.stroke();
-        }
-        if (key === 'coil' && coilIn > 0.05) {
-          ctx.save();
-          ctx.globalCompositeOperation = 'destination-out';
-          traceThermalPath(thermalShape3D(key, y, coilIn, side), false);
-          ctx.fill();
-          ctx.restore();
-        }
-      });
-      /* 动态热流：线圈→磁板→铝板/散热器 */
-      if (pts.length > 1) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(255,170,60,.55)';
-        ctx.lineWidth = 1.4;
-        ctx.setLineDash([4, 9]);
-        ctx.lineDashOffset = -phase * 20;
-        ctx.beginPath();
-        for (var i = 0; i < pts.length; i++) {
-          var p = pts[i].c;
-          if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
-        }
-        ctx.stroke();
-        ctx.setLineDash([]);
-        for (var j = 0; j < pts.length - 1; j++) {
-          var a = pts[j].c, b = pts[j + 1].c;
-          var k = (phase * 0.35 + j * 0.22) % 1;
-          var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - 8;
-          var q = (1 - k) * (1 - k) * a[0] + 2 * (1 - k) * k * mx + k * k * b[0];
-          var qy = (1 - k) * (1 - k) * a[1] + 2 * (1 - k) * k * my + k * k * b[1];
-          ctx.fillStyle = 'rgba(255,190,70,.95)';
-          ctx.beginPath(); ctx.arc(q, qy, 2.2, 0, TAU); ctx.fill();
-        }
-        ctx.restore();
-      }
-    });
-    /* 右侧紧凑温度色标 + 部件温度摘要；与顶部“仿真设置参数”按钮同右缘、同列向下对齐 */
-    var bw = 10, bh = 96, panelW = 64, panelH = 172;
-    var panelRight = VIEW.w - 14, panelTop = 44;
-    try {
-      var btn = document.getElementById('xparamHead'), ov = el('c3dov');
-      if (btn && ov) {
-        var br = btn.getBoundingClientRect(), or = ov.getBoundingClientRect();
-        panelRight = br.right - or.left;
-        panelTop = br.bottom - or.top + 6;
-      }
-    } catch (e) {}
-    var panelX = panelRight - panelW, bx = panelX + 6, by = panelTop + 20;
-    ctx.save();
-    ctx.fillStyle = 'rgba(8,18,26,.62)';
-    ctx.strokeStyle = 'rgba(120,200,220,.28)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(panelX, panelTop, panelW, panelH, 7);
-    else ctx.rect(panelX, panelTop, panelW, panelH);
-    ctx.fill(); ctx.stroke();
-    ctx.font = '600 8.5px ui-monospace,Consolas,"Microsoft YaHei",monospace';
-    ctx.fillStyle = 'rgba(220,240,248,.92)';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('温度℃', panelX + 6, panelTop + 9);
-    var lg = ctx.createLinearGradient(0, by, 0, by + bh);
-    for (var bi = 0; bi <= 10; bi++) {
-      var bt = t1 - (t1 - amb) * bi / 10, bc = thermalRGB(bt, amb, t1);
-      lg.addColorStop(bi / 10, 'rgb(' + bc[0] + ',' + bc[1] + ',' + bc[2] + ')');
-    }
-    ctx.fillStyle = lg; ctx.fillRect(bx, by, bw, bh);
-    ctx.strokeStyle = 'rgba(220,240,248,.35)'; ctx.strokeRect(bx, by, bw, bh);
-    ctx.font = '8px ui-monospace,Consolas,monospace';
-    ctx.fillStyle = 'rgba(220,240,248,.88)';
-    [t1, (t1 + amb) / 2, amb].forEach(function (tv, ii) {
-      var ty = by + bh * ii / 2;
-      ctx.fillText(tv.toFixed(1), bx + bw + 4, ty);
-      ctx.beginPath(); ctx.moveTo(bx + bw, ty); ctx.lineTo(bx + bw + 2, ty); ctx.stroke();
-    });
-    var cLegend = [['线圈', r.coil_max_C], ['磁板', r.ferrite_max_C], ['铝板', r.aluminum_max_C]];
-    cLegend.forEach(function (x, ii) {
-      var tv = +x[1], cc = thermalRGB(tv, amb, t1), yy = by + bh + 12 + ii * 12;
-      if (!isFinite(tv)) return;
-      ctx.fillStyle = 'rgb(' + cc[0] + ',' + cc[1] + ',' + cc[2] + ')';
-      ctx.fillRect(bx, yy - 3, 6, 6);
-      ctx.font = '8px ui-monospace,Consolas,"Microsoft YaHei",monospace';
-      ctx.fillStyle = 'rgba(220,240,248,.86)';
-      ctx.fillText(x[0] + ' ' + tv.toFixed(1), bx + 9, yy);
-    });
-    ctx.restore();
-  }
-
   function drawOverlay(cam) {
     var ov = el('c3dov'), ctx = ov.getContext('2d');
     var dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -4053,7 +3805,6 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     ctx.clearRect(0, 0, VIEW.w, VIEW.h);
     var d = VIEW.d; if (!d) return;
     drawField(ctx, cam, d);
-    drawThermal(ctx, cam, d);
     var topish = Math.abs(VIEW.pitch) > 1.25;
     var sideish = VIEW.ortho && Math.abs(VIEW.pitch) < 1.0;
     var p = pal();
@@ -4074,12 +3825,15 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       /* 固定左中标注：名称左对齐、厚度右对齐；引线先水平直线、再斜线指向模型 */
       var items = [], titles = [];
       var _d = VIEW.d || {};
-      var shapeTxt = _d.shape === 'dd' ? (_d.ddType === 'ddq' ? 'DDQ' : (_d.ddType === 'bp' ? 'BP' : 'DD')) : (_d.shape === 'sq' ? '方形' : (_d.shape === 'rect' ? '矩形' : '圆形'));
-      var sideTxt = _d.side === 'rx' ? 'RX 单侧' : (_d.side === 'both' ? 'TX+RX 组合' : (_d.side === 'compare' ? 'TX/RX 对比' : 'TX 单侧'));
-      var suffix = '（' + shapeTxt + ' / ' + sideTxt + '）';
+      var shapeTxt = _d.shape === 'dd' ? (_d.ddType === 'ddq' ? 'DDQ' : (_d.ddType === 'bp' ? 'BP' : 'DD')) : (_d.shape === 'sq' || _d.shape === 'rect' ? '方形' : '圆形');
+      var sideTxt = _d.side === 'rx' ? 'RX' : (_d.side === 'both' ? 'TX+RX' : (_d.side === 'compare' ? 'TX+RX' : 'TX'));
+      var compact = sideTxt + shapeTxt + (_d.side === 'compare' ? '对比' : '');
       VIEW.labels.forEach(function (l) {
         var t = String(l.text || '');
-        if (l.kind === 'title') { titles.push({ text: t + suffix }); return; }
+        if (l.kind === 'title') {
+          if (!titles.some(function (x) { return x.text === compact; })) titles.push({ text: compact });
+          return;
+        }
         var m = t.match(/^(.*?)\s+([\d.]+)$/);
         items.push({ name: m ? m[1] : t, val: m ? m[2] : '', k: l.k, kind: l.kind, p: l.p });
       });
@@ -4474,8 +4228,6 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
 
   function setField(on) {
     VIEW.field = !!on;
-    var tag = document.getElementById('fieldTag'), fxOn = el('simFx');
-    if (tag) tag.style.display = (on && fxOn && fxOn.classList.contains('on')) ? '' : 'none';
     if (on) {
       if (!VIEW.fieldRAF) {
         var tick = function (ts) {
@@ -4492,37 +4244,12 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     }
   }
 
-  function setThermal(on) {
-    VIEW.thermal = !!on;
-    if (on) {
-      if (!VIEW.thermalRAF) {
-        var tick = function (ts) {
-          if (!VIEW.thermal) { VIEW.thermalRAF = 0; return; }
-          VIEW.thermalPhase = (ts || 0) * 0.001;
-          if (VIEW.cam) drawOverlay(VIEW.cam);
-          VIEW.thermalRAF = requestAnimationFrame(tick);
-        };
-        VIEW.thermalRAF = requestAnimationFrame(tick);
-      }
-    } else {
-      if (VIEW.thermalRAF) { cancelAnimationFrame(VIEW.thermalRAF); VIEW.thermalRAF = 0; }
-      if (VIEW.cam) drawOverlay(VIEW.cam);
-    }
-  }
-
   window.WPTView = {
     update: update,
     setView: setView,
     setFlow: setFlow,
     setField: setField,
-    setThermal: setThermal,
     captureReport: captureReport,
-    reset: function () {
-      if (!VIEW.d) return;
-      VIEW.target = (VIEW.center || [0, 0, 0]).slice();
-      VIEW.zoom = 1;
-      setView('iso');
-    },
     resize: function () {
       resizeGL();
       /* 分割条/窗口变化时同步重绘 2D 截面，使 viewBox=像素、文字恒定不缩放 */
@@ -8021,6 +7748,7 @@ async function startSolve(){
     st.textContent='✔ 求解完成 · 开始 '+j.times.start+' → 完成 '+j.times.end+' · 用时 '+j.times.sec+' s · '+j.case+(j.note?' · '+j.note:'');
     setStatusBar('2D 完成 · L '+j.L.toFixed(2)+' µH','ok');
     state.fem=j;
+    memAutoCurrent('2D', j.case||'');
     update(true);
     $('femView').style.display='flex';
     $('femView').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===state.view));
@@ -8461,6 +8189,7 @@ function poll3d(){
       let runThermal=false;
       if(j.status==='done'&&j.result){
         render3d(j.result);
+        memAutoCurrent('3D',(j.result.audit&&j.result.audit.case_id)||finishedId||'');
         const sn3=j.shape==='dd'?'DD':j.shape==='sq'?'方形':j.shape==='rect'?'矩形':'圆形';
         simDoneShow('3D 仿真完成',sn3+' · '+(j.result.seconds||sec)+' s',false,12000);
         runThermal=!!($('simMaster').checked&&$('thermalOpt').checked);
@@ -9203,6 +8932,7 @@ async function loadProject(file){
     clearResultsUI();
     if(p.input) applyInput(p.input);
     if(p.results) applyResults(p.results);
+    if(p.memories&&typeof memMerge==='function') memMerge(p.memories);
     renderRuns();
     setProjStatus('已打开：'+(p.name||j.file),'ok');
   }catch(e){ setProjStatus('加载失败：'+e.message,'warn'); alert('加载失败：'+e.message); }
@@ -9378,7 +9108,7 @@ async function saveEngineeringFile(asNew){
     runs.unshift({id:'r'+Date.now(),ts:new Date().toISOString(),label:lbl,results:res,locked:false});
     runs=runs.slice(0,12);
   }
-  const project=Object.assign({},prev,{name:engName,project:projectName,savedAt:new Date().toISOString(),input:readInputs(),results:res,runs});
+  const project=Object.assign({},prev,{name:engName,project:projectName,savedAt:new Date().toISOString(),input:readInputs(),results:res,runs,memories:memAll().slice(0,40)});
   const body={name:engName,project_name:projectName,project};
   if(!asNew&&activeProject.file) body.file=activeProject.file;
   const b=$('saveBtn'), t=b.textContent;
@@ -9588,6 +9318,7 @@ function renderRuns(){
 async function persistActiveProject(){
   if(!activeProject.data) return false;
   const p=activeProject.data;
+  p.memories=memAll().slice(0,40);
   const projectName=p.project||($('projName').value||'').trim()||p.name||'未命名项目';
   const body={name:p.name||($('engName').value||'').trim()||($('projName').value||'').trim()||'未命名工程',
               project_name:projectName,project:p};
@@ -9610,6 +9341,7 @@ async function runLock(id){
   const r=runs.find(x=>x.id===id); if(!r) return;
   r.locked=!r.locked;
   if(!await persistActiveProject()){ r.locked=!r.locked; return; }
+  if(r.locked) memAutoRun(r);
   renderRuns();
 }
 async function runDel(id){
@@ -9902,6 +9634,48 @@ bindFoldChevron('calFoldBtn','calBody');
 bindFoldChevron('credFoldBtn','credBody');
 const MEM='wpt.mem.v1';
 const memAll=()=>{try{const v=JSON.parse(localStorage.getItem(MEM)||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}};
+function memStore(arr){ localStorage.setItem(MEM,JSON.stringify((arr||[]).slice(0,40))); }
+function memAdd(entry){
+  const arr=memAll();
+  if(entry&&entry.job&&arr.some(x=>x.job===entry.job)) return false;
+  arr.unshift(entry); memStore(arr);
+  if(typeof memRender==='function') memRender();
+  return true;
+}
+function memAutoCurrent(source,job,locked){
+  const f3=state.fem3d, f2=state.fem;
+  if(!f3&&!f2) return;
+  const id=job||(f3&&f3.audit&&f3.audit.case_id)||(f2&&f2.audit&&f2.audit.case_id)||'';
+  if(id&&memAll().some(x=>x.job===id)) return;
+  const name=(currentProjectName()||'WPT')+' · '+source+' · '+new Date().toLocaleString('zh-CN');
+  memAdd({id:'m'+Date.now(),name:name,savedAt:new Date().toISOString(),locked:!!locked,
+    input:readInputs(),source:source,job:id,
+    L:(f3&&f3.L!=null)?f3.L:(f2&&f2.L!=null?f2.L:null),
+    k:(f3&&f3.k!=null)?f3.k:(f2&&f2.k!=null?f2.k:null),auto:true});
+}
+function memAutoRun(r){
+  if(!r) return;
+  const res=r.results||{}, f3=res.fem3d, f2=res.fem;
+  if(!f3&&!f2) return;
+  const job=(f3&&f3.audit&&f3.audit.case_id)||(f2&&f2.audit&&f2.audit.case_id)||'';
+  const existing=job?memAll().find(x=>x.job===job):null;
+  if(existing){
+    if(!!r.locked!==!!existing.locked){ existing.locked=!!r.locked; memStore(memAll()); memRender(); }
+    return;
+  }
+  memAdd({id:'m'+Date.now(),name:(currentProjectName()||'WPT')+' · '+(r.label||'仿真')+' · '+new Date(r.ts||Date.now()).toLocaleString('zh-CN'),
+    savedAt:new Date().toISOString(),locked:!!r.locked,input:r.input||readInputs(),
+    source:f3?'3D':'2D',job:job,
+    L:(f3&&f3.L!=null)?f3.L:(f2&&f2.L!=null?f2.L:null),
+    k:(f3&&f3.k!=null)?f3.k:(f2&&f2.k!=null?f2.k:null),auto:true});
+}
+function memMerge(list){
+  if(!Array.isArray(list)||!list.length) return;
+  const arr=memAll(), keys=new Set(arr.map(x=>x.id+'|'+x.job));
+  let changed=false;
+  list.forEach(x=>{ if(x&&x.id&&!keys.has(x.id+'|'+x.job)){ arr.push(x); changed=true; } });
+  if(changed){ memStore(arr); memRender(); }
+}
 const memEsc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function memRender(){
   const box=$('memList'), cnt=$('memCount'); if(!box) return;
@@ -10074,7 +9848,7 @@ ${mos.map(o=>`<tr><td>${esc(o.name)}</td><td>${esc(o.material||'—')}</td><td>$
  @media print{body{margin:14mm}}
 </style></head><body>
 <h1>${esc(name)} · ${sideName}参数报告</h1>
-<div class="meta">WPT Pad 2026 R1.0.5 · 无线充设计器 · 生成时间 ${now} · 结构：${combo}</div>
+<div class="meta">WPT Pad 2026 R1.0.6 · 无线充设计器 · 生成时间 ${now} · 结构：${combo}</div>
 ${vcBlock}
 <h2>1. 线圈几何</h2>
 <table>
@@ -10253,7 +10027,7 @@ ${th.image_url?`<div class="fig"><img src="${/^https?:/i.test(th.image_url)?th.i
   .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin:3mm 0}.kpi{padding:2.5mm;border:1px solid #d8e0e7;background:#fbfcfd}.kpi b{display:block;font:700 14pt Consolas,monospace;color:#10231b}.kpi span{font-size:7.5pt;color:#5d6b79}
   table{width:100%;border-collapse:collapse;font-size:8.5pt}th,td{text-align:left;padding:1.5mm 2mm;border-bottom:1px solid #dce3e9;vertical-align:top}th{background:#edf3f0;color:#30453b}.num{font-family:Consolas,monospace;white-space:nowrap}.small{font-size:7.7pt;color:#596777}.pics{display:grid;grid-template-columns:1fr 1fr;gap:2mm}.pics img{width:100%;height:68mm;object-fit:contain;border:1px solid #d8e0e7}.footer{margin-top:4mm;border-top:1px solid #d8e0e7;padding-top:2mm;font-size:7.5pt;color:#657386}
   </style></head><body>
-  <h1>${esc(name)} · 无线充电耦合器设计评审</h1><div class="meta">WPT·Pad 2026 R1.0.5 · ${now} · AEDT ${audit?'2025 R2严格网格':(fem3d?'2025 R2 3D':'未执行严格签核')} · 单位 mm / kHz / µH / A / W</div>
+  <h1>${esc(name)} · 无线充电耦合器设计评审</h1><div class="meta">WPT·Pad 2026 R1.0.6 · ${now} · AEDT ${audit?'2025 R2严格网格':(fem3d?'2025 R2 3D':'未执行严格签核')} · 单位 mm / kHz / µH / A / W</div>
   <div class="status ${!d.systemFeasible?'bad':(audit?'ok':(fem3d?'warn':'warn'))}"><b>${!d.systemFeasible?'结论：当前系统边界不可实现，禁止按当前工况签核。':(audit?'结论：Maxwell严格网格签核完成，仍需样机/热验证。':(fem3d?'结论：已完成 Maxwell 3D 电磁校核；工作点损耗、Icepak 与样机尚未闭环。':'结论：设计初选，尚未完成Maxwell工程签核。'))}</b><br>
   输出${d.P} W，电池${d.vbat.toFixed(0)} V，母线${d.vdc.toFixed(0)} V；TX/RX电流${d.workPoint.iTx.toFixed(1)}/${d.workPoint.iRx.toFixed(1)} A RMS，所需基波${d.vinRequired.toFixed(0)} V，可用${d.vinAvailable.toFixed(0)} V；${!d.systemFeasible?'母线电压或绕组窗口不足。':'输入边界通过初步可行性检查。'}</div>
   <div class="kpis">${kpi(d.P,'W','输出目标')}${kpi(d.vbat.toFixed(0),'V','电池')}${kpi(d.systemJ.toFixed(2),'A/mm²','系统电流密度')}${kpi(d.nStr,'股','Litz候选')}</div>
@@ -10405,12 +10179,12 @@ ul.limits{margin:2mm 0 0 5mm;padding:0;font-size:8.8pt;color:#5b6877;line-height
 </style></head><body>
 
 <div class="cover">
-  <div class="brandline">WPT PAD 2026 R1.0.5 · DETAILED ENGINEERING APPENDIX</div>
+  <div class="brandline">WPT PAD 2026 R1.0.6 · DETAILED ENGINEERING APPENDIX</div>
   <div>
     <h1>${esc(name)}</h1>
     <div class="csub">大功率无线充电线圈 · 磁板 · 铝板 设计计算报告</div>
     <div class="cgrid">
-      <div class="cbox"><div class="k">项目 / 版本</div><div class="v">${esc(name)} · 2026 R1.0.5</div></div>
+      <div class="cbox"><div class="k">项目 / 版本</div><div class="v">${esc(name)} · 2026 R1.0.6</div></div>
       <div class="cbox"><div class="k">生成时间</div><div class="v">${now}</div></div>
       <div class="cbox"><div class="k">额定功率 / 频率</div><div class="v">${d.P} W / ${(d.freq/1000).toFixed(0)} kHz</div></div>
       <div class="cbox"><div class="k">耦合系数 / 效率</div><div class="v">k ${vK.toFixed(3)} / ${d.etaCoil.toFixed(1)}%</div></div>
@@ -10418,7 +10192,7 @@ ul.limits{margin:2mm 0 0 5mm;padding:0;font-size:8.8pt;color:#5b6877;line-height
     ${systemVerdict}
     <div class="docmeta">文件类型：工程汇报 · 单位：mm / µH / W · 数据级别：${audit?'Maxwell严格网格审计':'解析初选'}${fem3d?' + Maxwell 3D':''}</div>
   </div>
-  <div class="cfoot"><span>WPT Pad 2026 R1.0.5 · 无线充设计器 · 自动生成</span><span>A4 · 建议打印比例 100% · 页边距 18 / 16 / 20 / 16 mm</span></div>
+  <div class="cfoot"><span>WPT Pad 2026 R1.0.6 · 无线充设计器 · 自动生成</span><span>A4 · 建议打印比例 100% · 页边距 18 / 16 / 20 / 16 mm</span></div>
 </div>
 <div class="pagebreak"></div>
 <div class="toc"><b>报告结构</b>
@@ -10563,7 +10337,7 @@ ${appendix}
 <tr><th>编制</th><td></td><th>审核</th><td></td><th>批准</th><td></td><th>日期</th><td></td></tr>
 </table></div>
 
-<div class="foot">本报告由 WPT Pad 2026 R1.0.5（无线充设计器）自动生成 · ${now} · 工程定型前请以 ANSYS Maxwell 三维仿真与样机实测为准。</div>
+<div class="foot">本报告由 WPT Pad 2026 R1.0.6（无线充设计器）自动生成 · ${now} · 工程定型前请以 ANSYS Maxwell 三维仿真与样机实测为准。</div>
 </body></html>`;
 }
 $('pdfBtn').addEventListener('click',()=>{
@@ -10599,13 +10373,40 @@ async function inlineReportImages(html){
     return '<!DOCTYPE html>\n'+doc.documentElement.outerHTML;
   }catch(e){ return html; }
 }
+function wordReportHTML(d,fem,fem3d,audit){
+  const css='<style>'
+    +'@page{size:A4;margin:16mm}'
+    +'body{font-family:"Microsoft YaHei","宋体",sans-serif!important;font-size:10.5pt!important;'
+    +'line-height:1.6!important;color:#111!important;background:#fff!important;margin:0!important;padding:0!important}'
+    +'h1{font-size:20pt!important;font-weight:700!important;text-align:center!important;margin:0 0 6pt!important;color:#0b2b20!important}'
+    +'h2{font-size:14pt!important;font-weight:700!important;color:#0f5b46!important;'
+    +'border-left:4pt solid #0f6b4f!important;padding:2pt 0 2pt 7pt!important;margin:16pt 0 6pt!important;page-break-after:avoid!important}'
+    +'h3{font-size:11.5pt!important;font-weight:700!important;color:#183a2e!important;margin:10pt 0 4pt!important}'
+    +'p{margin:3pt 0!important}'
+    +'table{width:100%!important;border-collapse:collapse!important;table-layout:fixed!important;margin:4pt 0 8pt!important}'
+    +'th,td{border:1pt solid #80958b!important;padding:3.5pt 5pt!important;vertical-align:top!important;'
+    +'font-size:9.5pt!important;line-height:1.45!important;background:#fff!important;word-break:break-word!important}'
+    +'th{background:#eef5f1!important;font-weight:700!important;color:#163f31!important}'
+    +'tr{page-break-inside:avoid!important}'
+    +'.note,.meta,.cap{font-size:9pt!important;color:#444!important;background:#f7faf8!important;'
+    +'border:1pt solid #c9d8d0!important;padding:4pt 6pt!important}'
+    +'.verdict{border:1pt solid #8a9a94!important;background:#fff!important;padding:5pt 7pt!important;'
+    +'font-size:10pt!important;color:#111!important}'
+    +'.verdict.ok{border-left:4pt solid #0f8b62!important}'
+    +'.verdict.warn{border-left:4pt solid #c98a00!important}'
+    +'.verdict.bad{border-left:4pt solid #b23b3b!important}'
+    +'.fig,img{page-break-inside:avoid!important;max-width:100%!important}'
+    +'.kpis,.grid2,.pics{display:block!important}'
+    +'</style>';
+  return reportHTML(d,fem,fem3d,audit).replace('</head>',css+'</head>');
+}
 $('wordBtn').addEventListener('click',async()=>{
   const d=state.last;
   if(!d){ alert('请先设置参数'); return; }
   const b=$('wordBtn'), t=b.textContent;
   b.textContent='生成 Word…'; b.disabled=true;
   try{
-    let html=reportHTML(d,state.fem,state.fem3d,state.audit);
+    let html=wordReportHTML(d,state.fem,state.fem3d,state.audit);
     html=await inlineReportImages(html);
     html=html.replace('<html','<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"');
     const blob=new Blob(['\ufeff'+html],{type:'application/msword;charset=utf-8'});

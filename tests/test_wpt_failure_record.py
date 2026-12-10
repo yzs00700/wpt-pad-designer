@@ -37,6 +37,38 @@ class FailureRecordTests(unittest.TestCase):
             cls.thread.join(timeout=5)
             shutil.rmtree(cls.tmp, ignore_errors=True)
 
+    def test_locked_run_and_project_save_feed_data_memory(self):
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page()
+            page.goto(self.base, wait_until="load")
+            page.wait_for_timeout(1200)
+            result = page.evaluate(
+                """async () => {
+                  await refreshProjects();
+                  const list = await (await fetch(API + '/projects')).json();
+                  const item = list.items.find(i => i.name.indexOf('TX') >= 0) || list.items[0];
+                  await loadProject(item.file);
+                  await new Promise(r => setTimeout(r, 250));
+                  const runs = (activeProject.data && activeProject.data.runs) || [];
+                  if (runs.length && typeof memAutoRun === 'function') memAutoRun(runs[0]);
+                  await new Promise(r => setTimeout(r, 200));
+                  const before = document.getElementById('memList').textContent;
+                  await saveEngineeringFile(false);
+                  await new Promise(r => setTimeout(r, 400));
+                  const saved = await (await fetch(API + '/projects/load?file=' + encodeURIComponent(item.file))).json();
+                  return {
+                    before,
+                    memCount: memAll().length,
+                    projectMem: (saved.project && saved.project.memories || []).length,
+                  };
+                }"""
+            )
+            browser.close()
+        self.assertIn("·", result["before"], result)
+        self.assertGreaterEqual(result["memCount"], 1, result)
+        self.assertGreaterEqual(result["projectMem"], 1, result)
+
     def test_failed_3d_job_is_recorded_and_saved(self):
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
