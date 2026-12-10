@@ -430,7 +430,11 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .tbl tr:last-child td{border:0}
 .tbl tbody tr:nth-child(even) td,.tbl tr:nth-child(even) td{background:rgba(127,127,127,.035)}
 .tbl tr:hover td{background:var(--hov)}
+.tbl tr.grp td{background:rgba(127,127,127,.06);color:var(--tx);font-weight:700;font-size:10px;letter-spacing:.4px;padding:7px 0 3px;border-bottom:1px solid var(--line)}
+.tbl tr.grp td:last-child{text-align:left;font-family:inherit}
 /* 多列宽表（验收 A01–A15、3D 结果、温度等）不被两列规则挤压 */
+#thermalMatTbl td,#thermalMatTbl th{text-align:left}
+#thermalMatTbl td:last-child{text-align:left}
 .tbl.multi td:first-child{width:auto}
 .tbl.multi td:last-child{text-align:left;font-family:inherit}
 .tbl.multi td{text-align:center;padding-left:3px;padding-right:3px}
@@ -1699,7 +1703,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
 
     <div class="rsec">
       <div class="rsech">05 · 补偿失谐 <span class="tag ok" id="topoTag" style="display:none">SS</span></div>
-      <table class="tbl multi" id="topoTbl"></table>
+      <table class="tbl" id="topoTbl"></table>
       <div class="note" style="margin-top:6px">谐振元件按当前工作频率的基波标称参数计算；失谐按 L、M 同时 ±5% 漂移（间隙/温升/磁板批次）评估，补偿元件固定为标称值。</div>
     </div>
 
@@ -1850,7 +1854,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           <button class="btn primary" id="solveBtn" style="display:none">▶ 2D Ansys 求解 · 严格网格 + 图像 + 工程包</button>
           <div class="stat" id="astat">未连接 · 需要 FEM 校核时再运行 wpt_bridge.py</div>
           <div class="note" style="margin:0 0 7px">普通校核约10–40 s；工程签核会先更新TX/RX工作电流，再执行0.5%误差、局部严格网格并导出AEDT工程、原始结果、B场图、网格CSV和ZIP，通常1–3分钟。</div>
-          <table class="tbl multi" id="fem"></table>
+          <table class="tbl" id="fem"></table>
           <div class="stat" id="auditStat" style="margin-top:8px">尚未运行工程签核仿真</div>
           <div id="auditGallery" style="display:none;margin-top:8px">
             <div class="grid2" id="auditImages"></div>
@@ -1875,7 +1879,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           <details class="notes simFold" id="fold3d">
             <summary><span>磁场结果</span><span class="foldState" id="fold3dState">未运行</span><span class="simChevron" aria-hidden="true">▾</span></summary>
             <div class="stat" id="stat3d">3D 真模型：圆形/方形/矩形（DD/DDQ/BP 已暂停）</div>
-            <table class="tbl multi" id="fem3d"></table>
+            <table class="tbl" id="fem3d"></table>
             <div id="fem3dGallery" style="display:none;margin-top:8px">
               <div class="grid2 auditGrid3d" id="fem3dImages"></div>
               <div id="fem3dLinks" class="row" style="flex-wrap:wrap;margin-top:7px"></div>
@@ -5990,6 +5994,9 @@ function computeCore(inp){
   const systemWindowFeasible=minWindow<=windowAvailable;
   const systemJ=systemCurrent*I_MARGIN/Math.max(Acu,1e-6);
   const systemFeasible=voltageMargin>=1&&systemCurrent<=maxCoilCurrent&&systemJ<=Jtarget*1.05&&systemWindowFeasible;
+  const singleCheck=inp.side==='tx'||inp.side==='rx';
+  const iCheck=singleCheck?(inp.side==='rx'?workPoint.iRx:workPoint.iTx):systemCurrent;
+  const jCheck=iCheck*I_MARGIN/Math.max(Acu,1e-6);
 
   /* 11) 结构 */
   const ferMass=ferOn?(ferShape==='square'?DferL*Dfer:Math.PI/4*Math.pow(Dfer,2))*1e-6*TF*1e-3*FM.rho:0;
@@ -6001,25 +6008,36 @@ function computeCore(inp){
 
   /* 12) 设计准则校核（工程经验限值，非第三方认证） */
   const checks=[
-    {n:'系统电压可实现性',v:det[topo].vin.toFixed(0)+' / '+vinAvailable.toFixed(0)+' V RMS',lim:'所需基波电压 ≤ 母线可用基波',ok:voltageMargin>=1},
-    {n:'系统工作线圈电流',v:systemCurrent.toFixed(1)+' A RMS',lim:'≤ '+clamp(+inp.imaxCoil||50,1,500).toFixed(0)+' A 持续值',ok:systemCurrent<=clamp(+inp.imaxCoil||50,1,500)},
-    {n:'利兹线系统电流密度',v:systemJ.toFixed(2)+' A/mm²',lim:'≤ '+Jtarget.toFixed(2)+' A/mm²（含20%裕量）',ok:systemJ<=Jtarget*1.05},
-    {n:'利兹线候选电流密度',v:Jactual.toFixed(2)+' A/mm²',lim:'目标 '+Jtarget.toFixed(2)+' A/mm²；最终以系统电流/Maxwell/温升为准',ok:Jactual<=Jtarget*1.05},
+    singleCheck
+      ?{n:'系统电压可实现性',v:'不适用（单侧）',lim:'需 TX+RX 系统模型',ok:true}
+      :{n:'系统电压可实现性',v:det[topo].vin.toFixed(0)+' / '+vinAvailable.toFixed(0)+' V RMS',lim:'所需基波电压 ≤ 母线可用基波',ok:voltageMargin>=1},
+    {n:'系统工作线圈电流',v:iCheck.toFixed(1)+' A RMS',lim:'≤ '+clamp(+inp.imaxCoil||50,1,500).toFixed(0)+' A 持续值',ok:iCheck<=clamp(+inp.imaxCoil||50,1,500)},
+    {n:'利兹线电流密度',v:jCheck.toFixed(2)+' A/mm²',lim:'≤ '+Jtarget.toFixed(2)+' A/mm²（含20%裕量）',ok:jCheck<=Jtarget*1.05},
     {n:'利兹线绕组可布置性',v:bundleOD.toFixed(1)+' / '+turnPitch.toFixed(1)+' mm',lim:'束线外径 ≤ 单匝径向节距',ok:litzFit},
     {n:'磁板饱和裕度',v:satMargin.toFixed(1)+' ×',lim:'≥ 1.5 ×',ok:satMargin>=1.5},
     {n:'磁板等效磁导率',v:mu.toFixed(0),lim:'≥ 800',ok:mu>=800},
-    {n:'解析温升筛查',v:systemFeasible?dTfin.toFixed(0)+' ℃':'系统边界不可实现',lim:'需Icepak/样机温度签核',ok:systemFeasible&&dTfin<=55},
+    singleCheck
+      ?{n:'解析温升筛查',v:'不适用（单侧/线圈级）',lim:'需 Icepak/样机温度签核',ok:true}
+      :{n:'解析温升筛查',v:systemFeasible?dTfin.toFixed(0)+' ℃':'系统边界不可实现',lim:'需Icepak/样机温度签核',ok:systemFeasible&&dTfin<=55},
     {n:'绝缘/导热层温降',v:stackDT.toFixed(1)+' ℃',lim:'≤ 15 ℃',ok:stackDT<=15},
     {n:'外壳厚度',v:shellOn?shell.toFixed(1)+' mm':'未安装',lim:'≥ 2 mm（结构/爬电）',ok:!shellOn||shell>=2},
-    {n:'散热筋表面温度',v:finT.toFixed(0)+' °C',lim:'≤ 70 °C（接触安全）',ok:finT<=70},
-    {n:'散热筋间距',v:finP+' mm',lim:'≥ 6 mm（自然对流）',ok:finH<=0||finP>=6},
-    {n:'散热筋效率',v:(etaFin*100).toFixed(0)+' %',lim:'≥ 85 %',ok:finH<=0||etaFin>=0.85},
+    aluOn
+      ?{n:'散热筋表面温度',v:finT.toFixed(0)+' °C',lim:'≤ 70 °C（接触安全）',ok:finT<=70}
+      :{n:'散热筋表面温度',v:'不适用（未装铝板）',lim:'≤ 70 °C',ok:true},
+    aluOn&&finH>0
+      ?{n:'散热筋间距',v:finP+' mm',lim:'≥ 6 mm（自然对流）',ok:finP>=6}
+      :{n:'散热筋间距',v:'不适用（未装铝板）',lim:'≥ 6 mm（自然对流）',ok:true},
+    aluOn&&finH>0
+      ?{n:'散热筋效率',v:(etaFin*100).toFixed(0)+' %',lim:'≥ 85 %',ok:etaFin>=0.85}
+      :{n:'散热筋效率',v:'不适用（未装铝板）',lim:'≥ 85 %',ok:true},
     ...(cool==='active'?[{n:'风扇迎风风速',v:vAir.toFixed(2)+' m/s',lim:'1–8 m/s（冷却/噪声折中）',ok:vAir>=1&&vAir<=8}]:[]),
     {n:'水平偏心 δ',v:delta.toFixed(0)+' mm',lim:'≤ '+(0.15*OD).toFixed(0)+' mm（15% OD）',ok:delta<=0.15*OD},
     {n:'接收端倾斜',v:tilt.toFixed(1)+'°',lim:'≤ 2°（姿态要求）',ok:tilt<=2},
     {n:'间隙 / 外径',v:(gEff/OD*100).toFixed(1)+' %',lim:'≤ 25 %',ok:gEff/OD<=0.25},
-    {n:'耦合系数 k',v:k.toFixed(3),lim:'≥ 0.35',ok:k>=0.35},
-    {n:'解析效率筛查',v:systemFeasible?etaCoil.toFixed(1)+' %':'系统边界不可实现',lim:'Maxwell完整工作点/实测',ok:systemFeasible&&etaCoil>=90},
+    {n:'耦合系数 k',v:k.toFixed(3)+(singleCheck?'（解析）':''),lim:'≥ 0.35',ok:k>=0.35},
+    singleCheck
+      ?{n:'解析效率筛查',v:'不适用（单侧）',lim:'需 TX+RX 系统模型',ok:true}
+      :{n:'解析效率筛查',v:systemFeasible?etaCoil.toFixed(1)+' %':'系统边界不可实现',lim:'Maxwell完整工作点/实测',ok:systemFeasible&&etaCoil>=90},
     {n:'30 cm 磁密（公众暴露）',v:B300.toFixed(0)+' µT',lim:'≤ 27 µT（ICNIRP）',ok:B300<=27}
   ];
 
@@ -6606,52 +6624,56 @@ function update(preserveResults){
   const _iDsg=_iWork*(+d.I_MARGIN||1.2);
   const _jDsg=_iDsg/Math.max(d.Acu,1e-9);
   const _sideTag=_sideNow==='tx'?'TX':(_sideNow==='rx'?'RX':'较严侧');
+  const _strandArea=Math.PI*Math.pow(d.litzD/2,2);
+  const _acuMinSide=Math.max(0.5,_iWork/4.0);
+  const _nNeedSide=Math.max(1,Math.ceil(_acuMinSide/Math.max(_strandArea,1e-9)));
+  const grp=t=>`<tr class="grp"><td colspan="2">${t}</td></tr>`;
   $('params').innerHTML=
+    grp('4.1 绕组与工作点')+
     row('匝数',d.N,'N')+
     row('工作频率',(d.freq/1000).toFixed(0)+' kHz')+
     row('解析电流',d.Im.toFixed(2)+' A','TX 端口')+
-    row('线圈电压',d.Vcoil.toFixed(0)+' V')+
-    row('补偿电容',d.Cap.toFixed(1)+' nF')+
-    row('利兹线',d.nStr+' × '+d.litzD.toFixed(2)+' mm',inp.litzN>0?'手动':'解析初选')+
-    row('铜截面',d.Acu.toFixed(2)+' mm²','候选')+
-    row('设计电流',_iDsg.toFixed(2)+' A','含 20% 裕量 · '+_sideTag)+
-    row('设计电流密度',_jDsg.toFixed(2)+' A/mm²','目标 '+d.Jtarget.toFixed(1))+
-    row('理论股数',d.nStrNeed+' × 0.1 mm',d.AcuMin.toFixed(2)+' mm² 下限 · 较严侧')+
-    row('选用股数',d.nStr+' 股','理论下限 → 窗口取整')+
-    row('成品束径',d.bundleOD.toFixed(2)+' mm','填充率 '+(d.litzFill*100).toFixed(0)+'%')+
-    row('单匝节距',d.turnPitch.toFixed(2)+' mm',d.litzFit?'可紧密排布':'需多层/加大')+
+    row('线圈电压（解析）',d.Vcoil.toFixed(0)+' V')+
     row('线圈高度',d.coilH.toFixed(2)+' mm','束径×层+0.15')+
-    row('直流电阻',d.Rdc.toFixed(1)+' mΩ','Rdc')+
-    row('交流系数',d.kRac.toFixed(2),d.dStr+' mm 丝 / '+d.nLayer+' 层')+
-    row('交流电阻',d.Rcu.toFixed(1)+' mΩ','Rac')+
-    row('气隙磁密',d.Bmax.toFixed(1)+' mT','Bmax')+
-    row('饱和裕度',d.satMargin.toFixed(0)+' ×')+
-    row('20cm 磁密',d.B200.toFixed(0)+' µT')+
-    row('30cm 磁密',d.B300.toFixed(0)+' µT','公众限 27')+
+    row('单匝节距',d.turnPitch.toFixed(2)+' mm',d.litzFit?'可紧密排布':'需多层/加大')+
     row('引出线长',d.leadLen+' mm',d.leadExit==='side'?'顶侧出线':'中心后出')+
     row('Z轴间隙',d.gap+' mm')+
     row('接收倾斜',d.tilt.toFixed(1)+'°','等效间隙 '+d.gEff.toFixed(1)+' mm')+
     row('X/Y偏心',d.dx+' / '+d.dy+' mm','合偏心 '+d.delta.toFixed(1)+' mm')+
-    row('磁板材料',d.ferName,'μ'+d.mu.toFixed(0));
+    grp('4.2 利兹线与铜截面')+
+    row('利兹线规格',d.nStr+' × '+d.litzD.toFixed(2)+' mm',inp.litzN>0?'选用/手动':'解析初选')+
+    row('铜截面',d.Acu.toFixed(2)+' mm²','候选')+
+    row('理论下限',_nNeedSide+' 股',d.nStr<_nNeedSide?('选定 '+d.nStr+' 股低于下限'):(_acuMinSide.toFixed(2)+' mm² · '+_sideTag))+
+    row('设计电流',_iDsg.toFixed(2)+' A','含 20% 裕量 · '+_sideTag)+
+    row('设计电流密度',_jDsg.toFixed(2)+' A/mm²','目标 '+d.Jtarget.toFixed(1))+
+    row('成品束径',d.bundleOD.toFixed(2)+' mm','填充率 '+(d.litzFill*100).toFixed(0)+'%')+
+    grp('4.3 电阻与损耗')+
+    row('直流电阻',d.Rdc.toFixed(1)+' mΩ','Rdc')+
+    row('交流系数',d.kRac.toFixed(2),d.dStr+' mm 丝 / '+d.nLayer+' 层')+
+    row('交流电阻',d.Rcu.toFixed(1)+' mΩ','Rac')+
+    grp('4.4 磁场与 EMC')+
+    row('气隙磁密',d.Bmax.toFixed(1)+' mT','Bmax')+
+    row('饱和裕度',d.satMargin.toFixed(0)+' ×')+
+    row('磁板材料',d.ferName,'μ'+d.mu.toFixed(0))+
+    row('20cm 磁密',d.B200.toFixed(0)+' µT')+
+    row('30cm 磁密',d.B300.toFixed(0)+' µT','公众限 27');
   if($('litzODHint')) $('litzODHint').textContent='估算成品外径 ≈ '+d.bundleOD.toFixed(2)+' mm · 铜截面 '+d.Acu.toFixed(2)+' mm²（'+d.nStr+' × '+d.litzD.toFixed(2)+' mm，填充率 '+(d.litzFill*100).toFixed(0)+'%）';
 
   {
     const side=state.side||'tx';
     const showBoth=side==='both'||side==='compare';
     const Q=2*Math.PI*d.freq*(d.L*1e-6)/Math.max(d.Rcu*1e-3,1e-12);
-    const iTx=d.workPoint.iTx, iRx=d.workPoint.iRx;
     const names={tx:'TX 发射线圈',rx:'RX 接收线圈',both:'TX / RX 组合',compare:'TX / RX 对比'};
     const cuMass=d.lenWire*d.Acu*1e-6*8960;
     $('sideTbl').innerHTML=
       row('分析对象',names[side]||names.tx)+
-      row('自感 L',d.L.toFixed(2)+' µH')+
+      row('解析自感 L',d.L.toFixed(2)+' µH')+
       row('品质因数',Q.toFixed(0),'Q = ωL/Rac')+
-      row('工作电流',showBoth?iTx.toFixed(2)+' / '+iRx.toFixed(2)+' A':(side==='rx'?iRx:iTx).toFixed(2)+' A','RMS')+
       row('平均匝长',d.lenTurn.toFixed(0)+' mm','用铜 '+cuMass.toFixed(2)+' kg');
     $('sideNote').textContent=(showBoth
       ? 'TX/RX 当前共用同一几何与线规，因此 L、Rac、Q 数值相同，差异只来自工作电流与电流密度。'
       : '当前 TX/RX 共用同一几何与线规；若要各自独立匝数/线径，需要后续拆分两侧设计变量。')
-      +' Rdc、Rac、工作频率、匝数与线规统一见上方 04 线圈电气，本节不重复。'
+      +' TX/RX 工作电流见 03 系统工作点；Rdc、Rac、工作频率、匝数与线规见 04 线圈电气，本节不重复。'
       +' Q = 2πfL/Rac 只计铜线交流电阻，不含磁板/铝板涡流损耗，是偏乐观的上限；85 kHz WPT 线圈含磁板/铝板后的系统 Q 常见约 200–600。最终以 Maxwell 3D 端口阻抗或实测为准。';
   }
 
@@ -6673,13 +6695,13 @@ function update(preserveResults){
 
   $('loss').innerHTML=
     row('铜损',d.Pcu.toFixed(1)+' W','解析 · 单端')+
-    row('铝损',d.Peddy.toFixed(0)+' W','解析 · 有FEM以FEM为准')+
-    row('铁损',d.Pcore.toFixed(0)+' W','解析 · 无B-P曲线')+
+    row('铝损',d.aluOn?d.Peddy.toFixed(0)+' W':'—',d.aluOn?'解析 · 有FEM以FEM为准':'未装铝板')+
+    row('铁损',d.ferOn?(d.Pcore<0.05?'<0.1 W':d.Pcore.toFixed(1)+' W'):'未安装',d.ferOn?'Steinmetz / 材料曲线':'未装磁板')+
     row('损耗合计',d.Ploss.toFixed(0)+' W','仅趋势')+
     row('线圈效率',d.systemFeasible?d.etaCoil.toFixed(1)+' %':'不适用','解析筛查')+
     row('系统效率',d.systemFeasible?d.etaSys.toFixed(1)+' %':'不适用','含变换器假设')+
     row('环境温度',d.amb+' °C')+
-    row('散热方式',d.aluType==='plate'?'独立铝板':(d.cool==='active'?'主动风冷':'被动散热筋'))+
+    row('散热方式',d.aluOn?(d.aluType==='plate'?'独立铝板':(d.cool==='active'?'主动风冷':'被动散热筋')):'未装铝板/散热器')+
     (d.cool==='active'
       ? row('风扇型号',FAN[d.fan]||'自定义')+
         row('风量',d.fanQ.toFixed(0)+' m³/h')+
@@ -6703,23 +6725,23 @@ function update(preserveResults){
     (d.shape==='dd'?'':row('线圈内形',nonRoundDims?(d.geomLin.toFixed(1)+' × '+d.geomWin.toFixed(1)+' mm'):('Ø'+d.ID.toFixed(1)+' mm'))) +
     (nonRoundDims&&d.autoInner?row('内窗生成','自动 · '+d.N+' × ('+d.bundleOD.toFixed(2)+' + '+d.turnIns.toFixed(2)+')','中间空心'):'')+
     (d.shape==='circ'&&d.autoInnerC?row('内径生成','自动 · '+d.N+' × ('+d.bundleOD.toFixed(2)+' + '+d.turnIns.toFixed(2)+')','中间空心'):'')+
-    row('磁板形态',(d.ferMode==='mono'?'整装':'拼装')+' · '+(d.ferShape==='round'?'圆形':'方形'))+
-    row('磁板尺寸',d.ferShape==='round'?('Ø'+d.Dfer):(d.DferL+' × '+d.Dfer),'厚 '+d.tf+' mm')+
-    row('磁板 R角',d.ferShape==='square'?d.ferR.toFixed(1)+' mm':'—')+
-    row('散热形式',d.aluType==='plate'?'独立铝板':'散热器')+
-    row('铝板尺寸',d.ferShape==='round'?('Ø'+d.Dalu):(d.DaluL+' × '+d.Dalu),'厚 '+d.ta+' mm')+
-    row('导热尺寸',d.ferShape==='round'?('Ø'+d.timD):(d.timL+' × '+d.timD),'厚 '+d.tim.toFixed(2)+' mm')+
-    row('铝板材质',d.aluName)+
-    row('散热筋',d.finH>0?(d.finH+' × '+d.finW+' × '+d.finP+' mm'):'—','高×宽×距')+
-    row('外壳尺寸',d.ferShape==='round'?('Ø'+d.Dhous):(d.DhousL+' × '+d.Dhous),'厚 '+d.shell.toFixed(1)+' mm')+
-    row('外壳材质',d.shellName)+
-    row('外壳质量',d.shellMass.toFixed(2)+' kg','单板')+
-    row('绝缘层',d.ins.toFixed(2)+' mm',d.insName)+
-    row('导热层',d.tim.toFixed(2)+' mm',d.timName)+
+    row('磁板形态',d.ferOn?((d.ferMode==='mono'?'整装':'拼装')+' · '+(d.ferShape==='round'?'圆形':'方形')):'未安装')+
+    row('磁板尺寸',d.ferOn?(d.ferShape==='round'?('Ø'+d.Dfer):(d.DferL+' × '+d.Dfer)):'未安装',d.ferOn?'厚 '+d.tf+' mm':'')+
+    row('磁板 R 角',d.ferOn&&d.ferShape==='square'?d.ferR.toFixed(1)+' mm':'—')+
+    row('散热形式',d.aluOn?(d.aluType==='plate'?'独立铝板':'散热器'):'未安装')+
+    row('铝板尺寸',d.aluOn?(d.ferShape==='round'?('Ø'+d.Dalu):(d.DaluL+' × '+d.Dalu)):'未安装',d.aluOn?'厚 '+d.ta+' mm':'')+
+    row('导热尺寸',d.timOn?(d.ferShape==='round'?('Ø'+d.timD):(d.timL+' × '+d.timD)):'未安装',d.timOn?'厚 '+d.tim.toFixed(2)+' mm':'')+
+    row('铝板材质',d.aluOn?d.aluName:'未安装')+
+    row('散热筋',d.aluOn&&d.finH>0?(d.finH+' × '+d.finW+' × '+d.finP+' mm'):'—','高×宽×距')+
+    row('外壳尺寸',d.shellOn?(d.ferShape==='round'?('Ø'+d.Dhous):(d.DhousL+' × '+d.Dhous)):'未安装',d.shellOn?'厚 '+d.shell.toFixed(1)+' mm':'')+
+    row('外壳材质',d.shellOn?d.shellName:'未安装')+
+    row('外壳质量',d.shellOn?d.shellMass.toFixed(2)+' kg':'—',d.shellOn?'单板':'')+
+    row('绝缘层',d.insOn?d.ins.toFixed(2)+' mm':'未安装',d.insOn?d.insName:'')+
+    row('导热层',d.timOn?d.tim.toFixed(2)+' mm':'未安装',d.timOn?d.timName:'')+
     row('叠层热阻',d.Rstack.toFixed(3)+' K/W','温降 '+d.stackDT.toFixed(1)+' K')+
-    row('总厚度',d.stack.toFixed(1)+' mm',d.finH>0?'含散热筋':'独立铝板')+
-    row('磁板质量',d.ferMass.toFixed(2)+' kg')+
-    row('铝板质量',d.aluMass.toFixed(2)+' kg');
+    row('总厚度',d.stack.toFixed(1)+' mm',d.aluOn?(d.finH>0?'含散热筋':'独立铝板'):'未装铝板')+
+    row('磁板质量',d.ferOn?d.ferMass.toFixed(2)+' kg':'—')+
+    row('铝板质量',d.aluOn?d.aluMass.toFixed(2)+' kg':'—');
 
   const bad=d.checks.filter(c=>!c.ok);
   $('comp').innerHTML=d.checks.map(c=>
@@ -8883,7 +8905,10 @@ function render3d(r){
     ?'<span style="color:#a05a00">请求偏移 '+offMm.toFixed(1)+' mm / 倾斜 '+tiltDeg.toFixed(1)+'°：AEDT 仅建额定对中，NOT_VERIFIED</span>'
     :'额定对中（dx=dy=0，tilt=0）');
   const mos=Array.isArray(r.model_objects)?r.model_objects:[];
-  const iopB=Math.max(+(d0.workPoint&&d0.workPoint.iTx)||0,+(d0.workPoint&&d0.workPoint.iRx)||0);
+  const _sideB=((state.fem3dInputs||{}).side)||((state.last||{}).side)||'both';
+  const _wp={...(((state.fem3dInputs||{}).workPoint)||{}),...(((state.last||{}).workPoint)||{})};
+  const _iTxB=+_wp.iTx||0, _iRxB=+_wp.iRx||0;
+  const iopB=_sideB==='rx'?_iRxB:(_sideB==='tx'?_iTxB:Math.max(_iTxB,_iRxB));
   const bmaxTxt=(r.bmax&&r.bmax.bmax_mT!=null)
     ?(r.bmax.bmax_mT+' mT @1A'+(iopB>0?' → '+(r.bmax.bmax_mT*iopB).toFixed(0)+' mT @'+iopB.toFixed(1)+'A（线性）':''))
     :null;
