@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WPT Pad 2026 R1.0.4 · 无线充设计器</title>
+<title>WPT Pad 2026 R1.0.5 · 无线充设计器</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230A1628'/%3E%3Cpath d='M16 5c-6 0-11 5-11 11s5 11 11 11 11-5 11-11' fill='none' stroke='%2338BDF8' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M16 10.5c-3 0-5.5 2.5-5.5 5.5s2.5 5.5 5.5 5.5 5.5-2.5 5.5-5.5' fill='none' stroke='%237DD3FC' stroke-width='1.8'/%3E%3Cpath d='M17.5 5l-5 8h4l-2 7 6.5-9h-4l2-6z' fill='%2338BDF8'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -849,7 +849,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <path d="M16 11c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
         <path d="M17.6 5.5l-5.2 8.3h4.1l-2.1 7.2 6.9-9.4h-4.1l2.4-6.1z" fill="currentColor"/>
       </svg>
-      <div class="tb-txt"><b>WPT Pad</b><span>无线充设计器 · 2026 R1.0.4</span></div>
+      <div class="tb-txt"><b>WPT Pad</b><span>无线充设计器 · 2026 R1.0.5</span></div>
     </div>
     <div class="tb-mid" id="tbMid"></div>
     <div class="tb-tools">
@@ -8320,6 +8320,7 @@ async function startSolve3d(){
     setSimLock(false);
     st.className='stat err';
     st.textContent='✖ 3D 任务提交失败 · '+(e&&e.message?e.message:e)+'（确认 wpt_bridge.py 已重启）';
+    recordRunFailure('3D','',e&&e.message?e.message:e);
     update3dBtn();
   }
 }
@@ -8454,6 +8455,7 @@ function poll3d(){
         return;
       }
       clearInterval(job3dTimer); job3dTimer=null;
+      const finishedId=job3d;
       job3d=null;
       simStop();
       let runThermal=false;
@@ -8473,6 +8475,7 @@ function poll3d(){
         $('stat3d').textContent='✖ 3D 求解失败 · '+(j.error||'未知错误');
         setStatusBar('3D 求解失败 · 需复核','err');
         simDoneShow('3D 求解失败','见右栏状态',true,7000);
+        recordRunFailure('3D',finishedId,j.error||'未知错误');
       }
       setSimLock(false);
       update3dBtn();
@@ -8481,11 +8484,14 @@ function poll3d(){
       job3dFails++;
       const st=$('stat3d');
       if(job3dFails>=15){
-        clearInterval(job3dTimer); job3dTimer=null; job3d=null;
+        clearInterval(job3dTimer); job3dTimer=null;
+        const failedId=job3d;
+        job3d=null;
         simStop(); setSimLock(false); update3dBtn();
         st.className='stat err';
         st.textContent='✖ 3D 状态连续查询失败（桥接可能已停止）· 请检查 wpt_bridge.py';
         simDoneShow('查询失败','桥接未响应',true,8000);
+        recordRunFailure('3D',failedId,'状态连续查询失败（桥接可能已停止）');
         return;
       }
       st.className='stat busy';
@@ -9538,12 +9544,36 @@ function resultsSignature(res){
 function projectRuns(){
   return (activeProject.data&&Array.isArray(activeProject.data.runs))?activeProject.data.runs:null;
 }
+async function recordRunFailure(kind, jobId, error){
+  try{
+    if(!activeProject.data){
+      activeProject.data={name:currentEngName(),project:currentProjectName(),input:readInputs(),results:{},runs:[]};
+    }
+    const p=activeProject.data;
+    let runs=Array.isArray(p.runs)?p.runs.slice():[];
+    runs.unshift({id:'r'+Date.now(),ts:new Date().toISOString(),label:kind+' 失败',
+      status:'failed',error:String(error||'未知错误').slice(0,800),jobId:jobId||'',
+      input:readInputs(),results:{}});
+    p.runs=runs.slice(0,12);
+    p.input=readInputs();
+    p.savedAt=new Date().toISOString();
+    renderRuns();
+    if(activeProject.file) await persistActiveProject();
+    setProjStatus('已记录失败作业：'+(jobId||kind),'warn');
+  }catch(e){}
+}
 function renderRuns(){
   const box=$('runList'); if(!box) return;
   const runs=projectRuns()||[];
   if(!runs.length){ box.innerHTML='<div class="runEmpty">暂无仿真记录</div>'; return; }
   box.innerHTML=runs.map((r,i)=>{
     const ts=new Date(r.ts).toLocaleString('zh-CN');
+    if(r.status==='failed'){
+      return '<div class="runItem"><div class="rt"><b>'+matEsc(r.label||'仿真失败')+' · v'+(runs.length-i)+'</b><span class="tag bad">失败</span></div>'+
+        '<div class="rs">'+ts+(r.jobId?' · '+matEsc(r.jobId):'')+'</div>'+
+        '<div class="rs" style="color:#e06b5b;line-height:1.4">'+matEsc(r.error||'未知错误')+'</div>'+
+        '<div class="ra"><button class="btn mini" data-rundel="'+r.id+'" '+(r.locked?'disabled':'')+'>删除</button></div></div>';
+    }
     const cid=(r.results&&r.results.fem3d&&r.results.fem3d.audit&&r.results.fem3d.audit.case_id)||(r.results&&r.results.audit&&r.results.audit.case_id)||'';
     return '<div class="runItem"><div class="rt"><b>'+(r.label||'仿真')+' · v'+(runs.length-i)+'</b><span class="tag '+(r.locked?'warn':'ok')+'">'+(r.locked?'已锁定':'可删除')+'</span></div>'+
       '<div class="rs">'+ts+(cid?' · '+cid:'')+'</div>'+
@@ -10044,7 +10074,7 @@ ${mos.map(o=>`<tr><td>${esc(o.name)}</td><td>${esc(o.material||'—')}</td><td>$
  @media print{body{margin:14mm}}
 </style></head><body>
 <h1>${esc(name)} · ${sideName}参数报告</h1>
-<div class="meta">WPT Pad 2026 R1.0.4 · 无线充设计器 · 生成时间 ${now} · 结构：${combo}</div>
+<div class="meta">WPT Pad 2026 R1.0.5 · 无线充设计器 · 生成时间 ${now} · 结构：${combo}</div>
 ${vcBlock}
 <h2>1. 线圈几何</h2>
 <table>
@@ -10223,7 +10253,7 @@ ${th.image_url?`<div class="fig"><img src="${/^https?:/i.test(th.image_url)?th.i
   .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin:3mm 0}.kpi{padding:2.5mm;border:1px solid #d8e0e7;background:#fbfcfd}.kpi b{display:block;font:700 14pt Consolas,monospace;color:#10231b}.kpi span{font-size:7.5pt;color:#5d6b79}
   table{width:100%;border-collapse:collapse;font-size:8.5pt}th,td{text-align:left;padding:1.5mm 2mm;border-bottom:1px solid #dce3e9;vertical-align:top}th{background:#edf3f0;color:#30453b}.num{font-family:Consolas,monospace;white-space:nowrap}.small{font-size:7.7pt;color:#596777}.pics{display:grid;grid-template-columns:1fr 1fr;gap:2mm}.pics img{width:100%;height:68mm;object-fit:contain;border:1px solid #d8e0e7}.footer{margin-top:4mm;border-top:1px solid #d8e0e7;padding-top:2mm;font-size:7.5pt;color:#657386}
   </style></head><body>
-  <h1>${esc(name)} · 无线充电耦合器设计评审</h1><div class="meta">WPT·Pad 2026 R1.0.4 · ${now} · AEDT ${audit?'2025 R2严格网格':(fem3d?'2025 R2 3D':'未执行严格签核')} · 单位 mm / kHz / µH / A / W</div>
+  <h1>${esc(name)} · 无线充电耦合器设计评审</h1><div class="meta">WPT·Pad 2026 R1.0.5 · ${now} · AEDT ${audit?'2025 R2严格网格':(fem3d?'2025 R2 3D':'未执行严格签核')} · 单位 mm / kHz / µH / A / W</div>
   <div class="status ${!d.systemFeasible?'bad':(audit?'ok':(fem3d?'warn':'warn'))}"><b>${!d.systemFeasible?'结论：当前系统边界不可实现，禁止按当前工况签核。':(audit?'结论：Maxwell严格网格签核完成，仍需样机/热验证。':(fem3d?'结论：已完成 Maxwell 3D 电磁校核；工作点损耗、Icepak 与样机尚未闭环。':'结论：设计初选，尚未完成Maxwell工程签核。'))}</b><br>
   输出${d.P} W，电池${d.vbat.toFixed(0)} V，母线${d.vdc.toFixed(0)} V；TX/RX电流${d.workPoint.iTx.toFixed(1)}/${d.workPoint.iRx.toFixed(1)} A RMS，所需基波${d.vinRequired.toFixed(0)} V，可用${d.vinAvailable.toFixed(0)} V；${!d.systemFeasible?'母线电压或绕组窗口不足。':'输入边界通过初步可行性检查。'}</div>
   <div class="kpis">${kpi(d.P,'W','输出目标')}${kpi(d.vbat.toFixed(0),'V','电池')}${kpi(d.systemJ.toFixed(2),'A/mm²','系统电流密度')}${kpi(d.nStr,'股','Litz候选')}</div>
@@ -10375,12 +10405,12 @@ ul.limits{margin:2mm 0 0 5mm;padding:0;font-size:8.8pt;color:#5b6877;line-height
 </style></head><body>
 
 <div class="cover">
-  <div class="brandline">WPT PAD 2026 R1.0.4 · DETAILED ENGINEERING APPENDIX</div>
+  <div class="brandline">WPT PAD 2026 R1.0.5 · DETAILED ENGINEERING APPENDIX</div>
   <div>
     <h1>${esc(name)}</h1>
     <div class="csub">大功率无线充电线圈 · 磁板 · 铝板 设计计算报告</div>
     <div class="cgrid">
-      <div class="cbox"><div class="k">项目 / 版本</div><div class="v">${esc(name)} · 2026 R1.0.4</div></div>
+      <div class="cbox"><div class="k">项目 / 版本</div><div class="v">${esc(name)} · 2026 R1.0.5</div></div>
       <div class="cbox"><div class="k">生成时间</div><div class="v">${now}</div></div>
       <div class="cbox"><div class="k">额定功率 / 频率</div><div class="v">${d.P} W / ${(d.freq/1000).toFixed(0)} kHz</div></div>
       <div class="cbox"><div class="k">耦合系数 / 效率</div><div class="v">k ${vK.toFixed(3)} / ${d.etaCoil.toFixed(1)}%</div></div>
@@ -10388,7 +10418,7 @@ ul.limits{margin:2mm 0 0 5mm;padding:0;font-size:8.8pt;color:#5b6877;line-height
     ${systemVerdict}
     <div class="docmeta">文件类型：工程汇报 · 单位：mm / µH / W · 数据级别：${audit?'Maxwell严格网格审计':'解析初选'}${fem3d?' + Maxwell 3D':''}</div>
   </div>
-  <div class="cfoot"><span>WPT Pad 2026 R1.0.4 · 无线充设计器 · 自动生成</span><span>A4 · 建议打印比例 100% · 页边距 18 / 16 / 20 / 16 mm</span></div>
+  <div class="cfoot"><span>WPT Pad 2026 R1.0.5 · 无线充设计器 · 自动生成</span><span>A4 · 建议打印比例 100% · 页边距 18 / 16 / 20 / 16 mm</span></div>
 </div>
 <div class="pagebreak"></div>
 <div class="toc"><b>报告结构</b>
@@ -10533,7 +10563,7 @@ ${appendix}
 <tr><th>编制</th><td></td><th>审核</th><td></td><th>批准</th><td></td><th>日期</th><td></td></tr>
 </table></div>
 
-<div class="foot">本报告由 WPT Pad 2026 R1.0.4（无线充设计器）自动生成 · ${now} · 工程定型前请以 ANSYS Maxwell 三维仿真与样机实测为准。</div>
+<div class="foot">本报告由 WPT Pad 2026 R1.0.5（无线充设计器）自动生成 · ${now} · 工程定型前请以 ANSYS Maxwell 三维仿真与样机实测为准。</div>
 </body></html>`;
 }
 $('pdfBtn').addEventListener('click',()=>{

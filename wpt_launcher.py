@@ -29,8 +29,8 @@ from pathlib import Path
 import wpt_projects
 
 APP_NAME = "WPT Pad"
-VERSION = "1.0.4"
-DISPLAY_VERSION = "2026 R1.0.4"
+VERSION = "1.0.5"
+DISPLAY_VERSION = "2026 R1.0.5"
 # Bump when the bridge HTTP contract changes; old warm bridges must not be reused.
 API_VERSION = 2
 PORTS = list(range(8765, 8786))
@@ -392,7 +392,7 @@ def _app_menu(data_dir: Path, window):
             import ctypes
             ctypes.windll.user32.MessageBoxW(
                 0,
-                "WPT Pad 2026 R1.0.4\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
+                "WPT Pad 2026 R1.0.5\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
                 "未安装 AEDT 时可使用本地解析计算。",
                 "关于 WPT Pad", 0x40)
         except Exception:
@@ -675,7 +675,7 @@ body{margin:0;padding:32px;background:radial-gradient(900px 620px at 50% 42%,#12
 color:#d6e4dc;font-family:'Microsoft YaHei UI','Segoe UI',sans-serif;display:flex;align-items:center;
 justify-content:center;overflow:hidden}
 .box{width:300px;max-width:100%;margin:0 auto;display:flex;flex-direction:column;align-items:stretch;text-align:center}
-.logoWrap{position:relative;width:124px;height:124px;margin:0 auto 28px;display:grid;place-items:center}
+.logoWrap{position:relative;width:124px;height:124px;margin:0 auto 10px;display:grid;place-items:center}
 .logo{width:112px;height:112px;object-fit:contain;border-radius:28px;position:relative;z-index:2;
 animation:float 3.2s ease-in-out infinite;box-shadow:0 16px 44px rgba(0,0,0,.38),0 0 0 1px rgba(39,192,138,.18)}
 .logoFallback{font-size:64px;line-height:112px;width:112px;height:112px;border-radius:28px;background:#16271f;
@@ -685,13 +685,13 @@ animation:framePulse 3.2s ease-out infinite;pointer-events:none}
 .en{font-size:32px;font-weight:800;letter-spacing:.8px;line-height:1.15}
 .cn{margin-top:10px;font-size:15px;font-weight:600;color:#cfe8dd;letter-spacing:3px;line-height:1.2}
 .ver{margin-left:10px;font-size:10px;font-weight:500;color:#7fa596;letter-spacing:1.2px}
-.rule{margin-top:22px;height:1px;width:100%;background:linear-gradient(90deg,transparent,rgba(39,192,138,.38),transparent)}
-.support{margin-top:16px;font-size:12px;line-height:1.3;color:#8fb3a5;letter-spacing:.6px}
-.row{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;margin-top:14px;
+.rule{margin-top:10px;height:1px;width:100%;background:linear-gradient(90deg,transparent,rgba(39,192,138,.38),transparent)}
+.support{margin-top:8px;font-size:12px;line-height:1.3;color:#8fb3a5;letter-spacing:.6px}
+.row{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;margin-top:8px;
 font-size:11.5px;line-height:1.3;color:#8fb3a5}
 .row .l{text-align:center;white-space:nowrap}
 .row .r{text-align:center;color:#6f9485;white-space:nowrap;font-size:10.5px}
-.b{margin-top:12px;width:100%;height:3px;background:#20342b;border-radius:2px;overflow:hidden}
+.b{margin-top:8px;width:100%;height:3px;background:#20342b;border-radius:2px;overflow:hidden}
 .b i{display:block;width:40%;height:100%;background:#27c08a;animation:m 1.4s ease-in-out infinite}
 @keyframes m{0%{margin-left:-40%}100%{margin-left:100%}}
 @keyframes float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.02)}}
@@ -699,7 +699,7 @@ font-size:11.5px;line-height:1.3;color:#8fb3a5}
 </style></head><body><div class="box">
 <div class="logoWrap">__LOGO__</div>
 <div class="en">WPT Pad</div>
-<div class="cn">无线充设计器<span class="ver">2026 R1.0.4</span></div>
+<div class="cn">无线充设计器<span class="ver">2026 R1.0.5</span></div>
 <div class="rule"></div>
 <div class="support">支持 ANSYS AEDT 2025 R2</div>
 <div class="row"><span class="l">__STATUS__</span><span class="r">__HINT__</span></div>
@@ -1039,13 +1039,13 @@ def ensure_desktop_shortcut():
     w = str(app_dir()).replace("'", "''")
     script = (
         "$d=[Environment]::GetFolderPath('Desktop');"
-        "$l=Join-Path $d 'WPT Pad 2026 R1.0.4.lnk';"
+        "$l=Join-Path $d 'WPT Pad 2026 R1.0.5.lnk';"
         "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($l);"
         "if($s.TargetPath -ne '" + e + "' -or $s.WorkingDirectory -ne '" + w + "'){"
         "$s.TargetPath='" + e + "';"
         "$s.WorkingDirectory='" + w + "';"
         "$s.IconLocation='" + e + ",0';"
-        "$s.Description='WPT Pad 2026 R1.0.4';"
+        "$s.Description='WPT Pad 2026 R1.0.5';"
         "$s.Save()}"
     )
     try:
