@@ -29,7 +29,7 @@ from pathlib import Path
 import wpt_projects
 
 APP_NAME = "WPT Pad"
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 DISPLAY_VERSION = "2026 R1"
 # Bump when the bridge HTTP contract changes; old warm bridges must not be reused.
 API_VERSION = 2
