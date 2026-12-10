@@ -6593,6 +6593,11 @@ function update(preserveResults){
     ?(d.shape==='circ'||d.shape==='dd'?'当前电源、负载和绕组窗口通过本地初筛；圆形/DD仍需严格Maxwell签核。':'系统边界通过本地初筛；该非圆结构请运行 Maxwell 3D，解析结果不能替代3D签核。')
     :'目标工况无法由当前电源/线圈窗口覆盖；候选搜索会给出需调整的尺寸、匝数和Litz截面。不得签核当前点。';
 
+  const _sideNow=state.side||'both';
+  const _iWork=_sideNow==='rx'?d.workPoint.iRx:(_sideNow==='both'||_sideNow==='compare'?Math.max(d.workPoint.iTx||0,d.workPoint.iRx||0):d.workPoint.iTx);
+  const _iDsg=_iWork*(+d.I_MARGIN||1.2);
+  const _jDsg=_iDsg/Math.max(d.Acu,1e-9);
+  const _sideTag=_sideNow==='tx'?'TX':(_sideNow==='rx'?'RX':'较严侧');
   $('params').innerHTML=
     row('匝数',d.N,'N')+
     row('工作频率',(d.freq/1000).toFixed(0)+' kHz')+
@@ -6601,9 +6606,9 @@ function update(preserveResults){
     row('补偿电容',d.Cap.toFixed(1)+' nF')+
     row('利兹线',d.nStr+' × '+d.litzD.toFixed(2)+' mm',inp.litzN>0?'手动':'解析初选')+
     row('铜截面',d.Acu.toFixed(2)+' mm²','候选')+
-    row('设计电流',d.Idesign.toFixed(2)+' A','含 20% 裕量')+
-    row('设计电流密度',d.Jactual.toFixed(2)+' A/mm²','目标 '+d.Jtarget.toFixed(1))+
-    row('理论股数',d.nStrNeed+' × 0.1 mm',d.AcuMin.toFixed(2)+' mm² 下限')+
+    row('设计电流',_iDsg.toFixed(2)+' A','含 20% 裕量 · '+_sideTag)+
+    row('设计电流密度',_jDsg.toFixed(2)+' A/mm²','目标 '+d.Jtarget.toFixed(1))+
+    row('理论股数',d.nStrNeed+' × 0.1 mm',d.AcuMin.toFixed(2)+' mm² 下限 · 较严侧')+
     row('选用股数',d.nStr+' 股','理论下限 → 窗口取整')+
     row('成品束径',d.bundleOD.toFixed(2)+' mm','填充率 '+(d.litzFill*100).toFixed(0)+'%')+
     row('单匝节距',d.turnPitch.toFixed(2)+' mm',d.litzFit?'可紧密排布':'需多层/加大')+
@@ -6626,7 +6631,6 @@ function update(preserveResults){
     const showBoth=side==='both'||side==='compare';
     const Q=2*Math.PI*d.freq*(d.L*1e-6)/Math.max(d.Rcu*1e-3,1e-12);
     const iTx=d.workPoint.iTx, iRx=d.workPoint.iRx;
-    const jTx=iTx*d.I_MARGIN/Math.max(d.Acu,1e-9), jRx=iRx*d.I_MARGIN/Math.max(d.Acu,1e-9);
     const names={tx:'TX 发射线圈',rx:'RX 接收线圈',both:'TX / RX 组合',compare:'TX / RX 对比'};
     const cuMass=d.lenWire*d.Acu*1e-6*8960;
     $('sideTbl').innerHTML=
@@ -6634,7 +6638,6 @@ function update(preserveResults){
       row('自感 L',d.L.toFixed(2)+' µH')+
       row('品质因数',Q.toFixed(0),'Q = ωL/Rac')+
       row('工作电流',showBoth?iTx.toFixed(2)+' / '+iRx.toFixed(2)+' A':(side==='rx'?iRx:iTx).toFixed(2)+' A','RMS')+
-      row('工作电流密度',showBoth?jTx.toFixed(2)+' / '+jRx.toFixed(2)+' A/mm²':(side==='rx'?jRx:jTx).toFixed(2)+' A/mm²','含 20% 裕量')+
       row('平均匝长',d.lenTurn.toFixed(0)+' mm','用铜 '+cuMass.toFixed(2)+' kg');
     $('sideNote').textContent=(showBoth
       ? 'TX/RX 当前共用同一几何与线规，因此 L、Rac、Q 数值相同，差异只来自工作电流与电流密度。'
