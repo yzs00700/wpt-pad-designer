@@ -32,14 +32,21 @@
 - 单侧：中心线/箭头/亮点为 0；viewBox 不裁切。
 - 全量 **187 项 unittest** 通过；`wpt_ci.py` → `CI PASS`；`build_payload.py --check` OK。
 - 干净目录解压：`SHA256SUMS.txt` 1138 项全部匹配。
-- `verify_release.ps1 -Full`：真实 2D `43.2 s, L 72.6 µH / M 51.29 µH / k 0.7065`，`RELEASE SMOKE PASS`。
+- `verify_release.ps1 -Full`：真实 2D `45.2 s, L 72.6 µH / M 51.29 µH / k 0.7065`，`RELEASE SMOKE PASS`。
+
+## 4b. 启动图尾数重叠修复
+
+- 现象：原生启动图版本文字末尾“9”与旧“8”重叠。
+- 原因：重绘区域只到 x=415，旧“8”在 x=416–418 的像素未被覆盖。
+- 修复：重绘区域扩到 x=428，重新写入 `2026 R1.0.9`；重新嵌入 `WPT Pad.exe` 并重打包。
+- 新启动图 `brand/splash.png` 已随包；`brand/wpt_icon` 不变。
 
 ## 5. 发布
 
-- 发布包：`dist\WPT-Pad-V1.0.9-win64.zip`
-- SHA256：`36411fa37c27b6f20b8075c5926f74575b9fc806438dd78e449b9e694deca603`
-- 大小：17,241,667 B；zip 内 1139 个文件；`SHA256SUMS.txt` 覆盖 1138 个文件。
-- 桌面：`dist\WPT Pad` 已替换为 V1.0.9；旧版备份 `dist\WPT Pad V1.0-old-20261211c`；快捷方式 `WPT Pad 2026 R1.0.9.lnk`。
+- 发布包：`dist\WPT-Pad-V1.0.9-win64.zip`（启动图修正后重新打包）
+- SHA256：`ead49279f0f4d76bf2988531201cc3649e6a8ea46665a0cefbbf1b0901b29fc3`
+- 大小：17,240,258 B；zip 内 1139 个文件；`SHA256SUMS.txt` 覆盖 1138 个文件。
+- 桌面：`dist\WPT Pad` 已替换为 V1.0.9（含新 exe/启动图）；旧版备份 `dist\WPT Pad V1.0-old-20261211c`；快捷方式 `WPT Pad 2026 R1.0.9.lnk`。
 - 启动器 `--check` 正常识别 AEDT 2025 R2 / PyAEDT。
 
 ## 6. 边界
