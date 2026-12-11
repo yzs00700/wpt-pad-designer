@@ -147,12 +147,23 @@ class ShapeFieldRegressionTests(unittest.TestCase):
                   const disp = getComputedStyle(document.querySelector('#xsec ellipse.fieldline')).display;
                   const inside = ell.every(e => e.cx - e.rx >= vb.x - 0.5 && e.cx + e.rx <= vb.x + vb.width + 0.5 &&
                     e.cy - e.ry >= vb.y - 0.5 && e.cy + e.ry <= vb.y + vb.height + 0.5);
+                  const colorOf = (sel, prop) => {
+                    const e = document.querySelector(sel);
+                    return e ? getComputedStyle(e)[prop] : null;
+                  };
+                  const colors = [
+                    colorOf('#xsec ellipse.fieldline', 'stroke'),
+                    colorOf('#xsec path.cfline', 'stroke'),
+                    colorOf('#xsec path.cfarrow', 'fill'),
+                    colorOf('#xsec circle.cfdot', 'fill')
+                  ];
                   return {
                     field: WPTView.debugField(d),
                     ellCount: ell.length, leftCount: left.length, rightCount: right.length,
                     leftMaxEdge: Math.max(...left.map(e => e.cx + e.rx)),
                     rightMinEdge: Math.min(...right.map(e => e.cx - e.rx)),
                     center: cx0, display: disp, inside: inside,
+                    colors: colors, sameColor: colors.every(c => c && c === colors[0]),
                     cySpread: Math.max(...ell.map(e => e.cy)) - Math.min(...ell.map(e => e.cy)),
                     ryMin: Math.min(...ell.map(e => e.ry)),
                     cfline: document.querySelectorAll('#xsec path.cfline').length,
@@ -193,6 +204,8 @@ class ShapeFieldRegressionTests(unittest.TestCase):
         self.assertGreaterEqual(pair["ryMin"], (pair["gap"] / 2 + pair["stack"]) * 0.5, pair)
         self.assertNotEqual(pair["display"], "none", pair)
         self.assertTrue(pair["inside"], pair)
+        # 椭圆环、中心线、箭头、亮点必须是同一个颜色（CSS 不能强制分色）
+        self.assertTrue(pair["sameColor"], pair)
         # 配对：中心 6 根线、6 个箭头、每线 5 个亮点；单侧必须隐藏
         self.assertEqual(pair["cfline"], 6, pair)
         self.assertEqual(pair["cfarrow"], 6, pair)

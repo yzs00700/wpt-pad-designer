@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WPT Pad 2026 R1.0.8 · 无线充设计器</title>
+<title>WPT Pad 2026 R1.0.9 · 无线充设计器</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230A1628'/%3E%3Cpath d='M16 5c-6 0-11 5-11 11s5 11 11 11 11-5 11-11' fill='none' stroke='%2338BDF8' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M16 10.5c-3 0-5.5 2.5-5.5 5.5s2.5 5.5 5.5 5.5 5.5-2.5 5.5-5.5' fill='none' stroke='%237DD3FC' stroke-width='1.8'/%3E%3Cpath d='M17.5 5l-5 8h4l-2 7 6.5-9h-4l2-6z' fill='%2338BDF8'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -770,11 +770,11 @@ body.simLocked .side .sech:after{opacity:.85}
 .xview:not(.simulating) .fieldline{display:none}
 @keyframes fieldflow{to{stroke-dashoffset:-18}}
 /* 轴截面中心 6 根流动线：速度是旧效果的一半（3.6 s） */
-.cfline{fill:none;stroke:#7fe9ff;stroke-width:1.2;stroke-dasharray:5 7;
-  animation:cfflow 3.6s linear infinite;filter:drop-shadow(0 0 4px rgba(127,233,255,.6))}
+.cfline{fill:none;stroke-width:1.2;stroke-dasharray:5 7;
+  animation:cfflow 3.6s linear infinite;filter:drop-shadow(0 0 4px rgba(34,211,238,.55))}
 @keyframes cfflow{to{stroke-dashoffset:-12}}
-.cfarrow{fill:#7fe9ff}
-.cfdot{fill:#7fe9ff;filter:drop-shadow(0 0 4px rgba(127,233,255,.8))}
+.cfarrow{filter:drop-shadow(0 0 3px rgba(34,211,238,.45))}
+.cfdot{filter:drop-shadow(0 0 4px rgba(34,211,238,.8))}
 .xview:not(.simulating) .cfline,.xview:not(.simulating) .cfarrow,
 .xview:not(.simulating) .cfdot{display:none}
 body[data-theme="light"] .cfline,body[data-theme="light"] .cfdot{
@@ -853,7 +853,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <path d="M16 11c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
         <path d="M17.6 5.5l-5.2 8.3h4.1l-2.1 7.2 6.9-9.4h-4.1l2.4-6.1z" fill="currentColor"/>
       </svg>
-      <div class="tb-txt"><b>WPT Pad</b><span>无线充设计器 · 2026 R1.0.8</span></div>
+      <div class="tb-txt"><b>WPT Pad</b><span>无线充设计器 · 2026 R1.0.9</span></div>
     </div>
     <div class="tb-mid" id="tbMid"></div>
     <div class="tb-tools">
@@ -3115,8 +3115,8 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       var _fside = d.side || 'both';
       var _pair = _fside === 'both' || _fside === 'compare';
       var _light = document.body.dataset.theme === 'light';
-      var _ellipseCol = _light ? '#0e7490' : '#22d3ee';
-      var _centerCol = _light ? '#0e7490' : '#7fe9ff';
+      /* 椭圆环、中心 6 线、箭头、亮点统一用同一个颜色，不再分色 */
+      var _fieldCol = _light ? '#0e7490' : '#22d3ee';
       var _cy = _pair ? Y(0) : Y(_fside === 'rx' ? zRx : zTx);
       var _cx0 = X(0);
       var _loops = [], _k, _sgn;
@@ -3134,7 +3134,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           out += '<ellipse class="fieldline' + (_sgn < 0 ? ' rev' : '') + '" cx="' +
             (_cx0 + _sgn * _L.cx * sc).toFixed(1) + '" cy="' + _cy.toFixed(1) +
             '" rx="' + (_L.rx * sc).toFixed(1) + '" ry="' + (_L.ry * sc).toFixed(1) +
-            '" fill="none" stroke="' + _ellipseCol + '" stroke-width="1.2" stroke-dasharray="6 9" opacity="' +
+            '" fill="none" stroke="' + _fieldCol + '" stroke-width="1.2" stroke-dasharray="6 9" opacity="' +
             (0.5 - 0.055 * _k).toFixed(3) + '"/>';
         }
       }
@@ -3172,13 +3172,13 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           var _dy = Y(_top[1]) - Y(_prev[1]);
           var _deg = (Math.atan2(_dy, _dx) + Math.PI / 2) * 180 / Math.PI;
           out += '<path id="cf' + _i + '" class="cfline" d="' + _pts.join(' ') +
-            '" stroke="' + _centerCol + '"/>';
-          out += '<path class="cfarrow" d="M0,-7 L-3.4,1 L3.4,1 Z" fill="' + _centerCol +
+            '" stroke="' + _fieldCol + '"/>';
+          out += '<path class="cfarrow" d="M0,-7 L-3.4,1 L3.4,1 Z" fill="' + _fieldCol +
             '" transform="translate(' + X(_top[0]).toFixed(1) + ',' + Y(_top[1]).toFixed(1) +
             ') rotate(' + _deg.toFixed(2) + ')"/>';
           for (var _m = 0; _m < 5; _m++) {
             var _begin = _m === 4 ? '0s' : (-0.72 * (_m + 1)).toFixed(2) + 's';
-            out += '<circle class="cfdot" r="1.8" fill="' + _centerCol + '">' +
+            out += '<circle class="cfdot" r="1.8" fill="' + _fieldCol + '">' +
               '<animateMotion dur="3.6s" begin="' + _begin + '" repeatCount="indefinite">' +
               '<mpath href="#cf' + _i + '"/></animateMotion></circle>';
           }
@@ -9984,7 +9984,7 @@ ${mos.map(o=>`<tr><td>${esc(o.name)}</td><td>${esc(o.material||'—')}</td><td>$
  @media print{body{margin:14mm}}
 </style></head><body>
 <h1>${esc(name)} · ${sideName}参数报告</h1>
-<div class="meta">WPT Pad 2026 R1.0.8 · 无线充设计器 · 生成时间 ${now} · 结构：${combo}</div>
+<div class="meta">WPT Pad 2026 R1.0.9 · 无线充设计器 · 生成时间 ${now} · 结构：${combo}</div>
 ${vcBlock}
 <h2>1. 线圈几何</h2>
 <table>
@@ -10167,7 +10167,7 @@ ${th.image_url?`<div class="fig"><img src="${/^https?:/i.test(th.image_url)?th.i
   .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin:3mm 0}.kpi{padding:2.5mm;border:1px solid #d8e0e7;background:#fbfcfd}.kpi b{display:block;font:700 14pt Consolas,monospace;color:#10231b}.kpi span{font-size:7.5pt;color:#5d6b79}
   table{width:100%;border-collapse:collapse;font-size:8.5pt}th,td{text-align:left;padding:1.5mm 2mm;border-bottom:1px solid #dce3e9;vertical-align:top}th{background:#edf3f0;color:#30453b}.num{font-family:Consolas,monospace;white-space:nowrap}.small{font-size:7.7pt;color:#596777}.pics{display:grid;grid-template-columns:1fr 1fr;gap:2mm}.pics img{width:100%;height:68mm;object-fit:contain;border:1px solid #d8e0e7}.footer{margin-top:4mm;border-top:1px solid #d8e0e7;padding-top:2mm;font-size:7.5pt;color:#657386}
   </style></head><body>
-  <h1>${esc(name)} · 无线充电耦合器设计评审</h1><div class="meta">WPT·Pad 2026 R1.0.8 · ${now} · AEDT ${audit?'2025 R2严格网格':(fem3d?'2025 R2 3D':'未执行严格签核')} · 单位 mm / kHz / µH / A / W</div>
+  <h1>${esc(name)} · 无线充电耦合器设计评审</h1><div class="meta">WPT·Pad 2026 R1.0.9 · ${now} · AEDT ${audit?'2025 R2严格网格':(fem3d?'2025 R2 3D':'未执行严格签核')} · 单位 mm / kHz / µH / A / W</div>
   <div class="status ${!d.systemFeasible?'bad':(audit?'ok':(fem3d?'warn':'warn'))}"><b>${!d.systemFeasible?'结论：当前系统边界不可实现，禁止按当前工况签核。':(audit?'结论：Maxwell严格网格签核完成，仍需样机/热验证。':(fem3d?'结论：已完成 Maxwell 3D 电磁校核；工作点损耗、Icepak 与样机尚未闭环。':'结论：设计初选，尚未完成Maxwell工程签核。'))}</b><br>
   输出${d.P} W，电池${d.vbat.toFixed(0)} V，母线${d.vdc.toFixed(0)} V；TX/RX电流${d.workPoint.iTx.toFixed(1)}/${d.workPoint.iRx.toFixed(1)} A RMS，所需基波${d.vinRequired.toFixed(0)} V，可用${d.vinAvailable.toFixed(0)} V；${!d.systemFeasible?'母线电压或绕组窗口不足。':'输入边界通过初步可行性检查。'}</div>
   <div class="kpis">${kpi(d.P,'W','输出目标')}${kpi(d.vbat.toFixed(0),'V','电池')}${kpi(d.systemJ.toFixed(2),'A/mm²','系统电流密度')}${kpi(d.nStr,'股','Litz候选')}</div>
@@ -10320,12 +10320,12 @@ ul.limits{margin:2mm 0 0 5mm;padding:0;font-size:8.8pt;color:#5b6877;line-height
 </style></head><body>
 
 <div class="cover">
-  <div class="brandline">WPT PAD 2026 R1.0.8 · DETAILED ENGINEERING APPENDIX</div>
+  <div class="brandline">WPT PAD 2026 R1.0.9 · DETAILED ENGINEERING APPENDIX</div>
   <div>
     <h1>${esc(name)}</h1>
     <div class="csub">大功率无线充电线圈 · 磁板 · 铝板 设计计算报告</div>
     <div class="cgrid">
-      <div class="cbox"><div class="k">项目 / 版本</div><div class="v">${esc(name)} · 2026 R1.0.8</div></div>
+      <div class="cbox"><div class="k">项目 / 版本</div><div class="v">${esc(name)} · 2026 R1.0.9</div></div>
       <div class="cbox"><div class="k">生成时间</div><div class="v">${now}</div></div>
       <div class="cbox"><div class="k">额定功率 / 频率</div><div class="v">${d.P} W / ${(d.freq/1000).toFixed(0)} kHz</div></div>
       <div class="cbox"><div class="k">耦合系数 / 效率</div><div class="v">k ${vK.toFixed(3)} / ${d.etaCoil.toFixed(1)}%</div></div>
@@ -10333,7 +10333,7 @@ ul.limits{margin:2mm 0 0 5mm;padding:0;font-size:8.8pt;color:#5b6877;line-height
     ${systemVerdict}
     <div class="docmeta">文件类型：工程汇报 · 单位：mm / µH / W · 数据级别：${audit?'Maxwell严格网格审计':'解析初选'}${fem3d?' + Maxwell 3D':''}</div>
   </div>
-  <div class="cfoot"><span>WPT Pad 2026 R1.0.8 · 无线充设计器 · 自动生成</span><span>A4 · 建议打印比例 100% · 页边距 18 / 16 / 20 / 16 mm</span></div>
+  <div class="cfoot"><span>WPT Pad 2026 R1.0.9 · 无线充设计器 · 自动生成</span><span>A4 · 建议打印比例 100% · 页边距 18 / 16 / 20 / 16 mm</span></div>
 </div>
 <div class="pagebreak"></div>
 <div class="toc"><b>报告结构</b>
@@ -10478,7 +10478,7 @@ ${appendix}
 <tr><th>编制</th><td></td><th>审核</th><td></td><th>批准</th><td></td><th>日期</th><td></td></tr>
 </table></div>
 
-<div class="foot">本报告由 WPT Pad 2026 R1.0.8（无线充设计器）自动生成 · ${now} · 工程定型前请以 ANSYS Maxwell 三维仿真与样机实测为准。</div>
+<div class="foot">本报告由 WPT Pad 2026 R1.0.9（无线充设计器）自动生成 · ${now} · 工程定型前请以 ANSYS Maxwell 三维仿真与样机实测为准。</div>
 </body></html>`;
 }
 $('pdfBtn').addEventListener('click',()=>{

@@ -206,8 +206,8 @@
       var _fside = d.side || 'both';
       var _pair = _fside === 'both' || _fside === 'compare';
       var _light = document.body.dataset.theme === 'light';
-      var _ellipseCol = _light ? '#0e7490' : '#22d3ee';
-      var _centerCol = _light ? '#0e7490' : '#7fe9ff';
+      /* 椭圆环、中心 6 线、箭头、亮点统一用同一个颜色，不再分色 */
+      var _fieldCol = _light ? '#0e7490' : '#22d3ee';
       var _cy = _pair ? Y(0) : Y(_fside === 'rx' ? zRx : zTx);
       var _cx0 = X(0);
       var _loops = [], _k, _sgn;
@@ -225,7 +225,7 @@
           out += '<ellipse class="fieldline' + (_sgn < 0 ? ' rev' : '') + '" cx="' +
             (_cx0 + _sgn * _L.cx * sc).toFixed(1) + '" cy="' + _cy.toFixed(1) +
             '" rx="' + (_L.rx * sc).toFixed(1) + '" ry="' + (_L.ry * sc).toFixed(1) +
-            '" fill="none" stroke="' + _ellipseCol + '" stroke-width="1.2" stroke-dasharray="6 9" opacity="' +
+            '" fill="none" stroke="' + _fieldCol + '" stroke-width="1.2" stroke-dasharray="6 9" opacity="' +
             (0.5 - 0.055 * _k).toFixed(3) + '"/>';
         }
       }
@@ -263,13 +263,13 @@
           var _dy = Y(_top[1]) - Y(_prev[1]);
           var _deg = (Math.atan2(_dy, _dx) + Math.PI / 2) * 180 / Math.PI;
           out += '<path id="cf' + _i + '" class="cfline" d="' + _pts.join(' ') +
-            '" stroke="' + _centerCol + '"/>';
-          out += '<path class="cfarrow" d="M0,-7 L-3.4,1 L3.4,1 Z" fill="' + _centerCol +
+            '" stroke="' + _fieldCol + '"/>';
+          out += '<path class="cfarrow" d="M0,-7 L-3.4,1 L3.4,1 Z" fill="' + _fieldCol +
             '" transform="translate(' + X(_top[0]).toFixed(1) + ',' + Y(_top[1]).toFixed(1) +
             ') rotate(' + _deg.toFixed(2) + ')"/>';
           for (var _m = 0; _m < 5; _m++) {
             var _begin = _m === 4 ? '0s' : (-0.72 * (_m + 1)).toFixed(2) + 's';
-            out += '<circle class="cfdot" r="1.8" fill="' + _centerCol + '">' +
+            out += '<circle class="cfdot" r="1.8" fill="' + _fieldCol + '">' +
               '<animateMotion dur="3.6s" begin="' + _begin + '" repeatCount="indefinite">' +
               '<mpath href="#cf' + _i + '"/></animateMotion></circle>';
           }
