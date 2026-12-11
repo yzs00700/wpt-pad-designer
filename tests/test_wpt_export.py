@@ -101,6 +101,9 @@ class ExportTests(unittest.TestCase):
                 word_text = Path(path).read_text(encoding="utf-8", errors="replace")
                 self.assertIn("border-collapse:collapse", word_text)
                 self.assertIn("@page", word_text)
+                self.assertIn("WordSection1", word_text)
+                self.assertIn(".cover,.cgrid,.figrow", word_text)
+                self.assertIn("mso-paper-source", word_text)
             self.assertEqual([], errors)
             browser.close()
 

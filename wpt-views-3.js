@@ -61,6 +61,7 @@
     var WcoilIn = isRectShape ? (+d.geomLin || d.ID) : d.ID;
     var Wfer = isRectShape ? (+d.DferL || d.Dfer) : d.Dfer;
     var Walu = isRectShape ? (+d.DaluL || d.Dalu) : d.Dalu;
+    var Wtim = isRectShape ? (+d.timL || d.timD) : d.timD;
     var Whous = isRectShape ? (+d.DhousL || d.Dhous) : d.Dhous;
     /* 用实际容器像素做 viewBox，使 1 单位 = 1 屏幕像素 —— 文字随分割条不再缩放，恒定大小 */
     var W = Math.max(280, svg.clientWidth || 368);
@@ -148,7 +149,7 @@
           s += rect(-Walu / 2, Walu / 2, y[0], y[1], P.alu, P.aluLine, 0.5, 0.95, 'hatchAlu');
         } else if (k === 'tim') {
           if (d.ferOn === false || d.timOn === false) continue;
-          s += rect(-Wfer / 2, Wfer / 2, y[0], y[1], P.tim, P.aluLine, 0.4);
+          s += rect(-Wtim / 2, Wtim / 2, y[0], y[1], P.tim, P.aluLine, 0.4);
         } else if (k === 'fer') {
           if (d.ferOn === false) continue;
           s += rect(-Wfer / 2, Wfer / 2, y[0], y[1], P.fer, P.ferLine, 0.5, 0.95, 'hatchFer');
@@ -172,40 +173,6 @@
     }
 
     var out = '';
-    /* 磁场示意：轴截面磁力线——左右两个穿过线圈中心（轴）的闭合环，对应参考红线 */
-    if (window.WPT_FIELD !== false) {
-      var _fside = d.side || 'both', _fcols = [];
-      if (_fside !== 'rx') _fcols.push({ y: zTx, c: '#22d3ee' });
-      if (_fside !== 'tx') _fcols.push({ y: zRx, c: '#b98cff' });
-      var _cx0 = X(0);
-      /* 按 CAD 参考：每侧 4 个椭圆——不同心（偏心），内侧共用一条边（靠中间缺口），
-         向外等距放大，圆心随放大逐级外移；左右两组被中间缝隙分开、互不相交。 */
-      var _holeR = Math.max(4, (WcoilIn / 2) * sc);
-      var _coilHalf = Math.max(_holeR + 10, (Wcoil / 2) * sc);
-      var _segHalf = Math.max(8, (_coilHalf - _holeR) / 2);
-      var _maxVert = Math.max(14, H / 2 - 6);
-      /* 最内椭圆半宽 = 线圈半段宽 + 2px，保证单侧线圈在最小磁力线内；整体随线圈比例缩放 */
-      var _base = _segHalf + 2;
-      var _step = Math.max(2, _segHalf * 0.10);      /* 外侧间距较小 */
-      var _capW = Math.max(_base, (W / 2 - _holeR - 10) / 2);
-      var _din = Math.max(1, Math.min(0.7 * sc, _holeR / 6));  /* 内侧相邻椭圆小缝 0.5–1mm */
-      _fcols.forEach(function (fc) {
-        var _cy = Y(fc.y);
-        for (var sgn = -1; sgn <= 1; sgn += 2) {
-          for (var k = 0; k < 4; k++) {
-            var rx = Math.min(_base + k * _step, _capW);
-            var ry = Math.min(_maxVert, rx * 1.1);    /* 略高：高≈1.1×宽 */
-            /* 内侧边逐级向中心内移 k×0.7mm → 相邻椭圆内侧留小缝、互不相交 */
-            var xIn = sgn * (_holeR - k * _din);
-            var cx = xIn + sgn * rx;
-            var op = (0.66 - k * 0.09).toFixed(2);
-            out += '<ellipse class="fieldline" cx="' + (_cx0 + cx).toFixed(1) + '" cy="' + _cy.toFixed(1) +
-              '" rx="' + rx.toFixed(1) + '" ry="' + ry.toFixed(1) +
-              '" fill="none" stroke="' + fc.c + '" stroke-width="1.2" stroke-dasharray="4 6" opacity="' + op + '"/>';
-          }
-        }
-      });
-    }
     out += '<defs>' +
       '<pattern id="hatchAlu" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
       '<rect x="-10" y="-10" width="26" height="26" fill="' + P.alu + '"/>' +
@@ -220,6 +187,41 @@
       var rxcx = (d.dx || 0) * sc;
       var pivot = 'translate(' + rxcx.toFixed(1) + ',0) rotate(' + (-d.tilt).toFixed(3) + ' 0 ' + Y(gap / 2 + stack / 2).toFixed(1) + ')';
       out += '<g transform="' + pivot + '">' + drawPad('rx') + '</g>';
+    }
+
+    /* 磁场示意：配对时一对闭合磁力线跨越气隙、同时包住 TX 和 RX 两片。
+       轴截面表现为左右两组同心嵌套的竖长椭圆，分别套住左右线圈截面；
+       竖直半轴覆盖 gap/2+stack，水平半轴从内径到外径；单侧模式只围绕本侧。 */
+    if (window.WPT_FIELD !== false) {
+      var _fside = d.side || 'both';
+      var _pair = _fside === 'both' || _fside === 'compare';
+      var _col = (document.body.dataset.theme === 'light') ? '#0e7490' : '#22d3ee';
+      var _rIn = Math.max(4, (WcoilIn / 2) * sc);
+      var _rOut = Math.max(_rIn + 6, (Wcoil / 2 + 8) * sc);
+      var _mid = (_rIn + _rOut) / 2;
+      var _baseRx = Math.max(4, (_rOut - _rIn) / 2 + 2);
+      var _cy, _halfH;
+      if (_pair) {
+        _cy = Y(0);
+        _halfH = ((gap / 2) + stack + 8) * sc;
+      } else {
+        _cy = Y(_fside === 'rx' ? zRx : zTx);
+        _halfH = (stack + 8) * sc;
+      }
+      var _cx0 = X(0);
+      for (var _sgn = -1; _sgn <= 1; _sgn += 2) {
+        for (var _k = 0; _k < 5; _k++) {
+          /* 同心放大：相邻环留 10% 间距，左右两组不会跨过 x=0 相交 */
+          var _rx = _baseRx * (1 + 0.10 * _k);
+          var _ry = _halfH * (0.90 + 0.025 * _k);
+          var _ex = _sgn * _mid;
+          out += '<ellipse class="fieldline" cx="' + (_cx0 + _ex).toFixed(1) +
+            '" cy="' + _cy.toFixed(1) + '" rx="' + _rx.toFixed(1) +
+            '" ry="' + _ry.toFixed(1) + '" fill="none" stroke="' + _col +
+            '" stroke-width="1.2" stroke-dasharray="4 6" opacity="' +
+            (0.62 - _k * 0.07).toFixed(2) + '"/>';
+        }
+      }
     }
 
     if (VIEW.dims && pair) {
@@ -348,9 +350,10 @@
       }
       return '<circle cx="' + X(cmX).toFixed(1) + '" cy="' + Y(cmY).toFixed(1) + '" r="' + (size / 2 * sc).toFixed(1) + '" ' + attrs + '/>';
     }
-    function padPlateSvg(size, cmX, cmY, attrs) {
+    function padPlateSvg(size, cmX, cmY, attrs, sizeL) {
       if (d.ferShape === 'square') {
-        return rectSvg(cmX, cmY, size, size, Math.min(Math.max(0, d.ferR || 0), size / 2), attrs);
+        var w = Math.max(2, +size || 0), l = Math.max(w, +sizeL || w);
+        return rectSvg(cmX, cmY, l, w, Math.min(Math.max(0, d.ferR || 0), w / 2), attrs);
       }
       if (d.ferShape === 'round') {
         return '<circle cx="' + X(cmX).toFixed(1) + '" cy="' + Y(cmY).toFixed(1) + '" r="' + (size / 2 * sc).toFixed(1) + '" ' + attrs + '/>';
@@ -358,10 +361,10 @@
       return padSvg(size, cmX, cmY, attrs);
     }
     var out = '', Ro = d.OD / 2, Ri = d.ID / 2, i;
-    out += '<defs><clipPath id="clipTX">' + padPlateSvg(d.Dfer, 0, 0, '') + '</clipPath></defs>';
-    if(d.shellOn!==false) out += padPlateSvg(d.Dhous, 0, 0, 'fill="rgba(86,168,255,.045)" stroke="' + P.shellLine + '" stroke-width="1.1"');
+    out += '<defs><clipPath id="clipTX">' + padPlateSvg(d.Dfer, 0, 0, '', d.DferL || d.Dfer) + '</clipPath></defs>';
+    if(d.shellOn!==false) out += padPlateSvg(d.Dhous, 0, 0, 'fill="rgba(86,168,255,.045)" stroke="' + P.shellLine + '" stroke-width="1.1"', d.DhousL || d.Dhous);
     if(d.ferOn!==false){
-      out += padPlateSvg(d.Dfer, 0, 0, 'fill="none" stroke="' + P.ferLine + '" stroke-width="0.7" stroke-dasharray="3 3"');
+      out += padPlateSvg(d.Dfer, 0, 0, 'fill="none" stroke="' + P.ferLine + '" stroke-width="0.7" stroke-dasharray="3 3"', d.DferL || d.Dfer);
       var fL = d.DferL || d.Dfer, fW = d.Dfer;
       var nX = Math.max(1, Math.ceil(fL / Math.max(20, d.tile || 100)));
       var nZ = Math.max(1, Math.ceil(fW / Math.max(20, d.tile || 100)));
@@ -508,7 +511,7 @@
         drawSpiral(0, 0, P.coil, '');
       }
     }
-    if(d.shellOn!==false) out += padSvg(d.Dhous, rxX, rxY, 'fill="rgba(245,185,59,.055)" stroke="#f5b93b" stroke-width="1.1" stroke-dasharray="6 4"');
+    if(d.shellOn!==false) out += padPlateSvg(d.Dhous, rxX, rxY, 'fill="rgba(245,185,59,.055)" stroke="#f5b93b" stroke-width="1.1" stroke-dasharray="6 4"', d.DhousL || d.Dhous);
     if (nonRound) {
       var coilR = Math.min(d.geomWout * 0.12, d.geomWout / 2);
       out += rectSvg(rxX, rxY, d.geomLout, d.geomWout, coilR, 'fill="none" stroke="#f5b93b" stroke-width="0.55" stroke-opacity=".55" stroke-dasharray="3 3"');

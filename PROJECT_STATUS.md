@@ -311,6 +311,17 @@
 - 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `594c2aecfd4ee4dede773aa658f34ce56410faf3c9973d61350511e9c3e2741e`；解压到空目录后 `SHA256SUMS.txt` 21 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关；`verify_release.ps1 -Full` 自检通过。
 - 边界：打包 exe UI 已实测 2D 电磁 + 自动接续热 + 3D 单侧；热签核 `NOT_VERIFIED`、材料库 `PARTIAL` 不变；干净机/同事机测试未完成。
 
+## 2026-12-11 V1.0.7 矩形包络 / 标注 / 磁力线 / A09 / Word 修复发布
+
+**结论：V1.0.7 已构建并更新桌面。矩形线圈的磁板/绝缘/TIM/铝板/外壳按长×宽同步；3D 标注区分矩形与方形；配对磁力线改为跨气隙单组闭合环；A09 只在 Icepak 铝板温度存在时判定；Word/WPS 报告补 A4 页面与跨页控制。186 项测试通过，CI PASS。**
+
+- 发布包：`dist\WPT-Pad-V1.0.7-win64.zip`，SHA256 `765dd6d91e9e09a1c40a11842009cd15bd09f08b8ebb403e664e80d3285d60f3`，17,238,759 B，zip 内 1139 个文件；`SHA256SUMS.txt` 覆盖 1138 个文件。
+- 桌面版：`dist\WPT Pad\` 已更新为 V1.0.7；旧版备份 `dist\WPT Pad V1.0-old-20261211a`；快捷方式 `WPT Pad 2026 R1.0.7.lnk`；标题/顶栏/启动图 `2026 R1.0.7`。
+- 干净目录：1138 项哈希全部匹配；`verify_release.ps1 -Full` 通过：真实 2D `108.1 s, L 72.6 / M 51.29 / k 0.7065`，`RELEASE SMOKE PASS`。
+- 新增回归：`tests/test_wpt_shape_field_regression.py`（矩形包络、9 种标注、配对/单侧/对比磁力线）；`test_wpt_verdict_single_side.py` 改为无 Icepak 时 A09 `NOT_RUN`。
+- 修复记录：`WPT_Pad_V1.0.7修复记录_20261211.md`。
+- 边界：热签核 `NOT_VERIFIED`；阵列/DD/DDQ 仍锁定。
+
 ## 2026-12-10 V1.0.6 修复发布
 
 **结论：V1.0.6 已构建并更新桌面。原生启动图重做、3D 标注缩写、非最大化不再缩按钮、AEDT 未安装层报错修复、数据记忆自动保存并写入工程、Word 报告专用样式。184 项测试通过，CI PASS。**

@@ -275,6 +275,9 @@
     setFlow: setFlow,
     setField: setField,
     captureReport: captureReport,
+    /* 回归测试/诊断用：不画图，只返回布局参数 */
+    debugField: function (d) { return fieldLayout(d || VIEW.d); },
+    debugCompactLabel: function (d) { return compactLabel(d || VIEW.d); },
     resize: function () {
       resizeGL();
       /* 分割条/窗口变化时同步重绘 2D 截面，使 viewBox=像素、文字恒定不缩放 */

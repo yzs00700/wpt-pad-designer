@@ -140,32 +140,38 @@
     return circlePoly(Math.max(0.5, size / 2 - inset), 96);
   }
   function ddDelta(d) { return Math.max(0, (d.ddL || d.OD || 0) - (d.ddW || d.OD || 0)); }
+  function layerLongOf(d, size) {
+    /* size 是短边（圆形时为直径）；按所属层找长边。TIM 先匹配，避免 timD==Dfer 时误取磁板长边。 */
+    var w = +size || 0;
+    if (d.timD && Math.abs(w - d.timD) < 0.51 && d.timL) return +d.timL;
+    if (d.Dfer && Math.abs(w - d.Dfer) < 0.51) return +d.DferL || w;
+    if (d.Dalu && Math.abs(w - d.Dalu) < 0.51) return +d.DaluL || w;
+    if (d.Dhous && Math.abs(w - d.Dhous) < 0.51) return +d.DhousL || w;
+    /* 未知尺寸按线圈外形等比缩放 */
+    var bw = d.geomWout || d.OD || w, bl = d.geomLout || bw;
+    return Math.max(w, w * (bl / Math.max(bw, 1)));
+  }
   function rectPlateOf(d, size) {
-    /* 方形/矩形：按目标层的实际长×宽取外轮廓；未知尺寸按线圈外形等比缩放 */
-    var bw = d.geomWout || d.OD, bl = d.geomLout || bw;
-    if (d.Dfer && Math.abs(size - d.Dfer) < 0.51) { bw = d.Dfer; bl = d.DferL || bw; }
-    else if (d.Dalu && Math.abs(size - d.Dalu) < 0.51) { bw = d.Dalu; bl = d.DaluL || bw; }
-    else if (d.Dhous && Math.abs(size - d.Dhous) < 0.51) { bw = d.Dhous; bl = d.DhousL || bw; }
-    var s = size / Math.max(bw, 1);
-    return [Math.max(2, bl * s), Math.max(2, bw * s)];
+    return [layerLongOf(d, size), Math.max(2, +size || 0)];
   }
   function plateShapeOf(d) {
     if (d.ferShape === 'square') return 'square';
     if (d.ferShape === 'round') return 'round';
     return (d.shape === 'dd' || d.shape === 'rect' || d.shape === 'sq') ? 'square' : 'round';
   }
-  function outlineForD(d, size) {
+  function outlineForD(d, size, sizeL) {
     if (plateShapeOf(d) === 'square') {
-      var r = Math.min(Math.max(0, d.ferR || 0), size / 2);
-      return roundRectPath(size, size, r, 14);
+      var w = Math.max(2, +size || 0), l = Math.max(w, +sizeL || layerLongOf(d, w) || w);
+      var r = Math.min(Math.max(0, d.ferR || 0), w / 2);
+      return roundRectPath(l, w, r, 14);
     }
     return circlePoly(size / 2, 96);
   }
-  function outlineInsetD(d, size, inset) {
+  function outlineInsetD(d, size, inset, sizeL) {
     if (plateShapeOf(d) === 'square') {
-      var s = Math.max(2, size - 2 * inset);
-      var r = Math.min(Math.max(0, d.ferR || 0), s / 2);
-      return roundRectPath(s, s, r, 14);
+      var w = Math.max(2, (+size || 0) - 2 * inset), l = Math.max(w, (+sizeL || layerLongOf(d, size) || size) - 2 * inset);
+      var r = Math.min(Math.max(0, d.ferR || 0), w / 2);
+      return roundRectPath(l, w, r, 14);
     }
     return circlePoly(Math.max(0.5, size / 2 - inset), 96);
   }

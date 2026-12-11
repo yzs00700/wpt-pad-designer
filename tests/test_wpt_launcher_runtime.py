@@ -27,7 +27,7 @@ class SplashContentTests(unittest.TestCase):
 
     def test_version_sits_right_after_chinese_name(self):
         html = L._desktop_loading_html()
-        self.assertIn('<span class="ver">2026 R1.0.6</span>', html)
+        self.assertIn('<span class="ver">2026 R1.0.7</span>', html)
         cn = html.index('class="cn"')
         ver = html.index('class="ver"')
         sup = html.index('class="support"')

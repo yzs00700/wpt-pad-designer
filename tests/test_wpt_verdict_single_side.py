@@ -97,7 +97,8 @@ class SingleSideVerdictTests(unittest.TestCase):
         self.assertEqual(result["pillStatus"], "NOT_VERIFIED", result)
         self.assertNotIn("不合格", result["pillText"] or "", result)
 
-    def test_aluminum_installed_still_checks_surface_temperature(self):
+    def test_aluminum_installed_without_icepak_keeps_a09_not_run(self):
+        """装了铝板但没有 Icepak 温度场：A09 只能 NOT_RUN，解析温度不得判 FAIL。"""
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             page = browser.new_page()
@@ -110,16 +111,19 @@ class SingleSideVerdictTests(unittest.TestCase):
                   await loadProject(item.file);
                   await new Promise(r => setTimeout(r, 300));
                   const d = state.last || {};
-                  const rows = (state.vcRows || []).map(x => ({id: x.id, status: x.status}));
+                  const rows = (state.vcRows || []).map(x => ({id: x.id, status: x.status, val: x.val, ev: x.ev}));
                   const byId = {};
                   rows.forEach(x => { byId[x.id] = x; });
-                  return {aluMat: d.aluMat, aluOn: d.aluOn, peddy: d.Peddy, byId: byId};
+                  return {aluMat: d.aluMat, aluOn: d.aluOn, peddy: d.Peddy,
+                          thermal: !!state.thermal, byId: byId};
                 }"""
             )
             browser.close()
         if not result.get("aluOn"):
             self.skipTest("该种子工程未安装铝板")
-        self.assertNotEqual(result["byId"].get("A09", {}).get("status"), "NOT_RUN", result)
+        self.assertEqual(result["byId"].get("A09", {}).get("status"), "NOT_RUN", result)
+        if not result.get("thermal"):
+            self.assertIn("未跑温度场", result["byId"]["A09"].get("val", ""), result)
 
 
 if __name__ == "__main__":

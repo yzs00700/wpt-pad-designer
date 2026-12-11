@@ -209,7 +209,7 @@
     var nX = Math.max(1, Math.ceil(dirX / Math.max(20, d.tile || 100)));
     var nZ = Math.max(1, Math.ceil(dirZ / Math.max(20, d.tile || 100)));
     var sx = dirX / nX, sz = dirZ / nZ, g = Math.max(0.35, (d.gapTile || 0.1) * 4);
-    var clip = ensureCCW(outlineForD(d, d.Dfer));
+    var clip = ensureCCW(outlineForD(d, d.Dfer, d.DferL || d.Dfer));
     for (var i = 0; i < nX; i++) for (var j = 0; j < nZ; j++) {
       var x0 = -dirX / 2 + i * sx + g / 2, x1 = -dirX / 2 + (i + 1) * sx - g / 2;
       var z0 = -dirZ / 2 + j * sz + g / 2, z1 = -dirZ / 2 + (j + 1) * sz - g / 2;
@@ -268,9 +268,10 @@
       var mesh = meshes[k];
       mesh.k = k;
       if (k === 'shell') {
-        addPrism(mesh, outlineForD(d, d.Dhous), y0, y1, xf);
+        addPrism(mesh, outlineForD(d, d.Dhous, d.DhousL || d.Dhous), y0, y1, xf);
         var ry = isTX ? [y1 - 0.9, y1] : [y0, y0 + 0.9];
-        addRingPrism(mesh, outlineForD(d, d.Dhous), outlineInsetD(d, d.Dhous, 2.4), ry[0], ry[1], xf);
+        addRingPrism(mesh, outlineForD(d, d.Dhous, d.DhousL || d.Dhous),
+          outlineInsetD(d, d.Dhous, 2.4, d.DhousL || d.Dhous), ry[0], ry[1], xf);
       } else if (k === 'coil') {
         var qm = null;
         if (d.shape === 'dd' && (d.ddType || 'dd') === 'ddq') {
@@ -283,11 +284,11 @@
       } else if (k === 'fin') {
         buildFins(mesh, d, y0, y1, xf);
       } else if (k === 'ins') {
-        addPrism(mesh, outlineForD(d, d.Dfer), y0, y1, xf);
+        addPrism(mesh, outlineForD(d, d.Dfer, d.DferL || d.Dfer), y0, y1, xf);
       } else if (k === 'tim') {
-        addPrism(mesh, outlineForD(d, d.timD || d.Dfer), y0, y1, xf);
+        addPrism(mesh, outlineForD(d, d.timD || d.Dfer, d.timL || d.timD || d.Dfer), y0, y1, xf);
       } else if (k === 'alu') {
-        addPrism(mesh, outlineForD(d, d.Dalu), y0, y1, xf);
+        addPrism(mesh, outlineForD(d, d.Dalu, d.DaluL || d.Dalu), y0, y1, xf);
       }
       if (isTX && LABEL_KEYS.indexOf(k) >= 0) {
         if (k === 'fin' && d.aluType === 'heatsink') continue;  /* 散热筋属于散热器，不单独标注 */
@@ -309,7 +310,7 @@
   function buildScene(d) {
     var meshes = {}, labels = [];
     var side = d.side || 'both';
-    var off = Math.max(40, (d.Dhous || d.OD || 250) * 0.62);
+    var off = Math.max(40, Math.max(d.DhousL || 0, d.Dhous || 0, d.OD || 250) * 0.62);
     if (side === 'tx') {
       buildPad(meshes, d, 'tx', labels);
     } else if (side === 'rx') {

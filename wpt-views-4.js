@@ -80,8 +80,8 @@
 
   function ensureLightBufs() {
     if (GL.lightBase) return;
-    GL.lightBase = { pb: GL.gl.createBuffer(), nb: GL.gl.createBuffer(), col: [0.16, 0.80, 1.0], alpha: 0.72, mode: 'LINES', count: 0, glass: false };
-    GL.lightHead = { pb: GL.gl.createBuffer(), nb: GL.gl.createBuffer(), col: [0.90, 0.99, 1.0], alpha: 1.0, mode: 'LINES', count: 0, glass: false };
+    GL.lightBase = { pb: GL.gl.createBuffer(), nb: GL.gl.createBuffer(), col: [0.16, 0.80, 1.0], alpha: 0.38, mode: 'LINES', count: 0, glass: false };
+    GL.lightHead = { pb: GL.gl.createBuffer(), nb: GL.gl.createBuffer(), col: [0.90, 0.99, 1.0], alpha: 0.82, mode: 'LINES', count: 0, glass: false };
   }
   function updateLightBuf(buf, arr) {
     var gl = GL.gl;
@@ -98,7 +98,7 @@
     if (side === 'tx' || side === 'rx') return { base: base, head: head };
     var offs = [0];
     if (side === 'compare') {
-      var off = Math.max(40, (d.Dhous || d.OD || 250) * 0.62);
+      var off = Math.max(40, Math.max(d.DhousL || 0, d.Dhous || 0, d.OD || 250) * 0.62);
       offs = [-off, off];
     }
     var y0 = -d.gap / 2, y1 = d.gap / 2;
@@ -312,44 +312,75 @@
     ctx.fillText(text, bx + 6, y + 0.5);
     return pw;
   }
+  function coilShapeLabel(d) {
+    if (!d) return '';
+    if (d.shape === 'dd') return d.ddType === 'ddq' ? 'DDQ' : (d.ddType === 'bp' ? 'BP' : 'DD');
+    if (d.shape === 'circ') return '圆形';
+    var l = +d.geomLout || 0, w = +d.geomWout || 0;
+    if (l > 0 && w > 0) return Math.abs(l - w) <= 0.5 ? '方形' : '矩形';
+    return d.shape === 'sq' ? '方形' : '矩形';
+  }
+  function compactLabel(d) {
+    if (!d) return '';
+    var side = d.side || 'both';
+    var sideTxt = side === 'rx' ? 'RX' : (side === 'both' || side === 'compare' ? 'TX+RX' : 'TX');
+    return sideTxt + coilShapeLabel(d) + (side === 'compare' ? '对比' : '');
+  }
+  function fieldLayout(d) {
+    if (!d) return { groups: [], sx: 1, sz: 1, Rc: 1 };
+    var side = d.side || 'both';
+    var L = (d.shape === 'dd' ? (+d.ddL || d.OD) : ((d.shape === 'sq' || d.shape === 'rect') ? (+d.geomLout || d.OD) : d.OD)) / 2;
+    var W = (d.shape === 'dd' ? (+d.ddW || d.OD) : ((d.shape === 'sq' || d.shape === 'rect') ? (+d.geomWout || d.OD) : d.OD)) / 2;
+    var Rc = Math.max(1, Math.min(L, W));
+    var sx = Math.max(0.01, L / Rc), sz = Math.max(0.01, W / Rc);
+    var gap = Math.max(0, +d.gap || 0), stack = Math.max(0, +d.stack || 0);
+    var localSpan = Math.max(6, stack / 2 + 10);
+    if (side === 'compare') {
+      var off = Math.max(40, Math.max(d.DhousL || 0, d.Dhous || 0, d.OD || 250) * 0.62);
+      return { sx: sx, sz: sz, Rc: Rc, groups: [
+        { xc: -off, yc: -(gap / 2 + stack / 2), span: localSpan, baseR: Rc * 0.95 },
+        { xc: off, yc: (gap / 2 + stack / 2), span: localSpan, baseR: Rc * 0.95 }
+      ] };
+    }
+    if (side === 'tx' || side === 'rx') {
+      return { sx: sx, sz: sz, Rc: Rc, groups: [
+        { xc: 0, yc: (side === 'tx' ? -(gap / 2 + stack / 2) : (gap / 2 + stack / 2)), span: localSpan, baseR: Rc * 0.95 }
+      ] };
+    }
+    /* 配对：只有一组闭合环，圆心在气隙中点，竖直半轴覆盖 TX+RX 两片 */
+    return { sx: sx, sz: sz, Rc: Rc, groups: [
+      { xc: 0, yc: 0, span: gap / 2 + stack + 12, baseR: Rc * 1.02 }
+    ] };
+  }
   function drawField(ctx, cam, d) {
     if (!VIEW.field || !d) return;
     /* 磁力线特效只在仿真进行中显示 */
     var fx = el('simFx');
     if (!fx || !fx.classList.contains('on')) return;
-    var side = d.side || 'both';
-    var cols = [];
-    if (side !== 'rx') cols.push('#22d3ee');
-    if (side !== 'tx') cols.push('#b98cff');
-    var L = (d.shape === 'dd' ? (+d.ddL || d.OD) : ((d.shape === 'sq' || d.shape === 'rect') ? (+d.geomLout || d.OD) : d.OD)) / 2;
-    var W = (d.shape === 'dd' ? (+d.ddW || d.OD) : ((d.shape === 'sq' || d.shape === 'rect') ? (+d.geomWout || d.OD) : d.OD)) / 2;
-    var Rc = Math.min(L, W), coilH = Math.max(2, d.coilH || 4);
+    var cfg = fieldLayout(d), groups = cfg.groups;
+    if (!groups.length) return;
     var ph = VIEW.fieldPhase || 0, NL = 8, NS = 64;
-    var sx = L / Rc, sz = W / Rc;   /* 矩形/DD 按长宽做椭圆；圆/方形为 1 */
-    var rOff = Math.max(8, Math.min(14, Rc * 0.10));  /* 中心处相邻两线间距约 8–10mm */
-    /* 过轴的竖直平面内：从线圈中心附近向上鼓出再回落；8 条均分、等大 */
-    function loopPts(yc, baseR, span, phi) {
-      var pts = [];
-      for (var q = 0; q <= NS; q++) {
-        var th = Math.PI * 2 * q / NS, r = rOff + baseR * (1 - Math.cos(th));
-        pts.push([r * Math.cos(phi) * sx, yc + span * Math.sin(th), r * Math.sin(phi) * sz]);
+    var rOff = Math.max(8, Math.min(14, cfg.Rc * 0.10));
+    var col = (document.body.dataset.theme === 'light') ? '#0e7490' : '#22d3ee';
+    /* 单色一组：配对模式不再用青/紫两套独立闭环冒充 TX/RX 磁场 */
+    for (var c = 0; c < groups.length; c++) {
+      var g = groups[c];
+      function loopPts(phi) {
+        var pts = [];
+        for (var q = 0; q <= NS; q++) {
+          var th = Math.PI * 2 * q / NS, r = rOff + g.baseR * (1 - Math.cos(th));
+          pts.push([g.xc + r * Math.cos(phi) * cfg.sx, g.yc + g.span * Math.sin(th), r * Math.sin(phi) * cfg.sz]);
+        }
+        return pts;
       }
-      return pts;
-    }
-    var sideList = (side === 'tx') ? ['tx'] : (side === 'rx') ? ['rx'] : ['tx', 'rx'];
-    for (var c = 0; c < sideList.length; c++) {
-      var sd = sideList[c];
-      var yc = (sd === 'tx' ? -1 : 1) * (d.gap / 2);
-      var span = Rc * 1.05 + d.gap * 0.55 + 16;
-      var baseR = Rc * 1.05;
       ctx.save();
-      ctx.strokeStyle = cols[c]; ctx.lineWidth = 1.3;
-      ctx.shadowColor = cols[c]; ctx.shadowBlur = 10;
+      ctx.strokeStyle = col; ctx.lineWidth = 1.3;
+      ctx.shadowColor = col; ctx.shadowBlur = 8;
       for (var i = 0; i < NL; i++) {
         var phi = Math.PI * 2 * i / NL + 0.2;
-        var pts = loopPts(yc, baseR, span, phi), started = false;
-        ctx.setLineDash([5, 9]); ctx.lineDashOffset = -ph * 20 * (c ? -1 : 1);
-        ctx.globalAlpha = 0.55;
+        var pts = loopPts(phi), started = false;
+        ctx.setLineDash([5, 9]); ctx.lineDashOffset = -ph * 20;
+        ctx.globalAlpha = 0.52;
         ctx.beginPath();
         for (var q = 0; q < pts.length; q++) {
           var s = project(pts[q], cam.vp);
@@ -364,9 +395,9 @@
         var phi2 = Math.PI * 2 * i / NL + 0.2;
         var tp = (ph * 0.35 + i * 0.11) % 1;
         for (var m = 0; m < 3; m++) {
-          var th2 = Math.PI * 2 * ((tp + m / 3) % 1), r2 = rOff + baseR * (1 - Math.cos(th2));
-          var s2 = project([r2 * Math.cos(phi2) * sx, yc + span * Math.sin(th2), r2 * Math.sin(phi2) * sz], cam.vp);
-          if (s2) { ctx.beginPath(); ctx.arc(s2[0], s2[1], 2.0, 0, Math.PI * 2); ctx.fillStyle = cols[c]; ctx.fill(); }
+          var th2 = Math.PI * 2 * ((tp + m / 3) % 1), r2 = rOff + g.baseR * (1 - Math.cos(th2));
+          var s2 = project([g.xc + r2 * Math.cos(phi2) * cfg.sx, g.yc + g.span * Math.sin(th2), r2 * Math.sin(phi2) * cfg.sz], cam.vp);
+          if (s2) { ctx.beginPath(); ctx.arc(s2[0], s2[1], 1.8, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); }
         }
       }
       ctx.restore();
@@ -400,9 +431,7 @@
       /* 固定左中标注：名称左对齐、厚度右对齐；引线先水平直线、再斜线指向模型 */
       var items = [], titles = [];
       var _d = VIEW.d || {};
-      var shapeTxt = _d.shape === 'dd' ? (_d.ddType === 'ddq' ? 'DDQ' : (_d.ddType === 'bp' ? 'BP' : 'DD')) : (_d.shape === 'sq' || _d.shape === 'rect' ? '方形' : '圆形');
-      var sideTxt = _d.side === 'rx' ? 'RX' : (_d.side === 'both' ? 'TX+RX' : (_d.side === 'compare' ? 'TX+RX' : 'TX'));
-      var compact = sideTxt + shapeTxt + (_d.side === 'compare' ? '对比' : '');
+      var compact = compactLabel(_d);
       VIEW.labels.forEach(function (l) {
         var t = String(l.text || '');
         if (l.kind === 'title') {
@@ -481,7 +510,7 @@
       if (o0 && o1 && Math.hypot(o1[0] - o0[0], o1[1] - o0[1]) > 10) dimLine(ctx, o0, o1, 'δ ' + Math.hypot(d.dx, d.dy).toFixed(0) + ' mm', p.warn);
     }
     if (VIEW.ann && pair) {
-      var cxDir = d.Dhous * 0.43;
+      var cxDir = (d.DhousL || d.Dhous) * 0.43;
       var v0 = project([cxDir, -d.gap / 2, 0], cam.vp);
       var v1 = project([cxDir, d.gap / 2, 0], cam.vp);
       if (v0 && v1 && Math.hypot(v1[0] - v0[0], v1[1] - v0[1]) > 12) {
