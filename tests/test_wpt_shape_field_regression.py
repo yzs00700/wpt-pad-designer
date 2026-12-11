@@ -140,34 +140,49 @@ class ShapeFieldRegressionTests(unittest.TestCase):
                     cy: +e.getAttribute('cy'), ry: +e.getAttribute('ry')
                   }));
                   const svg = document.getElementById('xsec');
-                  const cx0 = svg.viewBox.baseVal.width / 2;
+                  const vb = svg.viewBox.baseVal;
+                  const cx0 = vb.width / 2;
                   const left = ell.filter(e => e.cx < cx0);
                   const right = ell.filter(e => e.cx > cx0);
                   const disp = getComputedStyle(document.querySelector('#xsec ellipse.fieldline')).display;
+                  const inside = ell.every(e => e.cx - e.rx >= vb.x - 0.5 && e.cx + e.rx <= vb.x + vb.width + 0.5 &&
+                    e.cy - e.ry >= vb.y - 0.5 && e.cy + e.ry <= vb.y + vb.height + 0.5);
                   return {
                     field: WPTView.debugField(d),
                     ellCount: ell.length, leftCount: left.length, rightCount: right.length,
                     leftMaxEdge: Math.max(...left.map(e => e.cx + e.rx)),
                     rightMinEdge: Math.min(...right.map(e => e.cx - e.rx)),
-                    center: cx0, display: disp,
+                    center: cx0, display: disp, inside: inside,
                     cySpread: Math.max(...ell.map(e => e.cy)) - Math.min(...ell.map(e => e.cy)),
                     ryMin: Math.min(...ell.map(e => e.ry)),
+                    cfline: document.querySelectorAll('#xsec path.cfline').length,
+                    cfarrow: document.querySelectorAll('#xsec path.cfarrow').length,
+                    cfdot: document.querySelectorAll('#xsec circle.cfdot').length,
                     gap: d.gap, stack: d.stack
                   };
                 }"""
             )
             page.evaluate("document.querySelector('#sideSel button[data-v=\"tx\"]').click()")
             page.wait_for_timeout(400)
-            tx = page.evaluate("() => ({field: WPTView.debugField(state.last), side: state.last.side})")
+            tx = page.evaluate("""() => ({
+              field: WPTView.debugField(state.last), side: state.last.side,
+              cfline: document.querySelectorAll('#xsec path.cfline').length,
+              cfarrow: document.querySelectorAll('#xsec path.cfarrow').length,
+              cfdot: document.querySelectorAll('#xsec circle.cfdot').length
+            })""")
             page.evaluate("document.querySelector('#sideSel button[data-v=\"compare\"]').click()")
             page.wait_for_timeout(400)
-            cmp_ = page.evaluate("() => ({field: WPTView.debugField(state.last), side: state.last.side})")
+            cmp_ = page.evaluate("""() => ({
+              field: WPTView.debugField(state.last), side: state.last.side,
+              cfline: document.querySelectorAll('#xsec path.cfline').length
+            })""")
             browser.close()
 
         self.assertEqual([], errors)
-        # 配对：3D 只有一组，圆心在气隙中点
-        self.assertEqual(len(pair["field"]["groups"]), 1, pair["field"])
-        self.assertEqual(pair["field"]["groups"][0]["yc"], 0, pair["field"])
+        # 3D 保持 V1.0.6 原效果：配对时 TX/RX 各一组，分别在本侧
+        self.assertEqual(len(pair["field"]["groups"]), 2, pair["field"])
+        self.assertLess(pair["field"]["groups"][0]["yc"], 0, pair["field"])
+        self.assertGreater(pair["field"]["groups"][1]["yc"], 0, pair["field"])
         # 轴截面左右各 5 个，两组不越过中心线相交
         self.assertEqual(pair["ellCount"], 10, pair)
         self.assertEqual(pair["leftCount"], 5, pair)
@@ -177,13 +192,22 @@ class ShapeFieldRegressionTests(unittest.TestCase):
         self.assertEqual(pair["cySpread"], 0, pair)
         self.assertGreaterEqual(pair["ryMin"], (pair["gap"] / 2 + pair["stack"]) * 0.5, pair)
         self.assertNotEqual(pair["display"], "none", pair)
-        # 单侧：只围绕 TX 自己
+        self.assertTrue(pair["inside"], pair)
+        # 配对：中心 6 根线、6 个箭头、每线 5 个亮点；单侧必须隐藏
+        self.assertEqual(pair["cfline"], 6, pair)
+        self.assertEqual(pair["cfarrow"], 6, pair)
+        self.assertEqual(pair["cfdot"], 30, pair)
+        # 单侧：只围绕 TX 自己，且不画中心线
         self.assertEqual(tx["side"], "tx")
         self.assertEqual(len(tx["field"]["groups"]), 1, tx)
         self.assertLess(tx["field"]["groups"][0]["yc"], 0, tx)
-        # 对比：TX/RX 各一组，分别在本侧
+        self.assertEqual(tx["cfline"], 0, tx)
+        self.assertEqual(tx["cfarrow"], 0, tx)
+        self.assertEqual(tx["cfdot"], 0, tx)
+        # 对比：TX/RX 各一组，分别在本侧；中心线仍显示
         self.assertEqual(cmp_["side"], "compare")
         self.assertEqual(len(cmp_["field"]["groups"]), 2, cmp_)
+        self.assertEqual(cmp_["cfline"], 6, cmp_)
         self.assertLess(cmp_["field"]["groups"][0]["yc"], 0, cmp_)
         self.assertGreater(cmp_["field"]["groups"][1]["yc"], 0, cmp_)
 

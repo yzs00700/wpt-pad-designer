@@ -73,7 +73,16 @@
     var zTx = pair ? -gap / 2 : stack / 2;
     var zRx = pair ? gap / 2 : -stack / 2;
     var minX = Math.min(-pad, d.dx - pad), maxX = Math.max(pad, d.dx + pad);
-    var cxMm = (minX + maxX) / 2, Wmm = maxX - minX + 18, Hmm = pair ? (2 * stack + gap + 10) : (stack + 10);
+    /* 磁场椭圆最长半轴可能超过叠层高度，viewBox 必须把它包进去，否则上下会被裁掉。 */
+    var _fieldRIn = Math.max(4, WcoilIn / 2);
+    var _fieldROut = Math.max(_fieldRIn + 6, Wcoil / 2 + 8);
+    var _fieldHalfH = pair ? (gap / 2 + stack + 4) : (stack + 4);
+    var _fieldOuterInner = Math.max(1, _fieldRIn - 8);
+    var _fieldOuterOuter = _fieldROut * (1 + 0.04 * 4 + 0.01 * 16);
+    var _fieldRyMax = Math.max(_fieldHalfH, 1.1 * Math.max(1, (_fieldOuterOuter - _fieldOuterInner) / 2));
+    var cxMm = (minX + maxX) / 2, Wmm = maxX - minX + 18;
+    var Hmm = pair ? Math.max(2 * stack + gap + 10, 2 * _fieldRyMax + 8)
+                   : Math.max(stack + 10, 2 * _fieldRyMax + 8);
     var sc = Math.min((W - 118) / Wmm, (H - 54) / Hmm);
     var cx = W / 2, cy = H / 2 - 2;
     function X(x) { return cx + (x - cxMm) * sc; }
@@ -189,37 +198,81 @@
       out += '<g transform="' + pivot + '">' + drawPad('rx') + '</g>';
     }
 
-    /* 磁场示意：配对时一对闭合磁力线跨越气隙、同时包住 TX 和 RX 两片。
-       轴截面表现为左右两组同心嵌套的竖长椭圆，分别套住左右线圈截面；
-       竖直半轴覆盖 gap/2+stack，水平半轴从内径到外径；单侧模式只围绕本侧。 */
+    /* 磁场示意（按 HANDOFF_FIELD_FX_20261211.md 定稿）：
+       每侧 5 个竖长椭圆：内侧边逐级内移 2 mm，外侧边按 1+0.04k+0.01k² 递增；
+       配对模式再画中心 6 根竖直流动线（中段 ±2/±6/±10 mm，端点外张到 WcoilIn/2），
+       单侧模式只画椭圆，不画中心线。 */
     if (window.WPT_FIELD !== false) {
       var _fside = d.side || 'both';
       var _pair = _fside === 'both' || _fside === 'compare';
-      var _col = (document.body.dataset.theme === 'light') ? '#0e7490' : '#22d3ee';
-      var _rIn = Math.max(4, (WcoilIn / 2) * sc);
-      var _rOut = Math.max(_rIn + 6, (Wcoil / 2 + 8) * sc);
-      var _mid = (_rIn + _rOut) / 2;
-      var _baseRx = Math.max(4, (_rOut - _rIn) / 2 + 2);
-      var _cy, _halfH;
-      if (_pair) {
-        _cy = Y(0);
-        _halfH = ((gap / 2) + stack + 8) * sc;
-      } else {
-        _cy = Y(_fside === 'rx' ? zRx : zTx);
-        _halfH = (stack + 8) * sc;
-      }
+      var _light = document.body.dataset.theme === 'light';
+      var _ellipseCol = _light ? '#0e7490' : '#22d3ee';
+      var _centerCol = _light ? '#0e7490' : '#7fe9ff';
+      var _cy = _pair ? Y(0) : Y(_fside === 'rx' ? zRx : zTx);
       var _cx0 = X(0);
-      for (var _sgn = -1; _sgn <= 1; _sgn += 2) {
-        for (var _k = 0; _k < 5; _k++) {
-          /* 同心放大：相邻环留 10% 间距，左右两组不会跨过 x=0 相交 */
-          var _rx = _baseRx * (1 + 0.10 * _k);
-          var _ry = _halfH * (0.90 + 0.025 * _k);
-          var _ex = _sgn * _mid;
-          out += '<ellipse class="fieldline" cx="' + (_cx0 + _ex).toFixed(1) +
-            '" cy="' + _cy.toFixed(1) + '" rx="' + _rx.toFixed(1) +
-            '" ry="' + _ry.toFixed(1) + '" fill="none" stroke="' + _col +
-            '" stroke-width="1.2" stroke-dasharray="4 6" opacity="' +
-            (0.62 - _k * 0.07).toFixed(2) + '"/>';
+      var _loops = [], _k, _sgn;
+      for (_k = 0; _k < 5; _k++) {
+        var _inner = Math.max(1, _fieldRIn - _k * 2);
+        var _outer = _fieldROut * (1 + 0.04 * _k + 0.01 * _k * _k);
+        var _rx = Math.max(1, (_outer - _inner) / 2);
+        var _cx = (_outer + _inner) / 2;
+        var _ry = Math.max(_fieldHalfH, 1.1 * _rx);
+        _loops.push({ rx: _rx, cx: _cx, ry: _ry, k: _k });
+      }
+      for (_sgn = -1; _sgn <= 1; _sgn += 2) {
+        for (_k = 0; _k < 5; _k++) {
+          var _L = _loops[_k];
+          out += '<ellipse class="fieldline' + (_sgn < 0 ? ' rev' : '') + '" cx="' +
+            (_cx0 + _sgn * _L.cx * sc).toFixed(1) + '" cy="' + _cy.toFixed(1) +
+            '" rx="' + (_L.rx * sc).toFixed(1) + '" ry="' + (_L.ry * sc).toFixed(1) +
+            '" fill="none" stroke="' + _ellipseCol + '" stroke-width="1.2" stroke-dasharray="6 9" opacity="' +
+            (0.5 - 0.055 * _k).toFixed(3) + '"/>';
+        }
+      }
+      if (_pair) {
+        var _waist = 4;                       /* 正式值：中段等间距 4 mm */
+        var _end = Math.max(6, WcoilIn / 2);  /* 正式值：端点外张到线圈内缘 */
+        var _xs = _end * 0.65;
+        var _m1 = 0.5 * _waist, _m2 = 1.5 * _waist, _m3 = 2.5 * _waist;
+        var _specs = [
+          { x: -_end, arc: true, sag: _end - _m3 },
+          { x: -_xs, arc: true, sag: _xs - _m2 },
+          { x: -_m1, arc: false },
+          { x: _m1, arc: false },
+          { x: _xs, arc: true, sag: _xs - _m2 },
+          { x: _end, arc: true, sag: _end - _m3 }
+        ];
+        var _ryMax = _loops[4].ry;
+        for (var _i = 0; _i < _specs.length; _i++) {
+          var _sp = _specs[_i];
+          var _ctrl = _sp.arc ? _sp.x - 2 * (_sp.x < 0 ? -1 : 1) * _sp.sag : _sp.x;
+          var _pts = [];
+          var _ptAt = function (t) {
+            var z = -_ryMax + 2 * _ryMax * t;
+            var x = _sp.arc
+              ? _sp.x * (1 - t) * (1 - t) + _ctrl * 2 * (1 - t) * t + _sp.x * t * t
+              : _sp.x;
+            return [x, z];
+          };
+          for (var _q = 0; _q <= 60; _q++) {
+            var _p = _ptAt(_q / 60);
+            _pts.push((_q ? 'L' : 'M') + X(_p[0]).toFixed(1) + ' ' + Y(_p[1]).toFixed(1));
+          }
+          var _top = _ptAt(1), _prev = _ptAt(0.96);
+          var _dx = X(_top[0]) - X(_prev[0]);
+          var _dy = Y(_top[1]) - Y(_prev[1]);
+          var _deg = (Math.atan2(_dy, _dx) + Math.PI / 2) * 180 / Math.PI;
+          out += '<path id="cf' + _i + '" class="cfline" d="' + _pts.join(' ') +
+            '" stroke="' + _centerCol + '"/>';
+          out += '<path class="cfarrow" d="M0,-7 L-3.4,1 L3.4,1 Z" fill="' + _centerCol +
+            '" transform="translate(' + X(_top[0]).toFixed(1) + ',' + Y(_top[1]).toFixed(1) +
+            ') rotate(' + _deg.toFixed(2) + ')"/>';
+          for (var _m = 0; _m < 5; _m++) {
+            var _begin = _m === 4 ? '0s' : (-0.72 * (_m + 1)).toFixed(2) + 's';
+            out += '<circle class="cfdot" r="1.8" fill="' + _centerCol + '">' +
+              '<animateMotion dur="3.6s" begin="' + _begin + '" repeatCount="indefinite">' +
+              '<mpath href="#cf' + _i + '"/></animateMotion></circle>';
+          }
         }
       }
     }
@@ -279,8 +332,7 @@
         out += svgArrow(X(0), Y(0), X(d.dx), Y(0), cOff);
         out += svgText(X(d.dx / 2), Y(0) - 7, 'δx ' + fmt(d.dx, 0) + ' mm', 'middle', 9, cOff);
       }
-      out += svgText(X(0), 15, pair ? ('上：RX 接收板（镜像）' + (d.shape === 'dd' ? ' · 短边剖切示意' : '')) : (d.side === 'rx' ? 'RX 单侧 · 线圈剖面' : 'TX 单侧 · 线圈剖面'), 'middle', 9, P.tx2);
-      out += svgText(X(0), 28, '截面：' + (d.shape === 'dd' ? '短边方向' : 'X–Z 平面'), 'middle', 9, P.tx2);
+      /* 标题已在面板头部显示，截面内不再重复“上：RX 接收板 / 截面：X–Z 平面”。 */
       if (pair && Math.abs(d.dy) > 0.05) out += svgText(8, 14, 'Y 向偏心 ' + fmt(d.dy, 0) + ' mm（垂直纸面）', 'start', 9.5, P.warn);
       if (pair && d.tilt > 0.01) {
         out += line(d.dx - pad, gap / 2, d.dx + pad, gap / 2, '#a08a55', 0.6, '4 3');

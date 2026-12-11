@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>WPT 轴截面 · 电磁场分布特效预览</title>
+<style>
+  :root{
+    --bg:#0b1218; --panel:#111c25; --line:#1e2f3c; --tx:#22d3ee; --rx:#b98cff;
+    --coil:#e08a2e; --coil2:#f7b267; --fer:#41535c; --alu:#8fa9c4; --tim:#c9d6e2;
+    --ins:#e6edf3; --shell:#93a7b8; --text:#cfe3ee; --muted:#7c94a6;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:radial-gradient(1200px 700px at 50% 35%,#10202c,#070c11 70%);color:var(--text);
+    font-family:"Microsoft YaHei",system-ui,-apple-system,Segoe UI,sans-serif}
+  .wrap{height:100%;display:flex;flex-direction:column}
+  .bar{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line);background:rgba(17,28,37,.85)}
+  .bar b{font-size:14px;letter-spacing:.5px}
+  .bar .hint{font-size:11px;color:var(--muted)}
+  .bar .sp{flex:1}
+  .bar button{background:#16242e;color:var(--text);border:1px solid #2a4050;border-radius:7px;padding:5px 11px;font-size:11.5px;cursor:pointer}
+  .bar button:hover{border-color:var(--tx);color:var(--tx)}
+  .bar .sl{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+  .bar .sl input{width:96px;accent-color:#22d3ee}
+  .bar .sl b{color:var(--tx);font-weight:600;min-width:18px;text-align:right}
+  canvas{flex:1;width:100%;display:block}
+  .legend{position:absolute;left:16px;bottom:14px;display:flex;gap:16px;font-size:11px;color:var(--muted)}
+  .legend i{display:inline-block;width:14px;height:0;border-top:2px dashed var(--tx);vertical-align:2px;margin-right:5px}
+  .legend .m i{border-color:var(--rx)}
+  .legend .e i{border:0;width:8px;height:8px;border-radius:50%;background:var(--tx);display:inline-block;margin-right:5px;vertical-align:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <b>轴截面 X–Z · 电磁场分布（动态示意）</b>
+    <span class="hint">TX 在下方 → 磁力线穿出 → 跨越气隙 → 进入 RX → 外侧返回</span>
+    <span class="sp"></span>
+    <label class="sl">中段间距 <input id="gapR" type="range" min="2" max="8" step="0.5" value="4"><b id="gapV">4</b> mm</label>
+    <label class="sl">端点外张 <input id="bowR" type="range" min="24" max="42" step="1" value="34"><b id="bowV">34</b> mm</label>
+    <button id="pause">暂停</button>
+    <button id="speed">速度 ×1</button>
+  </div>
+  <canvas id="c"></canvas>
+  <div class="legend">
+    <span><i></i>TX 磁场</span>
+    <span class="m"><i></i>RX 磁场</span>
+    <span class="e"><i></i>流动方向</span>
+  </div>
+</div>
+<script>
+(function(){
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  const pauseBtn = document.getElementById('pause'), speedBtn = document.getElementById('speed');
+
+  /* ---- 几何（mm，与设计器一致） ---- */
+  const GAP = 30, STACK = 15.3;
+  const OD = 250, ID = 67.9;
+  const DFER = 303, DALU = 291;
+  const COIL_H = 4, INS = 0.1, FER = 5, TIM = 0.2, ALU = 3;
+  const SHELL = 3;
+
+  let W = 0, H = 0, DPR = 1, sx = 1, sy = 1, ox = 0, oz = 0;
+  let phase = 0, paused = false, speed = 1;
+
+  function resize(){
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const worldW = DALU + 80, worldH = GAP + STACK * 2 + 110;
+    sx = (W * 0.82) / worldW;
+    sy = (H * 0.72) / worldH;
+    const s = Math.min(sx, sy);
+    sx = sy = s;
+    ox = W / 2; oz = H / 2;
+  }
+
+  function X(mm){ return ox + mm * sx; }
+  function Z(mm){ return oz - mm * sy; }   /* z 向上为正 */
+
+  function plate(side){
+    /* side: 'tx' 下方, 'rx' 上方；每层按实际厚度从面向气隙的一侧向外堆叠 */
+    const dir = side === 'tx' ? -1 : 1;     /* tx 向下堆，rx 向上堆 */
+    let z = dir * (GAP / 2);
+    const layers = [
+      {t: COIL_H, w: OD,      c: '#e08a2e', edge:'#7a4a16', label:'线圈'},
+      {t: INS,    w: DFER,    c: '#e6edf3', edge:'#b9c6d2'},
+      {t: FER,    w: DFER,    c: '#41535c', edge:'#141d24'},
+      {t: TIM,    w: DALU,    c: '#c9d6e2', edge:'#8fa0ad'},
+      {t: ALU,    w: DALU,    c: '#8fa9c4', edge:'#4c6076'}
+    ];
+    for (const L of layers){
+      const z0 = z, z1 = z + dir * L.t;
+      const top = Math.min(Z(z0), Z(z1)), bot = Math.max(Z(z0), Z(z1));
+      const half = L.w / 2;
+      if (L.label === '线圈'){
+        /* 线圈中间空心：左右两段 */
+        const inHalf = ID / 2;
+        drawRect(-half, -inHalf, top, bot, L.c, L.edge, 0.9);
+        drawRect( inHalf,  half, top, bot, L.c, L.edge, 0.9);
+        /* 匝线 */
+        const pitch = 1.6;
+        for (let x = -half + 1; x < -inHalf; x += pitch){
+          ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 0.8;
+          ctx.beginPath(); ctx.moveTo(X(x), top); ctx.lineTo(X(x), bot); ctx.stroke();
+        }
+        for (let x = inHalf + 1; x < half; x += pitch){
+          ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 0.8;
+          ctx.beginPath(); ctx.moveTo(X(x), top); ctx.lineTo(X(x), bot); ctx.stroke();
+        }
+      } else {
+        drawRect(-half, half, top, bot, L.c, L.edge, 0.8);
+      }
+      z = z1;
+    }
+    /* 外壳侧壁（示意） */
+    const pad = DFER / 2 + 10, ys = side === 'tx' ? [Z(-GAP/2), Z(-GAP/2 - STACK)] : [Z(GAP/2 + STACK), Z(GAP/2)];
+    ctx.fillStyle = 'rgba(147,167,184,.32)'; ctx.strokeStyle = 'rgba(147,167,184,.65)'; ctx.lineWidth = 0.8;
+    ctx.fillRect(X(-pad), Math.min(...ys), 3, Math.abs(ys[1]-ys[0]));
+    ctx.strokeRect(X(-pad), Math.min(...ys), 3, Math.abs(ys[1]-ys[0]));
+    ctx.fillRect(X(pad)-3, Math.min(...ys), 3, Math.abs(ys[1]-ys[0]));
+    ctx.strokeRect(X(pad)-3, Math.min(...ys), 3, Math.abs(ys[1]-ys[0]));
+  }
+
+  function drawRect(x0, x1, top, bot, fill, edge, lw){
+    ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.rect(X(x0), top, X(x1)-X(x0), bot-top); ctx.fill(); ctx.stroke();
+  }
+
+  /* ---- 磁力线：每侧 5 个竖长椭圆 ----
+     内侧边逐级向内移 2 mm（相邻内侧等小间距）；
+     外侧边按 1+0.04k+0.01k² 递增（越外侧间距越大）；
+     椭圆互相嵌套、不相交；长轴竖直（ry ≈ 1.1 rx）。 */
+  const LOOPS = [];
+  (function buildLoops(){
+    const rIn = ID / 2, rOut = OD / 2 + 8;
+    const halfH = GAP / 2 + STACK + 4;
+    const dIn = 2;                              /* 内侧等小间距 2 mm */
+    for (let k = 0; k < 5; k++){
+      const inner = rIn - k * dIn;              /* 内缘逐级向内 */
+      const outer = rOut * (1 + 0.04 * k + 0.01 * k * k);  /* 外缘按比例增大 */
+      const rx = (outer - inner) / 2;
+      const cx = (outer + inner) / 2;
+      const ry = Math.max(halfH, rx * 1.1);     /* 长轴竖直 */
+      LOOPS.push({cx, rx, ry, k});
+    }
+  })();
+
+  function loopPoint(L, sgn, t){
+    /* 两侧都用同一参数方向：左组看起来逆时针、右组顺时针（镜像） */
+    const tt = -t;
+    return [sgn * (L.cx + L.rx * Math.cos(tt)), L.ry * Math.sin(tt)];
+  }
+
+  function drawLoop(L, sgn, color){
+    const N = 180;
+    ctx.beginPath();
+    for (let i = 0; i <= N; i++){
+      const t = Math.PI * 2 * i / N;
+      const p = loopPoint(L, sgn, t);
+      const x = X(p[0]), y = Z(p[1]);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.strokeStyle = color; ctx.lineWidth = 1.25; ctx.globalAlpha = 0.5 - L.k * 0.055;
+    ctx.setLineDash([6, 9]);
+    ctx.lineDashOffset = (sgn > 0 ? -1 : 1) * (phase * 26);
+    ctx.shadowColor = color; ctx.shadowBlur = 8;
+    ctx.stroke();
+    ctx.setLineDash([]); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  }
+
+  /* ---- 正中心 6 根竖直流动线 ----
+     中间 2 根直线；每侧 2 根圆弧：中段收向中心、上下两端外张（贴线圈内缘）。
+     长度 = 最大椭圆长轴（2 × ry）；最外弧半径约为第二弧的一半。 */
+  let waistMM = 4;    /* 中段相邻线间距（等间距） */
+  let endMM = 34;     /* 最外弧端部外张位置 */
+  function centerSpecs(){
+    const w = waistMM, xo = endMM, xs = endMM * 0.65;
+    const m1 = 0.5 * w, m2 = 1.5 * w, m3 = 2.5 * w;  /* 中段等间距位置 */
+    return [
+      { x: -xo, arc: true,  sag: xo - m3 },
+      { x: -xs, arc: true,  sag: xs - m2 },
+      { x: -m1, arc: false },
+      { x:  m1, arc: false },
+      { x:  xs, arc: true,  sag: xs - m2 },
+      { x:  xo, arc: true,  sag: xo - m3 }
+    ];
+  }
+  function drawCenterFlow(){
+    const ryMax = LOOPS[LOOPS.length - 1].ry;      /* 最大椭圆的半长轴 */
+    const specs = centerSpecs();
+    const col = '#7fe9ff';
+    for (const sp of specs){
+      const z0 = -ryMax, z1 = ryMax;               /* 高度与最大椭圆长轴一致 */
+      /* 弧中点向中心收 sag，圆心在外侧 */
+      const ctrlX = sp.arc ? sp.x - 2 * Math.sign(sp.x) * sp.sag : sp.x;
+      const at = t => {
+        const z = z0 + (z1 - z0) * t;
+        const x = sp.arc
+          ? sp.x * (1 - t) * (1 - t) + ctrlX * 2 * (1 - t) * t + sp.x * t * t
+          : sp.x;
+        return [x, z];
+      };
+      ctx.save();
+      ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.78;
+      ctx.setLineDash([5, 7]); ctx.lineDashOffset = -phase * 15;
+      ctx.shadowColor = col; ctx.shadowBlur = 9;
+      ctx.beginPath();
+      const N = 60;
+      for (let i = 0; i <= N; i++){
+        const p = at(i / N);
+        i ? ctx.lineTo(X(p[0]), Z(p[1])) : ctx.moveTo(X(p[0]), Z(p[1]));
+      }
+      ctx.stroke();
+      ctx.setLineDash([]); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+
+      /* 向上流动的亮点（流速减半） */
+      for (let m = 0; m < 5; m++){
+        const t = (phase * 0.45 + m / 5) % 1;
+        const p = at(t);
+        ctx.beginPath(); ctx.arc(X(p[0]), Z(p[1]), 1.8, 0, Math.PI * 2);
+        ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 10;
+        ctx.fill(); ctx.shadowBlur = 0;
+      }
+      /* 顶部箭头：沿曲线切线方向（圆弧顶端向外倾斜） */
+      const top = at(1), prev = at(0.96);
+      const px = X(top[0]), py = Z(top[1]);
+      const dx = px - X(prev[0]), dy = py - Z(prev[1]);
+      const ang = Math.atan2(dy, dx) + Math.PI / 2;
+      ctx.fillStyle = col;
+      ctx.save();
+      ctx.translate(px, py); ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.moveTo(0, -7);
+      ctx.lineTo(-3.4, 1);
+      ctx.lineTo(3.4, 1);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.restore();
+    }
+  }
+
+  function arrowAt(L, sgn, t, color){
+    const p = loopPoint(L, sgn, t);
+    const q = loopPoint(L, sgn, t + (sgn > 0 ? -0.035 : 0.035));
+    const x1 = X(p[0]), y1 = Z(p[1]), x2 = X(q[0]), y2 = Z(q[1]);
+    const a = Math.atan2(y2 - y1, x2 - x1), r = 5;
+    ctx.fillStyle = color; ctx.globalAlpha = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - r * Math.cos(a - 0.42), y2 - r * Math.sin(a - 0.42));
+    ctx.lineTo(x2 - r * Math.cos(a + 0.42), y2 - r * Math.sin(a + 0.42));
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function dotAt(L, sgn, t, color, rad){
+    const p = loopPoint(L, sgn, t);
+    const x = X(p[0]), y = Z(p[1]);
+    ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2);
+    ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 12; ctx.fill(); ctx.shadowBlur = 0;
+  }
+
+  function animate(){
+    ctx.clearRect(0, 0, W, H);
+
+    /* 网格 */
+    ctx.strokeStyle = 'rgba(60,90,110,.10)'; ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 40){ ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 40){ ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    /* 中轴 */
+    ctx.strokeStyle = 'rgba(120,150,170,.28)'; ctx.setLineDash([4, 8]);
+    ctx.beginPath(); ctx.moveTo(X(0), Z(GAP/2 + STACK + 30)); ctx.lineTo(X(0), Z(-GAP/2 - STACK - 30)); ctx.stroke();
+    ctx.setLineDash([]);
+
+    plate('tx'); plate('rx');
+
+    /* 气隙标注 */
+    const gx = X(OD/2 + 26);
+    ctx.strokeStyle = 'rgba(34,211,238,.75)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(gx, Z(GAP/2)); ctx.lineTo(gx, Z(-GAP/2)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(gx-4, Z(GAP/2)); ctx.lineTo(gx+4, Z(GAP/2)); ctx.moveTo(gx-4, Z(-GAP/2)); ctx.lineTo(gx+4, Z(-GAP/2)); ctx.stroke();
+    ctx.fillStyle = 'rgba(34,211,238,.9)'; ctx.font = '11px ui-monospace,Consolas,monospace';
+    ctx.fillText('气隙 ' + GAP + ' mm', gx + 8, Z(0) + 4);
+    ctx.fillText('TX → RX', gx + 8, Z(0) + 20);
+
+    /* 磁力线 */
+    const txCol = '#22d3ee', rxCol = '#b98cff';
+    for (const L of LOOPS){
+      for (const sgn of [-1, 1]){
+        drawLoop(L, sgn, txCol);
+        /* 流动亮点：沿环运动，内缘向上、外缘向下 */
+        for (let m = 0; m < 4; m++){
+          const t = (phase * 0.9 + m / 4 + L.k * 0.13) % 1 * Math.PI * 2;
+          dotAt(L, sgn, t, m % 2 ? rxCol : txCol, 2.2);
+        }
+        /* 固定箭头，标方向 */
+        arrowAt(L, sgn, Math.PI * 0.92, txCol);
+        arrowAt(L, sgn, Math.PI * 1.08, txCol);
+        arrowAt(L, sgn, Math.PI * 1.92, rxCol);
+        arrowAt(L, sgn, Math.PI * 2.08, rxCol);
+      }
+    }
+
+    /* 正中心 4 根竖直流动线 */
+    drawCenterFlow();
+
+    /* 中心场强提示 */
+    const cx = X(0), cy = Z(0);
+    const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 46);
+    g.addColorStop(0, 'rgba(34,211,238,.22)'); g.addColorStop(1, 'rgba(34,211,238,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 46, 0, Math.PI * 2); ctx.fill();
+
+    if (!paused) phase += 0.012 * speed;
+    requestAnimationFrame(animate);
+  }
+
+  /* 中心线实时调参：间距 / 外弧内收 */
+  const gapR = document.getElementById('gapR'), gapV = document.getElementById('gapV');
+  const bowR = document.getElementById('bowR'), bowV = document.getElementById('bowV');
+  function syncTune(){
+    waistMM = parseFloat(gapR.value);
+    endMM = parseFloat(bowR.value);
+    gapV.textContent = waistMM.toFixed(1).replace(/\.0$/, '');
+    bowV.textContent = endMM.toFixed(1).replace(/\.0$/, '');
+  }
+  gapR.oninput = syncTune; bowR.oninput = syncTune; syncTune();
+
+  pauseBtn.onclick = () => { paused = !paused; pauseBtn.textContent = paused ? '继续' : '暂停'; };
+  speedBtn.onclick = () => { speed = speed >= 3 ? 1 : speed + 1; speedBtn.textContent = '速度 ×' + speed; };
+  window.addEventListener('resize', resize);
+  resize(); animate();
+})();
+</script>
+</body>
+</html>
