@@ -279,6 +279,8 @@
     debugField: function (d) { return fieldLayout(d || VIEW.d); },
     debugCompactLabel: function (d) { return compactLabel(d || VIEW.d); },
     debugFieldPhiOffset: function (c) { return fieldPhiOffset(c); },
+    debugFieldShortRatio: function () { return FIELD_SHORT_RATIO; },
+    debugSetFieldShortRatio: function (v) { FIELD_SHORT_RATIO = +v; },
     resize: function () {
       resizeGL();
       /* 分割条/窗口变化时同步重绘 2D 截面，使 viewBox=像素、文字恒定不缩放 */

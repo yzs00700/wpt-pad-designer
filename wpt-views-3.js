@@ -208,7 +208,8 @@
       var _light = document.body.dataset.theme === 'light';
       /* 椭圆环、中心 6 线、箭头、亮点统一用同一个颜色，不再分色 */
       var _fieldCol = _light ? '#0e7490' : '#22d3ee';
-      var _cy = _pair ? Y(0) : Y(_fside === 'rx' ? zRx : zTx);
+      var _centerZm = _pair ? 0 : (_fside === 'rx' ? zRx : zTx);
+      var _cy = Y(_centerZm);
       var _cx0 = X(0);
       var _loops = [], _k, _sgn;
       for (_k = 0; _k < 5; _k++) {
@@ -225,11 +226,11 @@
           out += '<ellipse class="fieldline' + (_sgn < 0 ? ' rev' : '') + '" cx="' +
             (_cx0 + _sgn * _L.cx * sc).toFixed(1) + '" cy="' + _cy.toFixed(1) +
             '" rx="' + (_L.rx * sc).toFixed(1) + '" ry="' + (_L.ry * sc).toFixed(1) +
-            '" fill="none" stroke="' + _fieldCol + '" stroke-width="1.2" stroke-dasharray="6 9" opacity="' +
-            (0.5 - 0.055 * _k).toFixed(3) + '"/>';
+            '" fill="none" stroke="' + _fieldCol + '" stroke-width="1.2" stroke-dasharray="6 9" opacity="0.5"/>';
         }
       }
-      if (_pair) {
+      /* 单侧 TX/RX 与双侧 TX+RX 都画中心 6 线；单侧以本侧板中心为基准。 */
+      {
         var _waist = 4;                       /* 正式值：中段等间距 4 mm */
         var _end = Math.max(6, WcoilIn / 2);  /* 正式值：端点外张到线圈内缘 */
         var _xs = _end * 0.65;
@@ -248,7 +249,7 @@
           var _ctrl = _sp.arc ? _sp.x - 2 * (_sp.x < 0 ? -1 : 1) * _sp.sag : _sp.x;
           var _pts = [];
           var _ptAt = function (t) {
-            var z = -_ryMax + 2 * _ryMax * t;
+            var z = _centerZm + (-_ryMax + 2 * _ryMax * t);
             var x = _sp.arc
               ? _sp.x * (1 - t) * (1 - t) + _ctrl * 2 * (1 - t) * t + _sp.x * t * t
               : _sp.x;

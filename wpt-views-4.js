@@ -340,6 +340,8 @@
     return { sx: Math.max(0.01, L / Rc), sz: Math.max(0.01, W / Rc), Rc: Rc, groups: groups };
   }
   var FIELD_NL = 8;   /* 3D 每侧 8 条环向磁力线 */
+  /* 线圈内侧与高度不动，只把外侧向内收：短轴 = 0.7 × 原短轴 */
+  var FIELD_SHORT_RATIO = 0.7;
   function fieldPhiOffset(c) {
     /* TX+RX 时 RX 组整体错开半个环向节距（22.5°），避免两组完全重合 */
     return c ? Math.PI / FIELD_NL : 0;
@@ -363,7 +365,7 @@
     function loopPts(yc, baseR, span, phi) {
       var pts = [];
       for (var q = 0; q <= NS; q++) {
-        var th = Math.PI * 2 * q / NS, r = rOff + baseR * (1 - Math.cos(th));
+        var th = Math.PI * 2 * q / NS, r = rOff + baseR * FIELD_SHORT_RATIO * (1 - Math.cos(th));
         pts.push([r * Math.cos(phi) * sx, yc + span * Math.sin(th), r * Math.sin(phi) * sz]);
       }
       return pts;
@@ -397,7 +399,7 @@
         var phi2 = Math.PI * 2 * i / NL + 0.2 + phiOff;
         var tp = (ph * 0.35 + i * 0.11) % 1;
         for (var m = 0; m < 3; m++) {
-          var th2 = Math.PI * 2 * ((tp + m / 3) % 1), r2 = rOff + baseR * (1 - Math.cos(th2));
+          var th2 = Math.PI * 2 * ((tp + m / 3) % 1), r2 = rOff + baseR * FIELD_SHORT_RATIO * (1 - Math.cos(th2));
           var s2 = project([r2 * Math.cos(phi2) * sx, yc + span * Math.sin(th2), r2 * Math.sin(phi2) * sz], cam.vp);
           if (s2) { ctx.beginPath(); ctx.arc(s2[0], s2[1], 2.0, 0, Math.PI * 2); ctx.fillStyle = cols[c]; ctx.fill(); }
         }

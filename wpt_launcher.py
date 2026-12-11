@@ -29,8 +29,8 @@ from pathlib import Path
 import wpt_projects
 
 APP_NAME = "WPT Pad"
-VERSION = "1.1"
-DISPLAY_VERSION = "2026 R1.1"
+VERSION = "1.2"
+DISPLAY_VERSION = "2026 R1.2"
 # Bump when the bridge HTTP contract changes; old warm bridges must not be reused.
 API_VERSION = 2
 PORTS = list(range(8765, 8786))
@@ -392,7 +392,7 @@ def _app_menu(data_dir: Path, window):
             import ctypes
             ctypes.windll.user32.MessageBoxW(
                 0,
-                "WPT Pad 2026 R1.1\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
+                "WPT Pad 2026 R1.2\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
                 "未安装 AEDT 时可使用本地解析计算。",
                 "关于 WPT Pad", 0x40)
         except Exception:
@@ -414,6 +414,228 @@ def _app_menu(data_dir: Path, window):
         ]),
         Menu("帮助", [MenuAction("关于 WPT Pad", about)]),
     ]
+
+
+_NATIVE_TABLES = {}
+
+
+def _rgb(hex_color: str):
+    h = hex_color.lstrip("#")
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def _native_theme_palette(theme: str) -> dict:
+    """Colors for the native title bar and WinForms menu strip."""
+    if theme == "light":
+        return {"dark": False, "bg": "#ffffff", "fg": "#1f2a36",
+                "menu_bg": "#f5f8fc", "menu_fg": "#1f2a36",
+                "menu_sel": "#e2eaf4", "menu_border": "#cbd5e1"}
+    if theme == "tech":
+        return {"dark": True, "bg": "#0a1628", "fg": "#e2e8f0",
+                "menu_bg": "#0e1f33", "menu_fg": "#e2e8f0",
+                "menu_sel": "#1e3a5f", "menu_border": "#1e3a5f"}
+    return {"dark": True, "bg": "#0e1a16", "fg": "#d6e4dc",
+            "menu_bg": "#0e1a16", "menu_fg": "#d6e4dc",
+            "menu_sel": "#1a3028", "menu_border": "#2a3f35"}
+
+
+def _native_color_table(pal):
+    """ProfessionalColorTable so the WinForms menu strip follows the theme."""
+    key = pal["menu_bg"]
+    if key in _NATIVE_TABLES:
+        return _NATIVE_TABLES[key]
+    from System.Drawing import Color
+    from System.Windows.Forms import ProfessionalColorTable
+
+    bg = Color.FromArgb(*_rgb(pal["menu_bg"]))
+    sel = Color.FromArgb(*_rgb(pal["menu_sel"]))
+    bdr = Color.FromArgb(*_rgb(pal["menu_border"]))
+
+    class _Table(ProfessionalColorTable):
+        @property
+        def ToolStripGradientBegin(self):
+            return bg
+
+        @property
+        def ToolStripGradientMiddle(self):
+            return bg
+
+        @property
+        def ToolStripGradientEnd(self):
+            return bg
+
+        @property
+        def ToolStripDropDownBackground(self):
+            return bg
+
+        @property
+        def MenuItemSelected(self):
+            return sel
+
+        @property
+        def MenuItemSelectedGradientBegin(self):
+            return sel
+
+        @property
+        def MenuItemSelectedGradientEnd(self):
+            return sel
+
+        @property
+        def MenuItemBorder(self):
+            return bdr
+
+        @property
+        def MenuBorder(self):
+            return bdr
+
+        @property
+        def ImageMarginGradientBegin(self):
+            return bg
+
+        @property
+        def ImageMarginGradientMiddle(self):
+            return bg
+
+        @property
+        def ImageMarginGradientEnd(self):
+            return bg
+
+        @property
+        def SeparatorDark(self):
+            return bdr
+
+        @property
+        def SeparatorLight(self):
+            return bdr
+
+        @property
+        def ButtonSelectedHighlight(self):
+            return sel
+
+        @property
+        def ButtonSelectedHighlightGradientBegin(self):
+            return sel
+
+        @property
+        def ButtonSelectedHighlightGradientEnd(self):
+            return sel
+
+    table = _Table()
+    _NATIVE_TABLES[key] = table
+    return table
+
+
+def _apply_native_theme(window, theme: str) -> None:
+    """Apply the web theme to the native title bar and menu strip."""
+    try:
+        form = getattr(window, "native", None)
+        if form is None:
+            return
+    except Exception:
+        return
+    pal = _native_theme_palette(str(theme or "dark"))
+
+    def apply_now():
+        try:
+            import ctypes
+            from System.Drawing import Color
+            from System.Windows.Forms import ToolStripProfessionalRenderer, ToolStripRenderMode
+            hwnd = int(form.Handle.ToInt32())
+            dark = 1 if pal["dark"] else 0
+            try:
+                from webview.platforms.winforms import DwmSetWindowAttribute
+                DwmSetWindowAttribute(hwnd, 20, dark, 4)
+            except Exception:
+                try:
+                    ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                        hwnd, 20, ctypes.byref(ctypes.c_int(dark)), 4)
+                except Exception:
+                    pass
+            try:
+                ctypes.windll.user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x0037)
+                ctypes.windll.user32.RedrawWindow(hwnd, None, None, 0x0001 | 0x0100 | 0x0400 | 0x0040)
+            except Exception:
+                pass
+            for c in form.Controls:
+                try:
+                    if "MenuStrip" not in c.GetType().Name:
+                        continue
+                    c.RenderMode = ToolStripRenderMode.Professional
+                    c.Renderer = ToolStripProfessionalRenderer(_native_color_table(pal))
+                    c.BackColor = Color.FromArgb(*_rgb(pal["menu_bg"]))
+                    c.ForeColor = Color.FromArgb(*_rgb(pal["menu_fg"]))
+                    for item in c.Items:
+                        item.BackColor = Color.FromArgb(*_rgb(pal["menu_bg"]))
+                        item.ForeColor = Color.FromArgb(*_rgb(pal["menu_fg"]))
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+    try:
+        if form.InvokeRequired:
+            from System import Action
+            try:
+                # BeginInvoke is non-blocking; Invoke can deadlock while
+                # WebView2 is still initializing on the GUI thread.
+                form.BeginInvoke(Action(apply_now))
+            except Exception:
+                pass
+        else:
+            apply_now()
+    except Exception:
+        pass
+
+
+def _expose_native_theme(window) -> None:
+    def set_native_theme(theme):
+        _apply_native_theme(window, theme)
+
+    try:
+        window.expose(set_native_theme)
+    except Exception:
+        pass
+
+
+def _native_theme_watcher(window) -> None:
+    """Poll the page theme and keep native title/menu in sync (non-blocking)."""
+    last = None
+    for _ in range(3600):
+        time.sleep(1.5)
+        try:
+            theme = window.evaluate_js("document.body.dataset.theme")
+        except Exception:
+            continue
+        if theme in ("dark", "light", "tech") and theme != last:
+            last = theme
+            _apply_native_theme(window, theme)
+
+
+def _on_gui_ready(window) -> None:
+    """Compatibility hook; native theme is handled by the watcher thread."""
+    _close_splash()
+
+
+def _watch_native_theme_on_load(window) -> None:
+    """Start theme polling only after the real bridge page has loaded."""
+    started = {"done": False}
+
+    def on_loaded():
+        if started["done"]:
+            return
+        try:
+            url = window.get_current_url() or ""
+        except Exception:
+            url = ""
+        if "http://127.0.0.1" not in url:
+            return
+        started["done"] = True
+        threading.Thread(target=_native_theme_watcher, args=(window,), daemon=True).start()
+
+    try:
+        window.events.loaded += on_loaded
+    except Exception:
+        pass
 
 
 class LauncherApp:
@@ -699,7 +921,7 @@ font-size:11.5px;line-height:1.3;color:#8fb3a5}
 </style></head><body><div class="box">
 <div class="logoWrap">__LOGO__</div>
 <div class="en">WPT Pad</div>
-<div class="cn">无线充设计器<span class="ver">2026 R1.1</span></div>
+<div class="cn">无线充设计器<span class="ver">2026 R1.2</span></div>
 <div class="rule"></div>
 <div class="support">支持 ANSYS AEDT 2025 R2</div>
 <div class="row"><span class="l">__STATUS__</span><span class="r">__HINT__</span></div>
@@ -882,6 +1104,7 @@ def _open_native_url(url: str, data_dir: Path, args=None) -> int:
         state["closing"] = True
 
     window.events.closed += on_closed
+    _watch_native_theme_on_load(window)
     if args is not None:
         threading.Thread(target=_bridge_watchdog, args=(window, state, data_dir, args),
                          daemon=True).start()
@@ -1013,6 +1236,7 @@ def run_desktop(args, data_dir: Path) -> int | None:
         boot()
 
     threading.Thread(target=boot_after_splash, daemon=True).start()
+    _watch_native_theme_on_load(window)
     try:
         webview.start(gui="edgechromium", private_mode=False,
                       storage_path=str(data_dir / "webview"), icon=_window_icon(),
@@ -1039,13 +1263,13 @@ def ensure_desktop_shortcut():
     w = str(app_dir()).replace("'", "''")
     script = (
         "$d=[Environment]::GetFolderPath('Desktop');"
-        "$l=Join-Path $d 'WPT Pad 2026 R1.1.lnk';"
+        "$l=Join-Path $d 'WPT Pad 2026 R1.2.lnk';"
         "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($l);"
         "if($s.TargetPath -ne '" + e + "' -or $s.WorkingDirectory -ne '" + w + "'){"
         "$s.TargetPath='" + e + "';"
         "$s.WorkingDirectory='" + w + "';"
         "$s.IconLocation='" + e + ",0';"
-        "$s.Description='WPT Pad 2026 R1.1';"
+        "$s.Description='WPT Pad 2026 R1.2';"
         "$s.Save()}"
     )
     try:

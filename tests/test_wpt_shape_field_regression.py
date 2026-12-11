@@ -158,6 +158,14 @@ class ShapeFieldRegressionTests(unittest.TestCase):
                     colorOf('#xsec path.cfarrow', 'fill'),
                     colorOf('#xsec circle.cfdot', 'fill')
                   ];
+                  const opacityOf = (sel) => {
+                    const e = document.querySelector(sel);
+                    return e ? parseFloat(getComputedStyle(e).opacity) : null;
+                  };
+                  const opEll = opacityOf('#xsec ellipse.fieldline');
+                  const opLine = opacityOf('#xsec path.cfline');
+                  const opArrow = opacityOf('#xsec path.cfarrow');
+                  const opDot = opacityOf('#xsec circle.cfdot');
                   return {
                     field: WPTView.debugField(d),
                     ellCount: ell.length, leftCount: left.length, rightCount: right.length,
@@ -165,8 +173,12 @@ class ShapeFieldRegressionTests(unittest.TestCase):
                     rightMinEdge: Math.min(...right.map(e => e.cx - e.rx)),
                     center: cx0, display: disp, inside: inside,
                     colors: colors, sameColor: colors.every(c => c && c === colors[0]),
+                    opEll: opEll, opLine: opLine, opArrow: opArrow, opDot: opDot,
+                    sameOpacity: [opEll, opLine, opArrow, opDot].every(
+                      v => v != null && Math.abs(v - opEll) < 0.02),
                     phi0: WPTView.debugFieldPhiOffset(0),
                     phi1: WPTView.debugFieldPhiOffset(1),
+                    shortRatio: WPTView.debugFieldShortRatio(),
                     cySpread: Math.max(...ell.map(e => e.cy)) - Math.min(...ell.map(e => e.cy)),
                     ryMin: Math.min(...ell.map(e => e.ry)),
                     cfline: document.querySelectorAll('#xsec path.cfline').length,
@@ -209,19 +221,23 @@ class ShapeFieldRegressionTests(unittest.TestCase):
         self.assertTrue(pair["inside"], pair)
         # 椭圆环、中心线、箭头、亮点必须是同一个颜色（CSS 不能强制分色）
         self.assertTrue(pair["sameColor"], pair)
+        # 中心线与最内层椭圆还必须是同一透明度，不能一个发白一个发青
+        self.assertTrue(pair["sameOpacity"], pair)
         # 3D TX+RX：RX 组相对 TX 组错开 22.5°（π/8），单侧不偏移
         self.assertAlmostEqual(pair["phi1"] - pair["phi0"], math.pi / 8, places=9, msg=pair)
+        # 3D 线圈短轴 = 0.7 × 原短轴（内侧与高度不变）
+        self.assertAlmostEqual(pair["shortRatio"], 0.7, places=6, msg=pair)
         # 配对：中心 6 根线、6 个箭头、每线 5 个亮点；单侧必须隐藏
         self.assertEqual(pair["cfline"], 6, pair)
         self.assertEqual(pair["cfarrow"], 6, pair)
         self.assertEqual(pair["cfdot"], 30, pair)
-        # 单侧：只围绕 TX 自己，且不画中心线
+        # 单侧：围绕 TX 自己，且与双侧一样画中心 6 线
         self.assertEqual(tx["side"], "tx")
         self.assertEqual(len(tx["field"]["groups"]), 1, tx)
         self.assertLess(tx["field"]["groups"][0]["yc"], 0, tx)
-        self.assertEqual(tx["cfline"], 0, tx)
-        self.assertEqual(tx["cfarrow"], 0, tx)
-        self.assertEqual(tx["cfdot"], 0, tx)
+        self.assertEqual(tx["cfline"], 6, tx)
+        self.assertEqual(tx["cfarrow"], 6, tx)
+        self.assertEqual(tx["cfdot"], 30, tx)
         # 对比：TX/RX 各一组，分别在本侧；中心线仍显示
         self.assertEqual(cmp_["side"], "compare")
         self.assertEqual(len(cmp_["field"]["groups"]), 2, cmp_)
