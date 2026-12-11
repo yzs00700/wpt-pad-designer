@@ -29,8 +29,8 @@ from pathlib import Path
 import wpt_projects
 
 APP_NAME = "WPT Pad"
-VERSION = "1.0.9"
-DISPLAY_VERSION = "2026 R1.0.9"
+VERSION = "1.1"
+DISPLAY_VERSION = "2026 R1.1"
 # Bump when the bridge HTTP contract changes; old warm bridges must not be reused.
 API_VERSION = 2
 PORTS = list(range(8765, 8786))
@@ -392,7 +392,7 @@ def _app_menu(data_dir: Path, window):
             import ctypes
             ctypes.windll.user32.MessageBoxW(
                 0,
-                "WPT Pad 2026 R1.0.9\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
+                "WPT Pad 2026 R1.1\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
                 "未安装 AEDT 时可使用本地解析计算。",
                 "关于 WPT Pad", 0x40)
         except Exception:
@@ -699,7 +699,7 @@ font-size:11.5px;line-height:1.3;color:#8fb3a5}
 </style></head><body><div class="box">
 <div class="logoWrap">__LOGO__</div>
 <div class="en">WPT Pad</div>
-<div class="cn">无线充设计器<span class="ver">2026 R1.0.9</span></div>
+<div class="cn">无线充设计器<span class="ver">2026 R1.1</span></div>
 <div class="rule"></div>
 <div class="support">支持 ANSYS AEDT 2025 R2</div>
 <div class="row"><span class="l">__STATUS__</span><span class="r">__HINT__</span></div>
@@ -1039,13 +1039,13 @@ def ensure_desktop_shortcut():
     w = str(app_dir()).replace("'", "''")
     script = (
         "$d=[Environment]::GetFolderPath('Desktop');"
-        "$l=Join-Path $d 'WPT Pad 2026 R1.0.9.lnk';"
+        "$l=Join-Path $d 'WPT Pad 2026 R1.1.lnk';"
         "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($l);"
         "if($s.TargetPath -ne '" + e + "' -or $s.WorkingDirectory -ne '" + w + "'){"
         "$s.TargetPath='" + e + "';"
         "$s.WorkingDirectory='" + w + "';"
         "$s.IconLocation='" + e + ",0';"
-        "$s.Description='WPT Pad 2026 R1.0.9';"
+        "$s.Description='WPT Pad 2026 R1.1';"
         "$s.Save()}"
     )
     try:

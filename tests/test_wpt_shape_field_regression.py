@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import sys
 import tempfile
@@ -164,6 +165,8 @@ class ShapeFieldRegressionTests(unittest.TestCase):
                     rightMinEdge: Math.min(...right.map(e => e.cx - e.rx)),
                     center: cx0, display: disp, inside: inside,
                     colors: colors, sameColor: colors.every(c => c && c === colors[0]),
+                    phi0: WPTView.debugFieldPhiOffset(0),
+                    phi1: WPTView.debugFieldPhiOffset(1),
                     cySpread: Math.max(...ell.map(e => e.cy)) - Math.min(...ell.map(e => e.cy)),
                     ryMin: Math.min(...ell.map(e => e.ry)),
                     cfline: document.querySelectorAll('#xsec path.cfline').length,
@@ -206,6 +209,8 @@ class ShapeFieldRegressionTests(unittest.TestCase):
         self.assertTrue(pair["inside"], pair)
         # 椭圆环、中心线、箭头、亮点必须是同一个颜色（CSS 不能强制分色）
         self.assertTrue(pair["sameColor"], pair)
+        # 3D TX+RX：RX 组相对 TX 组错开 22.5°（π/8），单侧不偏移
+        self.assertAlmostEqual(pair["phi1"] - pair["phi0"], math.pi / 8, places=9, msg=pair)
         # 配对：中心 6 根线、6 个箭头、每线 5 个亮点；单侧必须隐藏
         self.assertEqual(pair["cfline"], 6, pair)
         self.assertEqual(pair["cfarrow"], 6, pair)

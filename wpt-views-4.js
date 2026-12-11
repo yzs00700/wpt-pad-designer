@@ -339,6 +339,11 @@
     if (side === 'rx' || side === 'both' || side === 'compare') groups.push({ yc: gap / 2 });
     return { sx: Math.max(0.01, L / Rc), sz: Math.max(0.01, W / Rc), Rc: Rc, groups: groups };
   }
+  var FIELD_NL = 8;   /* 3D 每侧 8 条环向磁力线 */
+  function fieldPhiOffset(c) {
+    /* TX+RX 时 RX 组整体错开半个环向节距（22.5°），避免两组完全重合 */
+    return c ? Math.PI / FIELD_NL : 0;
+  }
   function drawField(ctx, cam, d) {
     if (!VIEW.field || !d) return;
     /* 磁力线特效只在仿真进行中显示 */
@@ -351,7 +356,7 @@
     var L = (d.shape === 'dd' ? (+d.ddL || d.OD) : ((d.shape === 'sq' || d.shape === 'rect') ? (+d.geomLout || d.OD) : d.OD)) / 2;
     var W = (d.shape === 'dd' ? (+d.ddW || d.OD) : ((d.shape === 'sq' || d.shape === 'rect') ? (+d.geomWout || d.OD) : d.OD)) / 2;
     var Rc = Math.min(L, W), coilH = Math.max(2, d.coilH || 4);
-    var ph = VIEW.fieldPhase || 0, NL = 8, NS = 64;
+    var ph = VIEW.fieldPhase || 0, NL = FIELD_NL, NS = 64;
     var sx = L / Rc, sz = W / Rc;   /* 矩形/DD 按长宽做椭圆；圆/方形为 1 */
     var rOff = Math.max(8, Math.min(14, Rc * 0.10));  /* 中心处相邻两线间距约 8–10mm */
     /* 过轴的竖直平面内：从线圈中心附近向上鼓出再回落；8 条均分、等大 */
@@ -369,11 +374,12 @@
       var yc = (sd === 'tx' ? -1 : 1) * (d.gap / 2);
       var span = Rc * 1.05 + d.gap * 0.55 + 16;
       var baseR = Rc * 1.05;
+      var phiOff = fieldPhiOffset(c);
       ctx.save();
       ctx.strokeStyle = cols[c]; ctx.lineWidth = 1.3;
       ctx.shadowColor = cols[c]; ctx.shadowBlur = 10;
       for (var i = 0; i < NL; i++) {
-        var phi = Math.PI * 2 * i / NL + 0.2;
+        var phi = Math.PI * 2 * i / NL + 0.2 + phiOff;
         var pts = loopPts(yc, baseR, span, phi), started = false;
         ctx.setLineDash([5, 9]); ctx.lineDashOffset = -ph * 20 * (c ? -1 : 1);
         ctx.globalAlpha = 0.55;
@@ -388,7 +394,7 @@
       /* 亮点沿磁力线本身跑动（不是线外） */
       ctx.setLineDash([]); ctx.globalAlpha = 1;
       for (i = 0; i < NL; i++) {
-        var phi2 = Math.PI * 2 * i / NL + 0.2;
+        var phi2 = Math.PI * 2 * i / NL + 0.2 + phiOff;
         var tp = (ph * 0.35 + i * 0.11) % 1;
         for (var m = 0; m < 3; m++) {
           var th2 = Math.PI * 2 * ((tp + m / 3) % 1), r2 = rOff + baseR * (1 - Math.cos(th2));
