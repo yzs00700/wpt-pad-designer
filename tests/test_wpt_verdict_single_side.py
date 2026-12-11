@@ -97,6 +97,47 @@ class SingleSideVerdictTests(unittest.TestCase):
         self.assertEqual(result["pillStatus"], "NOT_VERIFIED", result)
         self.assertNotIn("不合格", result["pillText"] or "", result)
 
+    def test_single_side_ignores_pair_2d_k_and_labels_audit(self):
+        """单侧模式下，2D 成对矩阵的 k 不得进入 A01；签核状态要标明单侧口径与偏心提示。"""
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(self.base, wait_until="load")
+            page.wait_for_timeout(800)
+            result = page.evaluate(
+                """async () => {
+                  const list = await (await fetch(API + '/projects')).json();
+                  const item = list.items.find(i => i.name.indexOf('单侧TX') >= 0);
+                  if (!item) return {error: '单侧TX 工程未找到'};
+                  await loadProject(item.file);
+                  await new Promise(r => setTimeout(r, 300));
+                  state.fem = {
+                    k: 0.72, M: 30.5, L: 52.1, ferrite_bmax_mT: 120,
+                    stranded_loss_tx: 1.0, stranded_loss_rx: 1.0, alu_loss_total: 2.0,
+                    audit: {case_id: 'fake2d'},
+                    note: '2D 轴对称模型无法表达水平偏心，本次返回 δ=0 同轴结果'
+                  };
+                  renderVerdict();
+                  renderAudit({base_url: '/fake/', case_id: 'fake2d', artifacts: {}, zip_url: '/fake.zip'}, state.fem);
+                  const rows = (state.vcRows || []).map(x => ({id: x.id, status: x.status, val: x.val}));
+                  const byId = {};
+                  rows.forEach(x => { byId[x.id] = x; });
+                  return {
+                    a01: byId.A01,
+                    auditText: (document.getElementById('auditStat') || {}).textContent || ''
+                  };
+                }"""
+            )
+            browser.close()
+        self.assertNotIn("error", result, result)
+        self.assertEqual([], errors)
+        self.assertEqual(result["a01"]["status"], "NOT_RUN", result["a01"])
+        self.assertIn("不适用", result["a01"]["val"], result["a01"])
+        self.assertIn("不适用（单侧", result["auditText"], result["auditText"])
+        self.assertIn("偏心", result["auditText"], result["auditText"])
+
     def test_aluminum_installed_without_icepak_keeps_a09_not_run(self):
         """装了铝板但没有 Icepak 温度场：A09 只能 NOT_RUN，解析温度不得判 FAIL。"""
         with sync_playwright() as p:

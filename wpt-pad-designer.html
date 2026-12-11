@@ -7828,12 +7828,13 @@ async function startSolve(){
     $('femView').style.display='flex';
     $('femView').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===state.view));
     const e=(a,b)=>'('+(100*(a-b)/b>=0?'+':'')+(100*(a-b)/b).toFixed(1)+'%)';
+    const single2d=!!(d.side==='tx'||d.side==='rx');
     $('fem').innerHTML=
       row('FEM 自感 L',j.L.toFixed(2)+' µH')+
       row('计算值',d.L.toFixed(2)+' µH '+e(j.L,d.L))+
-      row('FEM 互感 M',j.M.toFixed(2)+' µH')+
+      row('FEM 互感 M',j.M.toFixed(2)+' µH'+(single2d?'（成对模型，单侧不参与判定）':''))+
       row('计算值',d.M.toFixed(2)+' µH '+e(j.M,d.M))+
-      row('FEM 耦合 k',j.k.toFixed(3))+
+      row('FEM 耦合 k',j.k.toFixed(3)+(single2d?'（成对模型）':''))+
       row('计算值',d.k.toFixed(3)+' '+e(j.k,d.k))+
       row('Litz候选',j.params.litzN+' × '+j.params.litzD.toFixed(3)+' mm · 绞合系数 '+j.params.litzTwist.toFixed(3))+
       row('绕组几何',j.turn_geometry&&j.turn_geometry.mode==='explicit'?('逐匝 · 束径 '+j.turn_geometry.bundle_d_mm.toFixed(2)+' mm · 匝隙 '+j.turn_geometry.turn_gap_mm.toFixed(2)+' mm · 最小绝缘 '+j.turn_geometry.min_insulation_mm.toFixed(2)+' mm'):'等效绕组区域')+
@@ -7899,8 +7900,12 @@ function renderAudit(audit,j){
     (art.mesh_surface?link(base+art.mesh_surface,'网格场文件'):'');
   box.style.display='block';
   const pcu=(j.stranded_loss_tx||0)+(j.stranded_loss_rx||0), palu=j.alu_loss_total||0;
-  st.className='stat on';
-  st.textContent='✔ 工程签核完成 · '+audit.case_id+' · L '+j.L.toFixed(3)+' µH · M '+j.M.toFixed(3)+' µH · k '+j.k.toFixed(4)+' · 铜损 '+pcu.toFixed(3)+' W · 铝损 '+palu.toFixed(3)+' W · Bmax '+(j.ferrite_bmax_mT||0).toFixed(2)+' mT';
+  const single2d=!!(state.last&&(state.last.side==='tx'||state.last.side==='rx'));
+  st.className='stat '+(j.note?'busy':'on');
+  st.textContent='✔ 工程签核完成 · '+audit.case_id+' · L '+j.L.toFixed(3)+' µH'
+    +(single2d?' · M/k 不适用（单侧；2D 矩阵为成对模型）':' · M '+j.M.toFixed(3)+' µH · k '+j.k.toFixed(4))
+    +' · 铜损 '+pcu.toFixed(3)+' W · 铝损 '+palu.toFixed(3)+' W · Bmax '+(j.ferrite_bmax_mT||0).toFixed(2)+' mT'
+    +(j.note?' · 注意：'+j.note:'');
 }
 
 async function startAuditSolve(){
@@ -8511,17 +8516,17 @@ function renderVerdict(){
   if(typeof syncCal==='function'&&state.last) syncCal(state.last);
   const tb=$('vcTbl'); if(!tb) return;
   const d=state.last||{}, f3=state.fem3d||null, f2=state.fem||null, fem=f3||f2;
+  const singleSide=!!d&&(d.side==='tx'||d.side==='rx');
   const rows=[];
   const add=(id,name,val,limit,status,ev)=>rows.push({id,name,val,limit,status,ev});
-  /* A01 耦合 k：必须 FEM，解析不计入 */
-  if(fem&&fem.k!=null){
+  /* A01 耦合 k：必须 FEM，解析不计入；单侧模型不产生 TX↔RX 耦合，2D 成对矩阵也不得判 k */
+  if(!singleSide&&fem&&fem.k!=null){
     const k=+fem.k;
     add('A01','额定间隙 k',k.toFixed(3),'≥0.45',k>=0.45?'PASS':(k>=0.35?'WARN':'FAIL'),
       (f3?'3D':'2D')+' · '+((f3?(f3.audit&&f3.audit.case_id):(f2.audit&&f2.audit.case_id))||'本次作业'));
   }else{
-    const single=!!d&&(d.side==='tx'||d.side==='rx');
-    add('A01','额定间隙 k','解析 '+((d.k!=null)?(+d.k).toFixed(3):'—'),'≥0.45','NOT_RUN',
-      single?'单侧模型不产生 k；需 TX+RX 双侧':'解析值不计入 FEM 验收');
+    add('A01','额定间隙 k',singleSide?'不适用（单侧）':'解析 '+((d.k!=null)?(+d.k).toFixed(3):'—'),'≥0.45','NOT_RUN',
+      singleSide?'单侧模型不产生 k；2D 矩阵为 TX+RX 成对模型，不参与单侧判定':'解析值不计入 FEM 验收');
   }
   /* A03 磁板饱和 */
   const iop=Math.max(+(d.workPoint&&d.workPoint.iTx)||0,+(d.workPoint&&d.workPoint.iRx)||0);
@@ -8557,7 +8562,6 @@ function renderVerdict(){
     add('A08','磁板/铝板最高','未跑热','≤80 °C','NOT_RUN','需 Icepak');
   }
   /* A10/A11/A06 系统解析：单侧模型没有 RX，不应计算效率/电压比 */
-  const singleSide=!!d&&(d.side==='tx'||d.side==='rx');
   if(singleSide){
     add('A10','所需/可用基波电压','—','≤0.90','NOT_RUN','单侧模型无 RX 负载，不计算电压比');
   }else if(Number.isFinite(+d.vinRequired)&&Number.isFinite(+d.vinAvailable)&&+d.vinAvailable>0){
