@@ -1,6 +1,6 @@
 # WPT Pad V1.4 定标工具修复记录（2026-12-21）
 
-本记录覆盖在 V1.4 基础上对 14.1 / 14.3 / 14.4 定标工具的修复、界面修正与重新打包验证。
+本记录覆盖在 V1.4 基础上对 14.1 / 14.3 / 14.4 定标工具的修复、界面修正、解析模式补齐与重新打包验证。
 
 ## 1. 问题与修复
 
@@ -11,7 +11,8 @@
   - `wpt_launcher.py`：`VERSION = "1.4"`、`API_VERSION = 3`；旧 API 2 桥接不再复用。
   - `wpt_bridge.py`：`/health` 返回 `api_version = 3`；新增 `_calib_norm()` 统一去除 `http(s)://` 与尾部 `/`；保存/读取 `calib_device.json` 时规范化地址。
   - `wpt-pad-designer.html`：`calDevAddr()` 规范化地址并回写输入框。
-- **实测**：重新打包后的干净解压目录启动 `WPT Pad.exe --no-gui --no-browser`，`/health` 返回 `api_version=3`，`/calib/state` 返回 `connected=true`，TH2830 读数正常（约 31.65 µH / 74.6 mΩ，85 kHz）。
+- **解析模式补齐（第二轮）**：`wpt_launcher.py` 的静态桥接（无 AEDT 时的解析模式）原先没有 `/calib/*`，14.1 会显示 `not found /calib/state`。现补齐 `GET /calib/config`、`/calib/state`、`/calib/records` 与 `POST /calib/config`、`/calib/measure`、`/calib/settings`、`/calib/record_now`、`/calib/record/start`、`/calib/record/stop` 代理，并共用 `calib_device.json` 地址配置。解析模式下也能连接 TH2830。
+- **实测**：干净解压目录启动 `WPT Pad.exe --no-gui --no-browser`，`/health` 返回 `api_version=3`，`/calib/state` 返回 `connected=true`，TH2830 读数正常（约 31.65 µH / 74.67 mΩ，85 kHz）；页面自动连接显示“已连接”。
 
 ### 14.3 折叠与瀑布式表单
 
@@ -22,7 +23,7 @@
 
 ### 14.3 标题栏勾选与层级
 
-- **安装勾选**：c–g 的“安装磁板 / 安装绝缘层 / 安装导热层 / 安装背板 / 安装外壳”勾选框移到对应手风琴小标题尾部（胶囊样式），点击勾选不会折叠/展开面板。
+- **安装勾选**：c–g 的安装勾选框移到对应手风琴小标题尾部（胶囊样式），尾部**只显示“安装”两个字**；完整名称在 `title` 悬浮提示里（安装磁板 / 安装绝缘层 / 安装导热层 / 安装背板 / 安装外壳）。点击勾选不会折叠/展开面板。
 - **TX/RX 不同**：`b. 线圈几何` 标题栏尾部新增“TX/RX 不同”勾选；默认不勾选（TX 与 RX 相同）；勾选后在 b 项最后展开 RX 几何（外径 / 内径 / 匝数 / 磁板），取消勾选后隐藏。由于原 checkbox 在手风琴初始化时被重建，改在初始化后重新绑定 `change`（`calRxDiffSync`），避免勾选无效。
 - **二级标题字号**：`.subhd` 由 12px 提升到 **14px / 800 加粗**，编号 `.subno` 12px，竖条 14px，明显大于正文（11.5–12.5px）；`#engNotesSec` 说明区保持紧凑覆盖。
 - **模式按钮**：`#calInputModeSel` 按钮文字改为“手动输入”“实测采集”，不再带括号里的 14.3h / 14.4；提示文案同步修改。
@@ -59,27 +60,33 @@
 - 统一由 14.3 底部“保存到定标库”写入定标库并设为当前基准；新保存/编辑记录带 `verified=false`，定标库显示“待仿真验证”，状态栏提示“待 2D/3D 仿真验证”，需完成仿真对比后手动“标记已验证”。
 - “应用到当前工程”更名为“设为当前基准 / 取消基准”，避免与“写回设计”混淆；定标库的“写回设计”保持原功能。
 
+### 打包脚本安全
+
+- `tools/package_v14.py` 改为先复制到 `WPT Pad V1.4.new` 全部完成后，再将旧目录改名为 `.old`、新目录改名为正式目录；任一步失败都保留原发布目录完整，避免运行中的暖桥接占用 DLL 时把 `dist\WPT Pad V1.4` 删到一半导致启动报 `Failed to load Tcl DLL / tcl86t.dll`。
+
 ### 测试
 
-- `tests/test_wpt_calibration_ui.py`：8 项 Playwright 回归——默认折叠与手风琴、二级标题字号与模式按钮无编号、安装勾选位于小标题尾部且不折叠面板、TX/RX 不同勾选位于 b 标题尾部且 RX 几何在 b 末尾展开、手动/实测切换与气隙显示、气隙联动、立即测量倒计时与按钮锁定、立即记录一条倒计时/期间阻止其他测量、扫描写入与统一保存/待验证标记。
-- `tests/test_wpt_launcher_runtime.py`：新增 `_calib_norm` 地址规范化测试；更新 API 版本断言为 3。
+- `tests/test_wpt_calibration_ui.py`：8 项 Playwright 回归——默认折叠与手风琴、二级标题字号与模式按钮无编号、安装勾选位于小标题尾部（文字仅为“安装”）且不折叠面板、TX/RX 不同勾选位于 b 标题尾部且 RX 几何在 b 末尾展开、手动/实测切换与气隙显示、气隙联动、立即测量倒计时与按钮锁定、立即记录一条倒计时/期间阻止其他测量、扫描写入与统一保存/待验证标记。
+- `tests/test_wpt_launcher_runtime.py`：新增 `_calib_norm` 地址规范化测试、静态桥接 `/calib/*` 代理测试（模拟上游设备）；更新 API 版本断言为 3。
 - `tests/test_wpt_projects.py`：健康检查断言更新为 `api_version=3`。
 
 ## 2. 验证结果（2026-12-21 最终）
 
-- `wpt_ci.py` 退出码 0：**201 项 unittest 通过**、`build_payload.py --check` OK、2D 存储回归通过、3D 存储回归通过、链路证据通过，输出 `CI PASS`。
+- `wpt_ci.py` 退出码 0：**202 项 unittest 通过**、`build_payload.py --check` OK、2D 存储回归通过、3D 存储回归通过、链路证据通过，输出 `CI PASS`。
 - 3D 回归：本轮 `wpt_bridge_3d.py` 仅新增可选 `ferName` 材料命名（回归工况未传该字段，名称与求解路径不变），保留原四组数值基线并刷新代码哈希，**未重跑 AEDT**。
-- 发布包（`tools/package_v14.py` 重新组装，PyInstaller exe 沿用 `dist_v14`）：
-  - 目录：`dist\WPT Pad V1.4`，1139 个文件，`SHA256SUMS.txt` 1138 项全部匹配。
-  - ZIP：`dist\WPT-Pad-V1.4-win64.zip`，17,159,726 B，1139 个文件，SHA256 `085b8b22c189e38f9e7a406423c6b3fd4aec0c43459be434e478ce72c628d251`。
+- 发布包（PyInstaller 重新构建 `dist_v14` + `tools/package_v14.py` 组装）：
+  - 目录：`dist\WPT Pad V1.4`，1139 个文件，`SHA256SUMS.txt` 1138 项全部匹配，`_internal\tcl86t.dll` 等运行时文件齐全。
+  - ZIP：`dist\WPT-Pad-V1.4-win64.zip`，17,162,870 B，1139 个文件，SHA256 `da9d3304adbaf6c5864bcc366722fd0dda0745bc7e216707340960576b759a04`。
   - 旁路校验文件 `dist\WPT-Pad-V1.4-win64.zip.sha256` 与 ZIP 哈希一致。
-  - `WPT Pad.exe` SHA256：`5219799d27f32eef6a869c7e52fdddb187744c4b2a23ce6da8cdacb8e7fc79af`（exe 未改）。
-  - `wpt-pad-designer.html` SHA256：`cf16414141470843d92a20020768499147a2811e7a315143b872ccecf0044bcf`（源码、发布目录、ZIP 内一致）。
-- 干净解压冒烟：ZIP 解压到空目录后 1138 项哈希全部匹配；启动 exe 后 `/health` `api_version=3`（`app_dir` 指向解压目录）、页面包含 `calTestBar` / `calRxDiff` / 新按钮文字 / b 标题栏勾选、`/calib/state` `connected=true`、退出后端口关闭、无残留 `WPT Pad` 进程。
+  - `WPT Pad.exe` SHA256：`c1db81d39bfcfba40de37ff8dde9af7f02187b1750e519e41e2396cbf6bb7edc`（含静态桥接 `/calib/*` 与 `--stop` 等）。
+  - `wpt-pad-designer.html` SHA256：`dbcc1a341f7804914a5754f4388fda73da28cf397ecc7979a189ccfc5f296577`（源码、发布目录、ZIP 内一致）。
+- 干净解压冒烟：ZIP 解压到空目录后 1138 项哈希全部匹配、1139 个文件、`_internal\tcl86t.dll` 存在；启动 exe 后 `/health` `api_version=3`、页面含 `calTestBar` / 缩略“安装”勾选 / `calRxDiff`、`/calib/config` 返回 `172.16.5.78:8088`、`/calib/state` `connected=true`（TH2830 读数正常）、退出后端口关闭且无残留 `WPT Pad` 进程。
+- 浏览器审计（headless）：1366×768 / 1600×960 / 1920×1080 均无横向溢出；14 个左侧分区展开 0 JS/控制台错误；解析模式 14.1 显示“已连接 · TH2830 · Ls-Rs · 85 kHz · 0.1 V”；真实点击“立即测量”经历 3 s 倒计时并完成，读数回填 `calL=31.6518`、`calRac=75.23`。
 - 桌面快捷方式：`WPT Pad 2026 R1.4.lnk` → `dist\WPT Pad V1.4\WPT Pad.exe`。
 
 ## 3. 仍未覆盖 / 边界
 
 - 3D 四组基线没有重新跑 AEDT（仅刷新代码哈希）。
 - 热签核仍为 `NOT_VERIFIED`；DD / DDQ / 阵列仍锁定。
+- AEDT 2D/3D 与热仍按 TX/联动几何计算，不按独立 RX 几何求解。
 - 本次未自动重启或关机。

@@ -47,7 +47,8 @@ README_SECTION = """## V1.4 修复内容
 - **定标**：8.2 加拼装总块数/单块边长/拼缝，实测参数口径更新（必填 L、Rs）；8.3 定标库内置 4 组实测并带 |k|、L 曲线图；内置参考样品换为 4 组。
 - **视图**：2D/3D 箭头全部改小圆点；3D 右侧 TX/RX 两段分开；3D 场线亮点减密；主题切换缓存修复。
 - **定标工具修复（2026-12-21）**：14.3 默认折叠、a–h 手风琴式展开；手动输入 / 实测采集切换，仅 TX+RX 成对显示气隙或高度且两者联动；14.4 选中行写入 14.3 后统一在 14.3 底部“保存到定标库”，记录标注“待仿真验证”；定标设备地址支持带 `http://` 输入并自动规范化；桥接 API 升至 3，旧后台桥接不再被复用。
-- **定标界面修正（2026-12-21 第二轮）**：c–g 安装勾选框移到小标题（手风琴标题栏）尾部，点击勾选不再折叠面板；b. 线圈几何标题栏尾部新增“TX/RX 不同”勾选，默认不勾选（TX/RX 相同），勾选后在 b 项最后展开 RX 几何参数；修正 b 项内“按束径推算股数”和 RX 区漏在手风琴外面的问题；二级标题 14.1–14.4 加大到 14px 加粗、编号 12px，层级更清楚；手动/实测切换按钮去掉括号里的编号；14.4“立即测量”“立即记录一条”点击后显示 3 s 测试倒计时、进度条和完成/失败提示，测试期间其他测量按钮全部锁定。
+- **定标界面修正（2026-12-21 第二轮）**：c–g 安装勾选框移到小标题（手风琴标题栏）尾部，尾部只显示“安装”二字（完整名称在悬浮提示里），点击勾选不再折叠面板；b. 线圈几何标题栏尾部新增“TX/RX 不同”勾选，默认不勾选（TX/RX 相同），勾选后在 b 项最后展开 RX 几何参数；修正 b 项内“按束径推算股数”和 RX 区漏在手风琴外面的问题；二级标题 14.1–14.4 加大到 14px 加粗、编号 12px，层级更清楚；手动/实测切换按钮去掉括号里的编号；14.4“立即测量”“立即记录一条”点击后显示 3 s 测试倒计时、进度条和完成/失败提示，测试期间其他测量按钮全部锁定。
+- **解析模式定标设备**：无 AEDT 的静态桥接补齐 `/calib/config`、`/calib/state`、`/calib/records` 及测量/记录/设置代理，解析模式下 14.1 定标设备也能连接和读数。
 
 """
 
@@ -59,11 +60,12 @@ CHANGELOG_SECTION = """## V1.4 · 2026-12-21（定标工具修复 / 第三组默
 - `wpt-views-2/3/4/5.js`：`svgHead` 圆点；`drawVec/dimLine` 圆点头；TX/RX 分段；3D 场线亮点 3→2、r 1.8；`SEC_CACHE` 带 sceneKey。
 - 版本号 `1.4` / `2026 R1.4`。
 - `wpt-launcher` / 定标工具（2026-12-21 修订）：14.3 折叠与 a–h 手风琴、手动/实测模式切换、气隙与高度联动、14.4 入口统一；`wpt_bridge.py` 的 `/calib/*` 代理地址规范化与 `api_version=3`；`wpt_launcher.py` 的 `api_version=3` 拒绝复用旧桥接。
-- `wpt-pad-designer.html` 定标界面（2026-12-21 第二轮）：c–g 安装勾选框移入手风琴小标题尾部；b. 线圈几何标题栏尾部加入“TX/RX 不同”勾选，`#calRxWrap` 保留在 b 项末尾并修正 `initCalAccordion` 对内部 `.row` 的误截断与克隆后事件失效；`.subhd` 二级标题 14px / 800 加粗、`.subno` 12px；模式按钮改为“手动输入 / 实测采集”；新增 `calTestBar` 倒计时条与 `calTestRun` 锁定逻辑，14.4“立即测量 / 立即记录一条”测试期间锁定其他测量按钮并显示 3 s 倒计时、进度和结果。
+- `wpt-pad-designer.html` 定标界面（2026-12-21 第二轮）：c–g 安装勾选框移入手风琴小标题尾部并简化为“安装”；b. 线圈几何标题栏尾部加入“TX/RX 不同”勾选，`#calRxWrap` 保留在 b 项末尾并修正 `initCalAccordion` 对内部 `.row` 的误截断与克隆后事件失效；`.subhd` 二级标题 14px / 800 加粗、`.subno` 12px；模式按钮改为“手动输入 / 实测采集”；新增 `calTestBar` 倒计时条与 `calTestRun` 锁定逻辑，14.4“立即测量 / 立即记录一条”测试期间锁定其他测量按钮并显示 3 s 倒计时、进度和结果。
+- `wpt_launcher.py`（2026-12-21 第二轮）：静态解析模式桥接新增 `/calib/*` 设备配置、状态、记录查询与测量/记录/设置代理，复用 `calib_device.json` 地址配置。
 
 ### 验证
 
-- unittest 全量通过（共 201 项；新增定标界面 8 项与地址规范化 1 项）；headless 浏览器检查：默认模型、三模式切换、向导预测/扫描、定标库种子与曲线、14.3 折叠联动、安装勾选与 TX/RX 不同位置、二级标题字号、14.4 测试倒计时与按钮锁定、统一保存入口无报错。
+- unittest 全量通过（共 202 项；新增定标界面 8 项、静态桥接定标代理 1 项与地址规范化 1 项）；headless 浏览器检查：默认模型、三模式切换、向导预测/扫描、定标库种子与曲线、14.3 折叠联动、安装勾选与 TX/RX 不同位置、二级标题字号、14.4 测试倒计时与按钮锁定、统一保存入口无报错；1366/1600/1920 宽度无横向溢出。
 - 3D 回归沿用既有四组数值基线：本轮仅材料命名新增可选 `ferName`（回归工况未传），几何与求解未改，未重跑 AEDT。
 
 ### 边界
@@ -80,22 +82,41 @@ KNOWN_QUOTE = ("> V1.4：第三组 150 W 标准默认模型（无外壳、玻纤
 def copy_runtime():
     if not BUILD.is_dir():
         raise SystemExit(f"build directory not found: {BUILD}")
-    if OUT.exists():
-        shutil.rmtree(OUT)
-    shutil.copytree(BUILD, OUT)
+    # Build in a staging directory and swap only after every file is copied.
+    # This prevents a locked file (e.g. a running warm bridge) from leaving
+    # dist/WPT Pad V1.4 half-deleted.
+    staging = OUT.with_name(OUT.name + ".new")
+    backup = OUT.with_name(OUT.name + ".old")
+    if staging.exists():
+        shutil.rmtree(staging)
+    shutil.copytree(BUILD, staging)
     for name in RUNTIME_FILES:
         src = HERE / name
         if not src.is_file():
             src = HERE / "dist" / "WPT Pad" / name
         if not src.is_file():
             raise SystemExit(f"missing runtime file: {src}")
-        shutil.copy2(src, OUT / name)
+        shutil.copy2(src, staging / name)
     for name in ("brand", "seed_projects"):
         src = HERE / name
         if not src.is_dir():
             raise SystemExit(f"missing runtime directory: {src}")
-        shutil.copytree(src, OUT / name)
-    shutil.copy2(HERE / "tools" / "verify_release.ps1", OUT / "verify_release.ps1")
+        shutil.copytree(src, staging / name)
+    shutil.copy2(HERE / "tools" / "verify_release.ps1", staging / "verify_release.ps1")
+    if backup.exists():
+        shutil.rmtree(backup)
+    moved_old = False
+    if OUT.exists():
+        OUT.rename(backup)
+        moved_old = True
+    try:
+        staging.rename(OUT)
+    except Exception:
+        if moved_old and backup.exists() and not OUT.exists():
+            backup.rename(OUT)
+        raise
+    if backup.exists():
+        shutil.rmtree(backup, ignore_errors=True)
 
 
 def patch_docs():

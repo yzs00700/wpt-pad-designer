@@ -188,5 +188,91 @@ class CloseBridgeTests(unittest.TestCase):
         self.assertGreaterEqual(src.count("stop_background_bridge(data_dir)"), 3)
 
 
+class StaticBridgeCalibTests(unittest.TestCase):
+    def test_static_bridge_proxies_calibration_endpoints(self):
+        import json
+        import shutil
+        import tempfile
+        import threading
+        import urllib.request
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        seen = []
+
+        class Upstream(BaseHTTPRequestHandler):
+            def _send(self, obj):
+                body = json.dumps(obj).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                seen.append(("GET", self.path))
+                if self.path == "/api/state":
+                    self._send({"connected": True, "idn": "Mock,TH2830",
+                                "latest": {"primary_fmt": "1.0 uH"}})
+                elif self.path.startswith("/api/records"):
+                    self._send({"ok": True, "records": []})
+                else:
+                    self._send({"error": "not found"})
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                self.rfile.read(n)
+                seen.append(("POST", self.path))
+                self._send({"ok": True, "state": {"connected": True}})
+
+            def log_message(self, *args):
+                return
+
+        upstream = ThreadingHTTPServer(("127.0.0.1", 0), Upstream)
+        up_thread = threading.Thread(target=upstream.serve_forever, daemon=True)
+        up_thread.start()
+        tmp = tempfile.mkdtemp(prefix="wpt_static_calib_")
+        srv, thread = L.start_static_bridge(0, Path(tmp))
+        base = "http://127.0.0.1:%d" % srv.server_address[1]
+
+        def get(path):
+            with urllib.request.urlopen(base + path, timeout=5) as r:
+                return json.loads(r.read().decode("utf-8"))
+
+        def post(path, obj):
+            req = urllib.request.Request(base + path, data=json.dumps(obj).encode("utf-8"),
+                                         headers={"Content-Type": "application/json"}, method="POST")
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return json.loads(r.read().decode("utf-8"))
+
+        try:
+            up_addr = "127.0.0.1:%d" % upstream.server_address[1]
+            cfg = post("/calib/config", {"addr": "http://" + up_addr + "/"})
+            self.assertEqual(cfg, {"ok": True, "addr": up_addr})
+            self.assertEqual(json.loads((Path(tmp) / "calib_device.json").read_text(encoding="utf-8")),
+                             {"addr": up_addr})
+            st = get("/calib/state")
+            self.assertTrue(st["connected"])
+            self.assertEqual(st["latest"]["primary_fmt"], "1.0 uH")
+            measured = post("/calib/measure", {})
+            self.assertTrue(measured["ok"])
+            self.assertIn(("POST", "/api/measure"), seen)
+            recs = get("/calib/records?limit=5")
+            self.assertTrue(recs["ok"])
+            self.assertIn(("GET", "/api/records?limit=5"), seen)
+            # 上游不可达时返回结构化错误 JSON（HTTP 200），而不是 404
+            post("/calib/config", {"addr": "127.0.0.1:1"})
+            bad = get("/calib/state")
+            self.assertFalse(bad["ok"])
+            self.assertIn("定标设备连接失败", bad["error"])
+        finally:
+            upstream.shutdown()
+            upstream.server_close()
+            up_thread.join(timeout=5)
+            srv.shutdown()
+            srv.server_close()
+            thread.join(timeout=5)
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

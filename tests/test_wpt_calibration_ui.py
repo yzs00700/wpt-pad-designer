@@ -112,8 +112,7 @@ class CalibrationUITests(unittest.TestCase):
             };
         })""")
         self.assertTrue(all(x["inSummary"] and not x["inBody"] for x in info))
-        self.assertEqual([x["label"] for x in info],
-                         ["安装磁板", "安装绝缘层", "安装导热层", "安装背板", "安装外壳"])
+        self.assertEqual([x["label"] for x in info], ["安装"] * 5)
         self.assertTrue(all(x["marginLeft"] == "auto" for x in info))
         # 打开定标工具与 c. 磁板后点标题栏里的安装勾选框：只切换勾选，不折叠手风琴
         self.page.locator("#calibToolSec > .sech").click()

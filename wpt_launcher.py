@@ -215,6 +215,50 @@ def start_static_bridge(port: int, data_dir: Path):
     """
     root = app_dir()
     outdir = str(data_dir / "jobs_2d")
+    calib_cfg = {"addr": "172.16.5.78:8088"}
+
+    def _calib_norm(addr):
+        s = str(addr or "").strip()
+        if s.lower().startswith("http://"):
+            s = s[7:]
+        elif s.lower().startswith("https://"):
+            s = s[8:]
+        return s.strip().strip("/")
+
+    def _calib_addr():
+        try:
+            d = json.loads((data_dir / "calib_device.json").read_text(encoding="utf-8") or "{}")
+            if d.get("addr"):
+                calib_cfg["addr"] = _calib_norm(d["addr"])
+        except Exception:
+            pass
+        return _calib_norm(calib_cfg["addr"])
+
+    def _calib_addr_save(addr):
+        calib_cfg["addr"] = _calib_norm(addr)
+        try:
+            data_dir.mkdir(parents=True, exist_ok=True)
+            (data_dir / "calib_device.json").write_text(
+                json.dumps({"addr": calib_cfg["addr"]}), encoding="utf-8")
+        except Exception:
+            pass
+
+    def _calib_proxy(path, payload=None, timeout=5.0):
+        addr = _calib_addr()
+        if not addr:
+            return {"ok": False, "connected": False, "error": "未配置定标设备地址"}
+        data = None
+        headers = {}
+        if payload is not None:
+            data = json.dumps(payload).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+        req = urllib.request.Request("http://" + addr + path, data=data, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode("utf-8", "replace"))
+        except Exception as e:
+            return {"ok": False, "connected": False,
+                    "error": "定标设备连接失败（%s）：%s" % (addr, e)}
 
     class Handler(BaseHTTPRequestHandler):
         def _allowed_origins(self):
@@ -263,6 +307,14 @@ def start_static_bridge(port: int, data_dir: Path):
                 query = urllib.parse.parse_qs(parsed.query)
                 code, obj = wpt_projects.dispatch("GET", path, query, None, data_dir)
                 return self._json(obj, code)
+            if path == "/calib/config":
+                return self._json({"ok": True, "addr": _calib_addr()})
+            if path == "/calib/state":
+                return self._json(_calib_proxy("/api/state", timeout=4.0))
+            if path == "/calib/records":
+                qs = urllib.parse.parse_qs(parsed.query)
+                lim = str((qs.get("limit") or ["50"])[0])
+                return self._json(_calib_proxy("/api/records?limit=" + lim, timeout=6.0))
             if path == "/health":
                 return self._json({"ok": True, "busy": False, "job_active": False,
                                    "api_version": API_VERSION,
@@ -302,6 +354,21 @@ def start_static_bridge(port: int, data_dir: Path):
                 query = urllib.parse.parse_qs(parsed.query)
                 code, obj = wpt_projects.dispatch("POST", path, query, body, data_dir)
                 return self._json(obj, code)
+            if path in ("/calib/config", "/calib/measure", "/calib/settings",
+                        "/calib/record_now", "/calib/record/start", "/calib/record/stop"):
+                if not self._origin_ok(write=True):
+                    return self._json({"ok": False, "error": "origin not allowed"}, 403)
+                try:
+                    body = json.loads(raw.decode("utf-8") or "{}")
+                except Exception as exc:
+                    return self._json({"ok": False, "error": "请求体解析失败: %s" % exc}, 400)
+                if path == "/calib/config":
+                    _calib_addr_save(str(body.get("addr") or "").strip())
+                    return self._json({"ok": True, "addr": _calib_addr()})
+                remote = {"/calib/measure": "/api/measure", "/calib/settings": "/api/settings",
+                          "/calib/record_now": "/api/record_now", "/calib/record/start": "/api/record/start",
+                          "/calib/record/stop": "/api/record/stop"}[path]
+                return self._json(_calib_proxy(remote, payload=body or {}, timeout=8.0))
             return self._json({
                 "error": "未检测到 AEDT，当前为解析模式。2D/3D/热求解需要安装 ANSYS AEDT 及其许可证。",
                 "mode": "static",
