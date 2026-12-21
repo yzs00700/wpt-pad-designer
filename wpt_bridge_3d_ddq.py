@@ -229,7 +229,8 @@ def build_and_solve_ddq_3d(q):
     mdl.model_units = "mm"
 
     try:
-        fer_name = "fer_mu%d" % int(FER_MU)
+        fer_label = "".join(ch if ch.isalnum() else "_" for ch in str(q.get("ferName") or "").strip()).strip("_")
+        fer_name = ("fer_" + fer_label + "_mu%d" % int(FER_MU)) if fer_label else ("fer_mu%d" % int(FER_MU))
         if not m.materials.exists_material(fer_name):
             fm = m.materials.add_material(fer_name)
             fm.permeability = FER_MU

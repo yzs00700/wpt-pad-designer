@@ -33,8 +33,9 @@ class SimPanelContractTests(unittest.TestCase):
         self.assertNotIn("confirm('应用整改", HTML)
 
     def test_litz_action_only_writes_legal_select_options(self):
-        start = HTML.index("function planLitzUp(")
-        end = HTML.index("function planLitzThin(", start)
+        # V1.3：整改改为“一次到位”，但仍只写入下拉里实际存在的股数档
+        start = HTML.index("function litzOptions(")
+        end = HTML.index("function planLitzJ(", start)
         block = HTML[start:end]
         self.assertIn(".options", block)
         self.assertIn("opts.find", block)

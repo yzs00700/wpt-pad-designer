@@ -26,9 +26,10 @@ class InstallerContractTests(unittest.TestCase):
         self.assertIn("cwd=str(log_path.parent)", text)
 
     def test_native_window_logo_and_shortcut_contract(self):
+        import wpt_launcher as _L
         text = (HERE / "wpt_launcher.py").read_text(encoding="utf-8")
         for token in ("_desktop_loading_html", "ensure_desktop_shortcut",
-                      "webview.create_window", "WPT Pad 2026 R1.2.lnk",
+                      "webview.create_window", f"WPT Pad {_L.DISPLAY_VERSION}.lnk",
                       '"brand" / "wpt_512.png"', "支持 ANSYS AEDT 2025 R2",
                       "--force-static", "_window_icon", "focus_existing_window",
                       "_app_menu", "完全退出（关闭桥接）", "打开数据目录"):

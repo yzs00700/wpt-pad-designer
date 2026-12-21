@@ -42,8 +42,7 @@
   </div>
   <canvas id="c"></canvas>
   <div class="legend">
-    <span><i></i>TX 磁场</span>
-    <span class="m"><i></i>RX 磁场</span>
+    <span><i></i>磁场线</span>
     <span class="e"><i></i>流动方向</span>
   </div>
 </div>
@@ -58,6 +57,7 @@
   const DFER = 303, DALU = 291;
   const COIL_H = 4, INS = 0.1, FER = 5, TIM = 0.2, ALU = 3;
   const SHELL = 3;
+  const FIELD_COL = '#22d3ee';   /* 磁场线统一颜色：椭圆环 / 亮点 / 中心 6 线 / 箭头 */
 
   let W = 0, H = 0, DPR = 1, sx = 1, sy = 1, ox = 0, oz = 0;
   let phase = 0, paused = false, speed = 1;
@@ -189,7 +189,7 @@
   function drawCenterFlow(){
     const ryMax = LOOPS[LOOPS.length - 1].ry;      /* 最大椭圆的半长轴 */
     const specs = centerSpecs();
-    const col = '#7fe9ff';
+    const col = FIELD_COL;
     for (const sp of specs){
       const z0 = -ryMax, z1 = ryMax;               /* 高度与最大椭圆长轴一致 */
       /* 弧中点向中心收 sag，圆心在外侧 */
@@ -285,21 +285,20 @@
     ctx.fillText('气隙 ' + GAP + ' mm', gx + 8, Z(0) + 4);
     ctx.fillText('TX → RX', gx + 8, Z(0) + 20);
 
-    /* 磁力线 */
-    const txCol = '#22d3ee', rxCol = '#b98cff';
+    /* 磁力线（统一颜色） */
     for (const L of LOOPS){
       for (const sgn of [-1, 1]){
-        drawLoop(L, sgn, txCol);
+        drawLoop(L, sgn, FIELD_COL);
         /* 流动亮点：沿环运动，内缘向上、外缘向下 */
         for (let m = 0; m < 4; m++){
           const t = (phase * 0.9 + m / 4 + L.k * 0.13) % 1 * Math.PI * 2;
-          dotAt(L, sgn, t, m % 2 ? rxCol : txCol, 2.2);
+          dotAt(L, sgn, t, FIELD_COL, 2.2);
         }
         /* 固定箭头，标方向 */
-        arrowAt(L, sgn, Math.PI * 0.92, txCol);
-        arrowAt(L, sgn, Math.PI * 1.08, txCol);
-        arrowAt(L, sgn, Math.PI * 1.92, rxCol);
-        arrowAt(L, sgn, Math.PI * 2.08, rxCol);
+        arrowAt(L, sgn, Math.PI * 0.92, FIELD_COL);
+        arrowAt(L, sgn, Math.PI * 1.08, FIELD_COL);
+        arrowAt(L, sgn, Math.PI * 1.92, FIELD_COL);
+        arrowAt(L, sgn, Math.PI * 2.08, FIELD_COL);
       }
     }
 

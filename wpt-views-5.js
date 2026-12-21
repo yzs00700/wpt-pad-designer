@@ -17,12 +17,24 @@
   }
 
   var BUILT = '';
+  function sideKey(sd) {
+    if (!sd) return '';
+    return [sd.shape, sd.ddType || '', sd.N, sd.OD, sd.ID, sd.Dfer, sd.DferL || 0,
+      sd.Dalu, sd.DaluL || 0, sd.timD || 0, sd.timL || 0, sd.ferShape || '', sd.ferR || 0,
+      sd.geomLout || 0, sd.geomWout || 0, sd.geomLin || 0, sd.geomWin || 0,
+      sd.bundleOD || 0, sd.turnIns || 0, sd.ins, sd.tf, sd.tim, sd.ta, sd.shell,
+      sd.DhousL || 0, sd.coilH, sd.tile, sd.gapTile, sd.finH || 0, sd.finW || 0,
+      sd.finP || 0, sd.nFin || 0, sd.shellOn !== false, sd.insOn !== false,
+      sd.ferOn !== false, sd.timOn !== false, sd.aluOn !== false, sd.aluType || '',
+      sd.ferMode || ''].join(',');
+  }
   function sceneKey(d) {
     return [d.side || 'both', d.shape, d.ddType || 'dd', d.ddL || 0, d.ddW || 0, d.Dhous, d.OD, d.ID, d.N, d.gap, d.dx, d.dy, d.tilt,
       d.shell, d.coilH, d.ins, d.tf, d.tim, d.ta, d.finH, d.finW, d.finP, d.nFin,
       d.tile, d.gapTile, d.Dfer, d.DferL || 0, d.Dalu, d.DaluL || 0, d.timD || 0, d.timL || 0, d.ferShape || '', d.ferMode || '', d.ferR || 0,
       d.geomLout || 0, d.geomWout || 0, d.geomLin || 0, d.geomWin || 0,
-      d.bundleOD || 0, d.turnIns || 0].join('|');
+      d.bundleOD || 0, d.turnIns || 0,
+      d.rxLinked === false ? 'split' : 'linked', sideKey(d.tx || d), sideKey(d.rx || d)].join('|');
   }
 
   /* ---------------------------------------------------------------- interactions */
@@ -156,7 +168,7 @@
     var box = el('legend'); if (!box) return;
     var items = LAYERS.map(function (l) {
       if (l.k === 'alu' && VIEW.d) {
-        return { k: l.k, n: VIEW.d.aluType === 'heatsink' ? '散热器' : '铝板', c: l.c };
+        return { k: l.k, n: VIEW.d.aluType === 'heatsink' ? '散热器' : (VIEW.d.aluMetal === false ? '板材' : '铝板'), c: l.c };
       }
       return l;
     }).filter(function (l) {
@@ -195,10 +207,36 @@
     }
     renderSection(d);
     renderPlan(d);
+    secCachePut(d);
+  }
+
+  /* 2D 截面/平面按主题缓存：切主题时直接换 innerHTML，不重新拼字符串。
+     每条缓存自带 sceneKey；场景（单侧/配对/分侧）变化后旧缓存立即失效，避免切主题命中旧 side。 */
+  var SEC_CACHE = { light: null, dark: null };
+  function themeKey() { return document.body.dataset.theme === 'light' ? 'light' : 'dark'; }
+  function secCachePut(d) {
+    var s = el('xsec'), p = el('xplan');
+    if (!s || !p) return;
+    var k = sceneKey(d);
+    SEC_CACHE[themeKey()] = { key: k, sec: s.innerHTML, plan: p.innerHTML };
+  }
+  /* 主题切换专用：不重新布局、不重建网格；命中缓存时只换 innerHTML */
+  function refreshTheme() {
+    if (!VIEW.d) return;
+    var tk = themeKey(), hit = SEC_CACHE[tk];
+    if (hit && hit.key === sceneKey(VIEW.d)) {
+      var s = el('xsec'), p = el('xplan');
+      if (s) s.innerHTML = hit.sec;
+      if (p) p.innerHTML = hit.plan;
+    } else {
+      renderSection(VIEW.d);
+      renderPlan(VIEW.d);
+      secCachePut(VIEW.d);
+    }
+    if (GL) drawGL();
   }
 
   function init() {
-    initGL();
     bindUI();
     buildLegend();
     if (VIEW.d) resizeGL();
@@ -271,6 +309,7 @@
 
   window.WPTView = {
     update: update,
+    refreshTheme: refreshTheme,
     setView: setView,
     setFlow: setFlow,
     setField: setField,

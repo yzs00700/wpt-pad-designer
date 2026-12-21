@@ -65,6 +65,7 @@ class LeftPanelLayoutTests(unittest.TestCase):
                     .map(h => h.textContent.trim().replace(/\\s+/g, ' ').replace(/\\s*安装$/, ''));
                   const labels = [];
                   document.querySelectorAll('aside.side .sec label').forEach(l => {
+                    if (l.closest('#calLeftFormHost')) return;   /* 14.3 搬入的 8.2 定标表单（含 RX 几何）单独一块 */
                     const first = (l.childNodes[0] && l.childNodes[0].textContent || '').trim();
                     if (first && !first.startsWith('安装')) labels.push(first);
                   });

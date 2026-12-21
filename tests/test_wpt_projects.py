@@ -238,7 +238,7 @@ class StaticBridgeProjectHTTPTests(unittest.TestCase):
         self.assertIsInstance(listing["items"], list)
         code, health = _request(self.base + "/health")
         self.assertEqual(code, 200)
-        self.assertEqual(health.get("api_version"), 2)
+        self.assertEqual(health.get("api_version"), 3)
 
         code, saved = _request(self.base + "/projects/save", {
             "name": "HTTP 工程+1",

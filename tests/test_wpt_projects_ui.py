@@ -186,7 +186,7 @@ class ProjectLibraryPageTests(unittest.TestCase):
                 download.save_as(str(target))
                 text = target.read_text(encoding="utf-8", errors="replace")
                 self.assertIn("WPT Pad", text)
-                self.assertIn("参数报告", text)
+                self.assertIn("详细工程附录", text)
                 self.assertIn("urn:schemas-microsoft-com:office:word", text)
             finally:
                 browser.close()

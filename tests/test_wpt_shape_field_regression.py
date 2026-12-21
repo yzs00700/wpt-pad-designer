@@ -152,10 +152,10 @@ class ShapeFieldRegressionTests(unittest.TestCase):
                     const e = document.querySelector(sel);
                     return e ? getComputedStyle(e)[prop] : null;
                   };
+                  /* 方向标记已改为小圆点（不再有 cfarrow 三角箭头） */
                   const colors = [
                     colorOf('#xsec ellipse.fieldline', 'stroke'),
                     colorOf('#xsec path.cfline', 'stroke'),
-                    colorOf('#xsec path.cfarrow', 'fill'),
                     colorOf('#xsec circle.cfdot', 'fill')
                   ];
                   const opacityOf = (sel) => {
@@ -164,7 +164,6 @@ class ShapeFieldRegressionTests(unittest.TestCase):
                   };
                   const opEll = opacityOf('#xsec ellipse.fieldline');
                   const opLine = opacityOf('#xsec path.cfline');
-                  const opArrow = opacityOf('#xsec path.cfarrow');
                   const opDot = opacityOf('#xsec circle.cfdot');
                   return {
                     field: WPTView.debugField(d),
@@ -173,8 +172,8 @@ class ShapeFieldRegressionTests(unittest.TestCase):
                     rightMinEdge: Math.min(...right.map(e => e.cx - e.rx)),
                     center: cx0, display: disp, inside: inside,
                     colors: colors, sameColor: colors.every(c => c && c === colors[0]),
-                    opEll: opEll, opLine: opLine, opArrow: opArrow, opDot: opDot,
-                    sameOpacity: [opEll, opLine, opArrow, opDot].every(
+                    opEll: opEll, opLine: opLine, opDot: opDot,
+                    sameOpacity: [opEll, opLine, opDot].every(
                       v => v != null && Math.abs(v - opEll) < 0.02),
                     phi0: WPTView.debugFieldPhiOffset(0),
                     phi1: WPTView.debugFieldPhiOffset(1),
@@ -216,7 +215,7 @@ class ShapeFieldRegressionTests(unittest.TestCase):
         self.assertLess(pair["leftMaxEdge"], pair["center"] - 2, pair)
         self.assertGreater(pair["rightMinEdge"], pair["center"] + 2, pair)
         self.assertEqual(pair["cySpread"], 0, pair)
-        self.assertGreaterEqual(pair["ryMin"], (pair["gap"] / 2 + pair["stack"]) * 0.5, pair)
+        self.assertGreaterEqual(pair["ryMin"], (pair["gap"] / 2) * 0.9, pair)  # 长轴随间距增长（贴间隙）
         self.assertNotEqual(pair["display"], "none", pair)
         self.assertTrue(pair["inside"], pair)
         # 椭圆环、中心线、箭头、亮点必须是同一个颜色（CSS 不能强制分色）
@@ -227,17 +226,17 @@ class ShapeFieldRegressionTests(unittest.TestCase):
         self.assertAlmostEqual(pair["phi1"] - pair["phi0"], math.pi / 8, places=9, msg=pair)
         # 3D 线圈短轴 = 0.7 × 原短轴（内侧与高度不变）
         self.assertAlmostEqual(pair["shortRatio"], 0.7, places=6, msg=pair)
-        # 配对：中心 6 根线、6 个箭头、每线 5 个亮点；单侧必须隐藏
+        # 配对：中心 6 根线、方向标记为小圆点（每线 5 个亮点 + 1 个端点圆点）
         self.assertEqual(pair["cfline"], 6, pair)
-        self.assertEqual(pair["cfarrow"], 6, pair)
-        self.assertEqual(pair["cfdot"], 30, pair)
+        self.assertEqual(pair["cfarrow"], 0, pair)
+        self.assertEqual(pair["cfdot"], 36, pair)
         # 单侧：围绕 TX 自己，且与双侧一样画中心 6 线
         self.assertEqual(tx["side"], "tx")
         self.assertEqual(len(tx["field"]["groups"]), 1, tx)
         self.assertLess(tx["field"]["groups"][0]["yc"], 0, tx)
         self.assertEqual(tx["cfline"], 6, tx)
-        self.assertEqual(tx["cfarrow"], 6, tx)
-        self.assertEqual(tx["cfdot"], 30, tx)
+        self.assertEqual(tx["cfarrow"], 0, tx)
+        self.assertEqual(tx["cfdot"], 36, tx)
         # 对比：TX/RX 各一组，分别在本侧；中心线仍显示
         self.assertEqual(cmp_["side"], "compare")
         self.assertEqual(len(cmp_["field"]["groups"]), 2, cmp_)

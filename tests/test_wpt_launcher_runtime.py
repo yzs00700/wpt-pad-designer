@@ -27,7 +27,7 @@ class SplashContentTests(unittest.TestCase):
 
     def test_version_sits_right_after_chinese_name(self):
         html = L._desktop_loading_html()
-        self.assertIn('<span class="ver">2026 R1.2</span>', html)
+        self.assertIn(f'<span class="ver">{L.DISPLAY_VERSION}</span>', html)
         cn = html.index('class="cn"')
         ver = html.index('class="ver"')
         sup = html.index('class="support"')
@@ -107,8 +107,14 @@ class BridgeResilienceTests(unittest.TestCase):
     def test_old_bridge_without_api_version_is_not_reused(self):
         self.assertFalse(L.bridge_api_ok({"ok": True}))
         self.assertFalse(L.bridge_api_ok({"ok": True, "api_version": 1}))
-        self.assertTrue(L.bridge_api_ok({"ok": True, "api_version": 2}))
+        self.assertFalse(L.bridge_api_ok({"ok": True, "api_version": 2}))
         self.assertTrue(L.bridge_api_ok({"ok": True, "api_version": 3}))
+
+    def test_calib_addr_normalizes_url_input(self):
+        import wpt_bridge
+        self.assertEqual(wpt_bridge._calib_norm("http://172.16.5.78:8088/"), "172.16.5.78:8088")
+        self.assertEqual(wpt_bridge._calib_norm(" https://172.16.5.78:8088/// "), "172.16.5.78:8088")
+        self.assertEqual(wpt_bridge._calib_norm("172.16.5.78:8088"), "172.16.5.78:8088")
 
     @unittest.skipUnless(os.name == "nt", "Windows only")
     def test_pid_guard_rejects_foreign_process(self):

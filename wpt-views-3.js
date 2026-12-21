@@ -6,11 +6,10 @@
       ' font-weight="' + (weight || 500) + '" style="paint-order:stroke" stroke="' + (light ? '#ffffff' : '#0f1419') + '" stroke-width="3" stroke-linejoin="round">' + s + '</text>';
   }
   function svgHead(x, y, ux, uy, color, s) {
-    /* 实心三角箭头：所有 2D 箭头共用同一形状 */
+    /* 方向标记统一为小圆点（所有 2D 箭头共用；不再画三角箭头） */
     s = s || 6.2;
-    return '<path d="M' + (x - uy * s - ux * s).toFixed(1) + ' ' + (y + ux * s - uy * s).toFixed(1) +
-      ' L' + x.toFixed(1) + ' ' + y.toFixed(1) + ' L' + (x + uy * s - ux * s).toFixed(1) + ' ' + (y - ux * s - uy * s).toFixed(1) +
-      ' Z" fill="' + color + '" stroke="none"/>';
+    var r = Math.max(1.5, s * 0.40);
+    return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="' + color + '" stroke="none"/>';
   }
   function svgArrow(x1, y1, x2, y2, color, w) {
     var dx = x2 - x1, dy = y2 - y1, m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m;
@@ -54,34 +53,53 @@
   }
 
   function renderSection(d) {
+    if (d.side === 'rx' && d.rxLinked === false) d = d.rx;
     var svg = el('xsec'); if (!svg) return;
     var P = pal2d();
     var isRectShape = d.shape === 'sq' || d.shape === 'rect';
+    var plateSq = plateShapeOf(d) === 'square';
+    /* TX/RX 分侧：d.tx / d.rx 存在时各用各的几何，否则退回同一套 d */
+    var dT = d.tx || d, dR = d.rx || d;
+    function widthsOf(sd) {
+      var ir = sd.shape === 'sq' || sd.shape === 'rect';
+      var ps = plateShapeOf(sd) === 'square';
+      return {
+        coil: ir ? (+sd.geomLout || sd.OD) : sd.OD,
+        coilIn: ir ? (+sd.geomLin || sd.ID) : sd.ID,
+        fer: ps ? (+sd.DferL || sd.Dfer) : sd.Dfer,
+        alu: ps ? (+sd.DaluL || sd.Dalu) : sd.Dalu,
+        tim: ps ? (+sd.timL || sd.timD) : sd.timD,
+        hous: ps ? (+sd.DhousL || sd.Dhous) : sd.Dhous
+      };
+    }
+    var wT = widthsOf(dT), wR = widthsOf(dR);
     var Wcoil = isRectShape ? (+d.geomLout || d.OD) : d.OD;
     var WcoilIn = isRectShape ? (+d.geomLin || d.ID) : d.ID;
-    var Wfer = isRectShape ? (+d.DferL || d.Dfer) : d.Dfer;
-    var Walu = isRectShape ? (+d.DaluL || d.Dalu) : d.Dalu;
-    var Wtim = isRectShape ? (+d.timL || d.timD) : d.timD;
-    var Whous = isRectShape ? (+d.DhousL || d.Dhous) : d.Dhous;
+    var Wfer = plateSq ? (+d.DferL || d.Dfer) : d.Dfer;
+    var Walu = plateSq ? (+d.DaluL || d.Dalu) : d.Dalu;
+    var Wtim = plateSq ? (+d.timL || d.timD) : d.timD;
+    var Whous = plateSq ? (+d.DhousL || d.Dhous) : d.Dhous;
     /* 用实际容器像素做 viewBox，使 1 单位 = 1 屏幕像素 —— 文字随分割条不再缩放，恒定大小 */
     var W = Math.max(280, svg.clientWidth || 368);
     var H = Math.max(150, svg.clientHeight || 204);
     svg.setAttribute('viewBox', '0 0 ' + W.toFixed(1) + ' ' + H.toFixed(1));
-    var th = thickness(d), gap = d.gap, stack = d.stack, pad = Whous / 2;
+    var th = thickness(d), gap = d.gap, stack = d.stack;
+    var pad = Math.max(Wcoil, Wfer, Walu, Wtim, Whous,
+      d.side === 'tx' ? 0 : Math.max(wR.coil, wR.fer, wR.alu, wR.tim, wR.hous)) / 2 + 10;
     var pair = (d.side || 'both') === 'both' || d.side === 'compare';
     /* 单侧视图把单板居中：TX 线圈面在上、背板在下；RX 反之 */
+    var maxStack = pair ? Math.max(dT.stack, dR.stack) : stack;
     var zTx = pair ? -gap / 2 : stack / 2;
     var zRx = pair ? gap / 2 : -stack / 2;
     var minX = Math.min(-pad, d.dx - pad), maxX = Math.max(pad, d.dx + pad);
     /* 磁场椭圆最长半轴可能超过叠层高度，viewBox 必须把它包进去，否则上下会被裁掉。 */
     var _fieldRIn = Math.max(4, WcoilIn / 2);
     var _fieldROut = Math.max(_fieldRIn + 6, Wcoil / 2 + 8);
-    var _fieldHalfH = pair ? (gap / 2 + stack + 4) : (stack + 4);
-    var _fieldOuterInner = Math.max(1, _fieldRIn - 8);
-    var _fieldOuterOuter = _fieldROut * (1 + 0.04 * 4 + 0.01 * 16);
-    var _fieldRyMax = Math.max(_fieldHalfH, 1.1 * Math.max(1, (_fieldOuterOuter - _fieldOuterInner) / 2));
+    /* 椭圆长轴随间距增长：小间距时贴着间隙，间距增大长轴变长（外侧逐级略高） */
+    var _fieldHalfH = pair ? (gap / 2 + maxStack * 0.55 + 2) : (stack + 2);
+    var _fieldRyMax = _fieldHalfH * (1 + 0.045 * 4);
     var cxMm = (minX + maxX) / 2, Wmm = maxX - minX + 18;
-    var Hmm = pair ? Math.max(2 * stack + gap + 10, 2 * _fieldRyMax + 8)
+    var Hmm = pair ? Math.max(2 * maxStack + gap + 10, 2 * _fieldRyMax + 8)
                    : Math.max(stack + 10, 2 * _fieldRyMax + 8);
     var sc = Math.min((W - 118) / Wmm, (H - 54) / Hmm);
     var cx = W / 2, cy = H / 2 - 2;
@@ -102,13 +120,22 @@
     TH_KEYS.forEach(function (k) { var t = th[k]; if (t > 0.001) { local.push({ k: k, a: cur, b: cur + t, t: t }); cur += t; } });
     function by(k) { for (var i = 0; i < local.length; i++) if (local[i].k === k) return local[i]; return null; }
 
+    function layersOf(sd) {
+      var t = thickness(sd), out = [], cur = 0;
+      TH_KEYS.forEach(function (k) { var v = t[k]; if (v > 0.001) { out.push({ k: k, a: cur, b: cur + v, t: v }); cur += v; } });
+      return out;
+    }
     function drawCoil(side) {
-      var L = by('coil'); if (!L) return '';
+      var sd = side === 'rx' ? dR : dT;
+      var w = side === 'rx' ? wR : wT;
+      var loc = layersOf(sd), L = null;
+      for (var q = 0; q < loc.length; q++) if (loc[q].k === 'coil') { L = loc[q]; break; }
+      if (!L) return '';
       var y0 = side === 'tx' ? zTx - L.b : zRx + L.a;
       var y1 = side === 'tx' ? zTx - L.a : zRx + L.b;
-      var N = Math.max(1, Math.round(d.N)), i, s = '';
-      if (d.shape === 'dd') {
-        var Ro = d.OD / 2, Ri = d.ID / 2, pitch = (Ro - Ri) / N, cw = Math.max(0.55, pitch * 0.62);
+      var N = Math.max(1, Math.round(sd.N)), i, s = '';
+      if (sd.shape === 'dd') {
+        var Ro = sd.OD / 2, pitch = (Ro - sd.ID / 2) / N, cw = Math.max(0.55, pitch * 0.62);
         s += rect(-Ro, Ro, y0, y1, '#1a232c', '#0b1015', 0.6);
         for (i = 0; i < N; i++) {
           var r = Ro - (i + 0.5) * pitch;
@@ -119,13 +146,14 @@
         for (i = 0; i <= N; i++) s += line(-N * cw / 2 + i * cw, y0 + 0.35, -N * cw / 2 + i * cw, y1 - 0.35, P.coil2, 0.35);
         return s;
       }
-      var outHalf = isRectShape ? Wcoil / 2 : d.OD / 2;
-      var inHalf = isRectShape ? WcoilIn / 2 : d.ID / 2;
-      var Nn = Math.max(1, Math.round(d.N));
+      var sdRect = sd.shape === 'sq' || sd.shape === 'rect';
+      var outHalf = sdRect ? w.coil / 2 : sd.OD / 2;
+      var inHalf = sdRect ? w.coilIn / 2 : sd.ID / 2;
+      var Nn = Math.max(1, Math.round(sd.N));
       var pitchAvail = Math.max(0.25, (outHalf - inHalf) / Nn);
-      var tight = (+d.bundleOD > 0 ? +d.bundleOD : pitchAvail * 0.7) + (+d.turnIns > 0 ? +d.turnIns : 0.2);
+      var tight = (+sd.bundleOD > 0 ? +sd.bundleOD : pitchAvail * 0.7) + (+sd.turnIns > 0 ? +sd.turnIns : 0.2);
       var pitch = Math.max(0.25, Math.min(tight, pitchAvail));
-      var cw = Math.max(0.35, Math.min(+d.bundleOD > 0 ? +d.bundleOD : pitch * 0.7, pitch * 0.98));
+      var cw = Math.max(0.35, Math.min(+sd.bundleOD > 0 ? +sd.bundleOD : pitch * 0.7, pitch * 0.98));
       s += rect(-outHalf, -inHalf, y0, y1, P.fer, P.ferLine, 0.6);
       s += rect(inHalf, outHalf, y0, y1, P.fer, P.ferLine, 0.6);
       for (i = 0; i < Nn; i++) {
@@ -138,43 +166,46 @@
     }
 
     function drawPad(side, inner) {
+      var sd = side === 'rx' ? dR : dT;
+      var w = side === 'rx' ? wR : wT;
+      var loc = layersOf(sd), stk = sd.stack;
       var s = '';
       function yr(l) { return side === 'tx' ? [zTx - l.b, zTx - l.a] : [zRx + l.a, zRx + l.b]; }
-      var wallW = 1.5, ys = side === 'tx' ? [zTx - stack, zTx] : [zRx, zRx + stack];
-      if (d.shellOn !== false) {
-        s += rect(-pad, -pad + wallW, ys[0], ys[1], P.shell, P.shellLine, 0.5, 0.32);
-        s += rect(pad - wallW, pad, ys[0], ys[1], P.shell, P.shellLine, 0.5, 0.32);
+      var wallW = 1.5, ys = side === 'tx' ? [zTx - stk, zTx] : [zRx, zRx + stk];
+      if (sd.shellOn !== false) {
+        s += rect(-w.hous / 2, -w.hous / 2 + wallW, ys[0], ys[1], P.shell, P.shellLine, 0.5, 0.32);
+        s += rect(w.hous / 2 - wallW, w.hous / 2, ys[0], ys[1], P.shell, P.shellLine, 0.5, 0.32);
       }
-      for (var i = local.length - 1; i >= 0; i--) {
-        var l = local[i], y = yr(l), k = l.k;
+      for (var i = loc.length - 1; i >= 0; i--) {
+        var l = loc[i], y = yr(l), k = l.k;
         if (k === 'fin') {
-          if (d.aluOn === false) continue;
+          if (sd.aluOn === false) continue;
           /* 剖切面取在中心筋上：X–Z 截面内是一整条贯通筋，而不是一排筋的端面 */
-          s += rect(-Walu / 2, Walu / 2, y[0], y[1], '#9aa7b3', '#0d1218', 0.6);
-          s += line(-Walu / 2, (y[0] + y[1]) / 2, Walu / 2, (y[0] + y[1]) / 2, '#6c7a87', 0.5);
-          s += line(-Walu / 2, y[0], Walu / 2, y[0], '#c3ced8', 0.55);
+          s += rect(-w.alu / 2, w.alu / 2, y[0], y[1], '#9aa7b3', '#0d1218', 0.6);
+          s += line(-w.alu / 2, (y[0] + y[1]) / 2, w.alu / 2, (y[0] + y[1]) / 2, '#6c7a87', 0.5);
+          s += line(-w.alu / 2, y[0], w.alu / 2, y[0], '#c3ced8', 0.55);
         } else if (k === 'alu') {
-          if (d.aluOn === false) continue;
-          s += rect(-Walu / 2, Walu / 2, y[0], y[1], P.alu, P.aluLine, 0.5, 0.95, 'hatchAlu');
+          if (sd.aluOn === false) continue;
+          s += rect(-w.alu / 2, w.alu / 2, y[0], y[1], P.alu, P.aluLine, 0.5, 0.95, 'hatchAlu');
         } else if (k === 'tim') {
-          if (d.ferOn === false || d.timOn === false) continue;
-          s += rect(-Wtim / 2, Wtim / 2, y[0], y[1], P.tim, P.aluLine, 0.4);
+          if (sd.ferOn === false || sd.timOn === false) continue;
+          s += rect(-w.tim / 2, w.tim / 2, y[0], y[1], P.tim, P.aluLine, 0.4);
         } else if (k === 'fer') {
-          if (d.ferOn === false) continue;
-          s += rect(-Wfer / 2, Wfer / 2, y[0], y[1], P.fer, P.ferLine, 0.5, 0.95, 'hatchFer');
-          var nt = Math.max(1, Math.ceil(Wfer / Math.max(20, d.tile || 100)));
+          if (sd.ferOn === false) continue;
+          s += rect(-w.fer / 2, w.fer / 2, y[0], y[1], P.fer, P.ferLine, 0.5, 0.95, 'hatchFer');
+          var nt = Math.max(1, Math.ceil(w.fer / Math.max(20, sd.tile || 100)));
           for (var j = 1; j < nt; j++) {
-            var xx = -Wfer / 2 + j * Wfer / nt;
+            var xx = -w.fer / 2 + j * w.fer / nt;
             s += line(xx, y[0] + 0.1, xx, y[1] - 0.1, '#0b1015', 0.8);
           }
         } else if (k === 'ins') {
-          if (d.ferOn === false || d.insOn === false) continue;
-          s += rect(-Wfer / 2, Wfer / 2, y[0], y[1], P.ins, P.ferLine, 0.35);
+          if (sd.ferOn === false || sd.insOn === false) continue;
+          s += rect(-w.fer / 2, w.fer / 2, y[0], y[1], P.ins, P.ferLine, 0.35);
         } else if (k === 'shell') {
-          if (d.shellOn === false) continue;
-          s += rect(-pad, pad, y[0], y[1], P.shell, P.shellLine, 0.55, 0.24);
+          if (sd.shellOn === false) continue;
+          s += rect(-w.hous / 2, w.hous / 2, y[0], y[1], P.shell, P.shellLine, 0.55, 0.24);
           var ey = side === 'tx' ? y[1] : y[0];
-          s += line(-pad, ey, pad, ey, P.shellLine, 0.9);
+          s += line(-w.hous / 2, ey, w.hous / 2, ey, P.shellLine, 0.9);
         }
       }
       s += drawCoil(side);
@@ -191,10 +222,10 @@
       '<line x1="0" y1="0" x2="0" y2="5" stroke="' + P.tile + '" stroke-opacity="0.10" stroke-width="0.8"/></pattern>' +
       '</defs>';
     out += line(minX - 8, 0, maxX + 8, 0, '#40505f', 0.7, '5 5');
-    out += drawPad('tx');
+    out += drawPad(d.side === 'rx' ? 'rx' : 'tx');
     if (pair) {
       var rxcx = (d.dx || 0) * sc;
-      var pivot = 'translate(' + rxcx.toFixed(1) + ',0) rotate(' + (-d.tilt).toFixed(3) + ' 0 ' + Y(gap / 2 + stack / 2).toFixed(1) + ')';
+      var pivot = 'translate(' + rxcx.toFixed(1) + ',0) rotate(' + (-d.tilt).toFixed(3) + ' ' + X(0).toFixed(1) + ' ' + Y(gap / 2).toFixed(1) + ')';
       out += '<g transform="' + pivot + '">' + drawPad('rx') + '</g>';
     }
 
@@ -217,7 +248,7 @@
         var _outer = _fieldROut * (1 + 0.04 * _k + 0.01 * _k * _k);
         var _rx = Math.max(1, (_outer - _inner) / 2);
         var _cx = (_outer + _inner) / 2;
-        var _ry = Math.max(_fieldHalfH, 1.1 * _rx);
+        var _ry = _fieldHalfH * (1 + 0.045 * _k);
         _loops.push({ rx: _rx, cx: _cx, ry: _ry, k: _k });
       }
       for (_sgn = -1; _sgn <= 1; _sgn += 2) {
@@ -243,7 +274,7 @@
           { x: _xs, arc: true, sag: _xs - _m2 },
           { x: _end, arc: true, sag: _end - _m3 }
         ];
-        var _ryMax = _loops[4].ry;
+        var _ryMax = pair ? (gap / 2 + Math.min(maxStack, 8) * 0.4) : (stack * 0.9 + 1);
         for (var _i = 0; _i < _specs.length; _i++) {
           var _sp = _specs[_i];
           var _ctrl = _sp.arc ? _sp.x - 2 * (_sp.x < 0 ? -1 : 1) * _sp.sag : _sp.x;
@@ -263,11 +294,11 @@
           var _dx = X(_top[0]) - X(_prev[0]);
           var _dy = Y(_top[1]) - Y(_prev[1]);
           var _deg = (Math.atan2(_dy, _dx) + Math.PI / 2) * 180 / Math.PI;
-          out += '<path id="cf' + _i + '" class="cfline" d="' + _pts.join(' ') +
+          out += '<path id="cf' + _i + '" class="cfline" fill="none" d="' + _pts.join(' ') +
             '" stroke="' + _fieldCol + '"/>';
-          out += '<path class="cfarrow" d="M0,-7 L-3.4,1 L3.4,1 Z" fill="' + _fieldCol +
-            '" transform="translate(' + X(_top[0]).toFixed(1) + ',' + Y(_top[1]).toFixed(1) +
-            ') rotate(' + _deg.toFixed(2) + ')"/>';
+          /* 方向标记统一为小圆点（不再用三角箭头） */
+          out += '<circle class="cfdot" cx="' + X(_top[0]).toFixed(1) + '" cy="' + Y(_top[1]).toFixed(1) +
+            '" r="2.2" fill="' + _fieldCol + '"/>';
           for (var _m = 0; _m < 5; _m++) {
             var _begin = _m === 4 ? '0s' : (-0.72 * (_m + 1)).toFixed(2) + 's';
             out += '<circle class="cfdot" r="1.8" fill="' + _fieldCol + '">' +
@@ -279,10 +310,17 @@
     }
 
     if (VIEW.dims && pair) {
-      /* 充电方向：与 3D 视口一致，TX（下）→ RX（上） */
-      var cdir = pad * 0.78;
-      out += svgVec(X(cdir), Y(-gap / 2), X(cdir), Y(gap / 2), '#19e08a', 1.3);
-      out += svgText(X(cdir) + 6, Y(0) + 4, 'TX → RX', 'start', 8.5, '#19e08a');
+      /* 充电方向：TX、RX 各自一段短箭头（不贯穿），放到视图外侧（右缘） */
+      var vx = W - 20;
+      var yTx0 = Y(-gap / 2), yTx1 = Y(-gap / 4), yRx0 = Y(gap / 4), yRx1 = Y(gap / 2);
+      out += '<line x1="' + vx.toFixed(1) + '" y1="' + yTx0.toFixed(1) + '" x2="' + vx.toFixed(1) +
+        '" y2="' + yTx1.toFixed(1) + '" stroke="#19e08a" stroke-width="0.8" stroke-linecap="round"/>';
+      out += svgHead(vx, yTx1, 0, -1, '#19e08a', 3.1);
+      out += svgText(vx - 6, (yTx0 + yTx1) / 2 + 3, 'TX', 'end', 8, '#19e08a');
+      out += '<line x1="' + vx.toFixed(1) + '" y1="' + yRx0.toFixed(1) + '" x2="' + vx.toFixed(1) +
+        '" y2="' + yRx1.toFixed(1) + '" stroke="#19e08a" stroke-width="0.8" stroke-linecap="round"/>';
+      out += svgHead(vx, yRx1, 0, -1, '#19e08a', 3.1);
+      out += svgText(vx - 6, (yRx0 + yRx1) / 2 + 3, 'RX', 'end', 8, '#19e08a');
     }
 
     if (VIEW.dims) {
@@ -290,7 +328,8 @@
       var xr = maxX + 10, xl = minX - 12;
       if (pair) {
         out += svgArrow(X(xr), Y(-gap / 2), X(xr), Y(gap / 2), cDim);
-        out += svgText(X(xr) + 7, Y(0) + 4, 'Z ' + d.gap, 'start', 9, P.tx);
+        /* 尺寸文字放线左侧，右侧留给外侧的 TX→RX 箭头 */
+        out += svgText(X(xr) - 7, Y(0) + 4, 'Z ' + d.gap, 'end', 9, P.tx);
         out += line(maxX + 1, -gap / 2, xr + 1.5, -gap / 2, cDim, 0.55, '3 3');
         out += line(maxX + 1, gap / 2, xr + 1.5, gap / 2, cDim, 0.55, '3 3');
       }
@@ -303,16 +342,28 @@
       var dimTxt;
       if (pair) {
         /* 组合/对比：标注整板叠层的外壳、磁板与铝板包络 */
-        out += line(-pad, yd, pad, yd, cDim, 0.6, '4 3');
-        out += line(-pad, yd - 2, -pad, yd + 2, cDim, 0.8);
-        out += line(pad, yd - 2, pad, yd + 2, cDim, 0.8);
+        out += line(-Whous / 2, yd, Whous / 2, yd, cDim, 0.6, '4 3');
+        out += line(-Whous / 2, yd - 2, -Whous / 2, yd + 2, cDim, 0.8);
+        out += line(Whous / 2, yd - 2, Whous / 2, yd + 2, cDim, 0.8);
         out += line(-Wfer / 2, yd - 1.5, -Wfer / 2, yd + 1.5, cDim, 0.55);
         out += line(Wfer / 2, yd - 1.5, Wfer / 2, yd + 1.5, cDim, 0.55);
+        /* 板件按 plateShapeOf 决定 L×W 或 Ø；线圈仍按线圈形状 */
+        var plateCn = (d.aluMetal === false) ? '板材' : '铝板';
+        var plateDimTxt = plateSq
+          ? (Whous.toFixed(0) + '×' + (+d.Dhous || 0).toFixed(0) + ' 外壳 · ' +
+             Wfer.toFixed(0) + '×' + (+d.Dfer || 0).toFixed(0) + ' 磁板 · ' +
+             Walu.toFixed(0) + '×' + (+d.Dalu || 0).toFixed(0) + ' ' + plateCn)
+          : ('Ø' + d.Dhous + ' 外壳 · Ø' + d.Dfer + ' 磁板 · Ø' + d.Dalu + ' ' + (d.aluMetal === false ? '板材' : '铝板/散热器'));
         dimTxt = (d.shape === 'dd' || isRectShape)
-          ? ((isRectShape ? (d.geomLout + '×' + d.geomWout + ' 线圈') : (d.ddL + '×' + d.ddW + ' 线圈')) + ' · ' +
-             Whous.toFixed(0) + ' 外壳 · ' + Wfer.toFixed(0) + ' 磁板 · ' + Walu.toFixed(0) + ' 铝板')
-          : ('Ø' + d.Dhous + ' 外壳 · Ø' + d.Dfer + ' 磁板 · Ø' + d.Dalu + ' 铝板/散热器');
-        dimTxt += ' · 总高 ' + fmt(2 * stack + gap, 1);
+          ? ((isRectShape ? (d.geomLout + '×' + d.geomWout + ' 线圈') : (d.ddL + '×' + d.ddW + ' 线圈')) + ' · ' + plateDimTxt)
+          : plateDimTxt;
+        if (d.rxLinked === false) {
+          var label = function (sd) {
+            return (sd.shape === 'circ' ? 'Ø' + sd.OD : sd.geomLout + '×' + sd.geomWout) + ' / ' + sd.N + ' 匝';
+          };
+          dimTxt = 'TX ' + label(dT) + ' · RX ' + label(dR);
+        }
+        dimTxt += ' · 总高 ' + fmt(dT.stack + dR.stack + gap, 1);
       } else {
         /* 单侧：只标该侧线圈本体，不混入外壳/磁板/铝板参数 */
         var halfCoilDim = (d.shape === 'dd' ? (+d.ddL || Wcoil) : Wcoil) / 2;
@@ -328,7 +379,7 @@
         else dimTxt = 'Ø' + d.OD + ' / Ø' + d.ID.toFixed(1) + ' 线圈';
         dimTxt += ' · ' + d.N + ' 匝 · 束径 ' + (+d.bundleOD || 0).toFixed(2) + ' mm · 高 ' + (+d.coilH || 0).toFixed(2) + ' mm';
       }
-      out += svgText(X(0), Y(yd) + 16, dimTxt, 'middle', 9, P.tx2);
+      /* 视图下方不再显示尺寸文字（按需求移除） */
       if (pair && (Math.abs(d.dx) > 0.05 || Math.abs(d.dy) > 0.05)) {
         out += svgArrow(X(0), Y(0), X(d.dx), Y(0), cOff);
         out += svgText(X(d.dx / 2), Y(0) - 7, 'δx ' + fmt(d.dx, 0) + ' mm', 'middle', 9, cOff);
@@ -336,12 +387,11 @@
       /* 标题已在面板头部显示，截面内不再重复“上：RX 接收板 / 截面：X–Z 平面”。 */
       if (pair && Math.abs(d.dy) > 0.05) out += svgText(8, 14, 'Y 向偏心 ' + fmt(d.dy, 0) + ' mm（垂直纸面）', 'start', 9.5, P.warn);
       if (pair && d.tilt > 0.01) {
-        out += line(d.dx - pad, gap / 2, d.dx + pad, gap / 2, '#a08a55', 0.6, '4 3');
-        out += svgText(X(d.dx + pad) - 4, Y(gap / 2) - 5, '倾斜 ' + fmt(d.tilt, 1) + '°', 'end', 9, P.warn);
+        out += line(d.dx - Whous / 2, gap / 2, d.dx + Whous / 2, gap / 2, '#a08a55', 0.6, '4 3');
+        out += svgText(X(d.dx + Whous / 2) - 4, Y(gap / 2) - 5, '倾斜 ' + fmt(d.tilt, 1) + '°', 'end', 9, P.warn);
       }
     }
     svg.innerHTML = out;
-    if (window.__xparamRender) window.__xparamRender(d, pair);
     var sl = el('xsecScale'); if (sl) sl.textContent = '1 mm ≈ ' + sc.toFixed(2) + ' px';
   }
 
@@ -358,6 +408,7 @@
     return p;
   }
   function renderPlan(d) {
+    if (d.side === 'rx' && d.rxLinked === false) d = d.rx;
     var svg = el('xplan'); if (!svg) return;
     var P = pal2d();
     /* viewBox=实际容器像素：1 单位=1 屏幕像素，文字随分割条不再缩放 */
@@ -370,14 +421,21 @@
     var Wc = isDD ? (d.ddW || d.OD) : (isRect ? d.geomWout : d.OD);
     var delta = isDD ? Math.max(0, Lc - Wc) : 0;
     var nonRound=isRect||d.shape==='sq';
-    var padL = isDD?(d.DhousL||d.Dhous):(nonRound?(d.DhousL||d.Dhous):d.Dhous), padW=nonRound?d.Dhous:d.Dhous;
     var dx = +d.dx || 0, dy = +d.dy || 0;
     var pside = d.side || 'both';
     var pairPlan = pside === 'both' || pside === 'compare';
     /* 单侧视图只有一块板：RX 放在原点，偏心只用于组合视图 */
     var rxX = pairPlan ? dx : 0, rxY = pairPlan ? dy : 0;
-    var minX = Math.min(-padL / 2, rxX - padL / 2), maxX = Math.max(padL / 2, rxX + padL / 2);
-    var minY = Math.min(-padW / 2, rxY - padW / 2), maxY = Math.max(padW / 2, rxY + padW / 2);
+    var rx = pairPlan && d.rxLinked === false ? d.rx : d;
+    function extent(sd, long) {
+      var rect = sd.shape === 'rect' || sd.shape === 'sq';
+      var coil = rect ? (long ? sd.geomLout : sd.geomWout) : sd.OD;
+      var useL = long && plateShapeOf(sd) === 'square';
+      return Math.max(coil, useL ? sd.DhousL : sd.Dhous, useL ? sd.DferL : sd.Dfer, useL ? sd.DaluL : sd.Dalu) / 2;
+    }
+    var txL=extent(d,true), txW=extent(d,false), rxL=extent(rx,true), rxW=extent(rx,false);
+    var minX = Math.min(-txL, rxX - rxL), maxX = Math.max(txL, rxX + rxL);
+    var minY = Math.min(-txW, rxY - rxW), maxY = Math.max(txW, rxY + rxW);
     var cxMm = (minX + maxX) / 2, cyMm = (minY + maxY) / 2;
     var Wmm = maxX - minX + 26, Hmm = maxY - minY + 26;
     var sc = Math.min((W - 46) / Wmm, (H - 58) / Hmm) * 0.96;
@@ -389,12 +447,12 @@
         '" width="' + (w * sc).toFixed(1) + '" height="' + (h * sc).toFixed(1) +
         '" rx="' + Math.max(0.5, r * sc).toFixed(1) + '" ' + attrs + '/>';
     }
-    function padSvg(size, cmX, cmY, attrs) {
+    function padSvg(size, cmX, cmY, attrs, sd) {
       if (isDD) {
         var w = size + delta;
         return rectSvg(cmX, cmY, w, size, Math.min(size * 0.5, w * 0.12), attrs);
       }
-      if (nonRound) {
+      if (nonRound && (!sd || sd.shape !== 'circ')) {
         var isHousing=Math.abs(size-d.Dhous)<0.5, isFerrite=Math.abs(size-d.Dfer)<0.5;
         var baseW=isHousing?d.Dhous:(isFerrite?d.Dfer:d.Dalu);
         var baseL=isHousing?(d.DhousL||d.Dhous):(isFerrite?(d.DferL||d.Dfer):(d.DaluL||d.Dalu));
@@ -403,7 +461,8 @@
       }
       return '<circle cx="' + X(cmX).toFixed(1) + '" cy="' + Y(cmY).toFixed(1) + '" r="' + (size / 2 * sc).toFixed(1) + '" ' + attrs + '/>';
     }
-    function padPlateSvg(size, cmX, cmY, attrs, sizeL) {
+    function padPlateSvg(size, cmX, cmY, attrs, sizeL, sd) {
+      var d = sd || basePad;
       if (d.ferShape === 'square') {
         var w = Math.max(2, +size || 0), l = Math.max(w, +sizeL || w);
         return rectSvg(cmX, cmY, l, w, Math.min(Math.max(0, d.ferR || 0), w / 2), attrs);
@@ -413,7 +472,7 @@
       }
       return padSvg(size, cmX, cmY, attrs);
     }
-    var out = '', Ro = d.OD / 2, Ri = d.ID / 2, i;
+    var basePad = d, out = '', i;
     out += '<defs><clipPath id="clipTX">' + padPlateSvg(d.Dfer, 0, 0, '', d.DferL || d.Dfer) + '</clipPath></defs>';
     if(d.shellOn!==false) out += padPlateSvg(d.Dhous, 0, 0, 'fill="rgba(86,168,255,.045)" stroke="' + P.shellLine + '" stroke-width="1.1"', d.DhousL || d.Dhous);
     if(d.ferOn!==false){
@@ -491,88 +550,86 @@
         out += svgArrow(X(Lc * 0.08), Y(Wc * 0.62), X(Lc * 0.28), Y(Wc * 0.62), P.coil, 1);
       }
     } else {
-      var nonRoundW = nonRound ? (+d.geomLout || d.OD) : d.OD;
-      var nonRoundH = nonRound ? (+d.geomWout || d.OD) : d.OD;
-      var inW2 = nonRound ? (+d.geomLin || d.ID) : d.ID;
-      var inH2 = nonRound ? (+d.geomWin || d.ID) : d.ID;
-      var Nn = Math.max(1, Math.round(d.N));
-      var pitchAvail = nonRound ? Math.min((nonRoundW - inW2) / 2 / Nn, (nonRoundH - inH2) / 2 / Nn) : (d.OD - d.ID) / 2 / Nn;
-      var tightP = (+d.bundleOD > 0 ? +d.bundleOD : Math.max(0.8, pitchAvail * 0.7)) + (+d.turnIns > 0 ? +d.turnIns : 0.2);
-      var pitchP = Math.max(0.2, Math.min(tightP, Math.max(0.2, pitchAvail)));
-      var cwMm = Math.max(0.2, Math.min(+d.bundleOD > 0 ? +d.bundleOD : pitchP * 0.7, pitchP * 0.98));
-      var swPx = Math.max(0.5, Math.min(3.2, cwMm * sc));
-      /* 示意图按节距留缝，避免 Litz 外径接近节距时螺旋被看成同心圆 */
-      var swPxTrace = Math.max(0.55, Math.min(2.8, Math.min(cwMm, pitchP * 0.58) * sc));
-      if (nonRound) {
-        /* 中间空心窗口：evenodd 填充外框并挖掉内窗，明确“中间是空的” */
-        var winPath = 'M' + X(-nonRoundW / 2).toFixed(1) + ',' + Y(nonRoundH / 2).toFixed(1) +
-          ' H' + X(nonRoundW / 2).toFixed(1) + ' V' + Y(-nonRoundH / 2).toFixed(1) + ' H' + X(-nonRoundW / 2).toFixed(1) + ' Z' +
-          ' M' + X(-inW2 / 2).toFixed(1) + ',' + Y(inH2 / 2).toFixed(1) +
-          ' H' + X(inW2 / 2).toFixed(1) + ' V' + Y(-inH2 / 2).toFixed(1) + ' H' + X(-inW2 / 2).toFixed(1) + ' Z';
-        out += '<path d="' + winPath + '" fill-rule="evenodd" fill="rgba(8,12,16,.30)" stroke="none"/>';
-        out += rectSvg(0, 0, inW2, inH2, Math.min(inH2 * 0.12, inH2 / 2), 'fill="none" stroke="' + P.tx2 + '" stroke-width="0.8" stroke-dasharray="4 3" stroke-opacity=".75"');
-        out += svgText(X(0), Y(0) + 13, '空心内窗 ' + (+d.geomLin).toFixed(1) + '×' + (+d.geomWin).toFixed(1), 'middle', 8.5, P.tx2);
-      }
-      /* 平面螺旋：一条连续走线从外圈绕到内圈，替代同心圆/同心矩形 */
-      function spiralPathSvg(wOut, hOut, wIn, hIn, turns, round, ox, oy) {
-        var steps = Math.max(160, Math.ceil(turns * 84));
-        var expo = round ? 1 : 0.38;             /* 指数越小，矩形边越直、角越圆 */
-        var pts = [];
-        ox = ox || 0; oy = oy || 0;
-        for (var s = 0; s <= steps; s++) {
-          var t = s / steps;
-          var ang = Math.PI / 2 + t * 2 * Math.PI * turns;
-          var w = wOut - (wOut - wIn) * t, h = hOut - (hOut - hIn) * t;
-          var co = Math.cos(ang), si = Math.sin(ang);
-          var sx = Math.sign(co) * Math.pow(Math.abs(co), expo);
-          var sy = Math.sign(si) * Math.pow(Math.abs(si), expo);
-          pts.push(X(sx * w / 2 + ox).toFixed(1) + ',' + Y(sy * h / 2 + oy).toFixed(1));
+      function drawWinding(d, x, y, color, dash) {
+        var nonRound = d.shape === 'rect' || d.shape === 'sq';
+        var nonRoundW = nonRound ? (+d.geomLout || d.OD) : d.OD;
+        var nonRoundH = nonRound ? (+d.geomWout || d.OD) : d.OD;
+        var inW2 = nonRound ? (+d.geomLin || d.ID) : d.ID;
+        var inH2 = nonRound ? (+d.geomWin || d.ID) : d.ID;
+        var Nn = Math.max(1, Math.round(d.N));
+        var pitchAvail = nonRound ? Math.min((nonRoundW - inW2) / 2 / Nn, (nonRoundH - inH2) / 2 / Nn) : (d.OD - d.ID) / 2 / Nn;
+        var tightP = (+d.bundleOD > 0 ? +d.bundleOD : Math.max(0.8, pitchAvail * 0.7)) + (+d.turnIns > 0 ? +d.turnIns : 0.2);
+        var pitchP = Math.max(0.2, Math.min(tightP, Math.max(0.2, pitchAvail)));
+        var cwMm = Math.max(0.2, Math.min(+d.bundleOD > 0 ? +d.bundleOD : pitchP * 0.7, pitchP * 0.98));
+        var swPx = Math.max(0.5, Math.min(3.2, cwMm * sc));
+        /* 示意图按节距留缝，避免 Litz 外径接近节距时螺旋被看成同心圆 */
+        var swPxTrace = Math.max(0.55, Math.min(2.8, Math.min(cwMm, pitchP * 0.58) * sc));
+        if (nonRound && !dash) {
+          /* 中间空心窗口：evenodd 填充外框并挖掉内窗，明确“中间是空的” */
+          var winPath = 'M' + X(-nonRoundW / 2).toFixed(1) + ',' + Y(nonRoundH / 2).toFixed(1) +
+            ' H' + X(nonRoundW / 2).toFixed(1) + ' V' + Y(-nonRoundH / 2).toFixed(1) + ' H' + X(-nonRoundW / 2).toFixed(1) + ' Z' +
+            ' M' + X(-inW2 / 2).toFixed(1) + ',' + Y(inH2 / 2).toFixed(1) +
+            ' H' + X(inW2 / 2).toFixed(1) + ' V' + Y(-inH2 / 2).toFixed(1) + ' H' + X(-inW2 / 2).toFixed(1) + ' Z';
+          out += '<path d="' + winPath + '" fill-rule="evenodd" fill="rgba(8,12,16,.30)" stroke="none"/>';
+          out += rectSvg(0, 0, inW2, inH2, Math.min(inH2 * 0.12, inH2 / 2), 'fill="none" stroke="' + P.tx2 + '" stroke-width="0.8" stroke-dasharray="4 3" stroke-opacity=".75"');
+          out += svgText(X(0), Y(0) + 13, '空心内窗 ' + (+d.geomLin).toFixed(1) + '×' + (+d.geomWin).toFixed(1), 'middle', 8.5, P.tx2);
         }
-        return 'M' + pts.join('L');
-      }
-      var outerW = nonRound ? (nonRoundW - cwMm) : (d.OD - cwMm);
-      var outerH = nonRound ? (nonRoundH - cwMm) : (d.OD - cwMm);
-      var innerW = nonRound ? Math.max(cwMm, inW2 + cwMm) : Math.max(cwMm, d.ID + cwMm);
-      var innerH = nonRound ? Math.max(cwMm, inH2 + cwMm) : Math.max(cwMm, d.ID + cwMm);
-      function drawSpiral(ox, oy, color, dash) {
-        if (outerW > innerW + 0.5 && outerH > innerH + 0.5) {
-          out += '<path d="' + spiralPathSvg(outerW, outerH, innerW, innerH, Nn, !nonRound, ox, oy) +
-            '" fill="none" stroke="' + color + '" stroke-width="' + swPxTrace +
-            '" stroke-opacity=".96" stroke-linecap="round" stroke-linejoin="round"' +
-            (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/>';
-        } else {
-          var rrMid = (d.OD + d.ID) / 4;
-          out += '<circle cx="' + X(ox).toFixed(1) + '" cy="' + Y(oy).toFixed(1) + '" r="' + (rrMid * sc).toFixed(1) +
-            '" fill="none" stroke="' + color + '" stroke-width="' + swPxTrace + '"/>';
+        /* 平面螺旋：一条连续走线从外圈绕到内圈，替代同心圆/同心矩形 */
+        function spiralPathSvg(wOut, hOut, wIn, hIn, turns, round, ox, oy) {
+          var steps = Math.max(160, Math.ceil(turns * 84));
+          var expo = round ? 1 : 0.38;             /* 指数越小，矩形边越直、角越圆 */
+          var pts = [];
+          ox = ox || 0; oy = oy || 0;
+          for (var s = 0; s <= steps; s++) {
+            var t = s / steps;
+            var ang = Math.PI / 2 + t * 2 * Math.PI * turns;
+            var w = wOut - (wOut - wIn) * t, h = hOut - (hOut - hIn) * t;
+            var co = Math.cos(ang), si = Math.sin(ang);
+            var sx = Math.sign(co) * Math.pow(Math.abs(co), expo);
+            var sy = Math.sign(si) * Math.pow(Math.abs(si), expo);
+            pts.push(X(sx * w / 2 + ox).toFixed(1) + ',' + Y(sy * h / 2 + oy).toFixed(1));
+          }
+          return 'M' + pts.join('L');
         }
-        var leadTopY = nonRound ? (nonRoundH / 2 - cwMm / 2) : (d.OD / 2 - cwMm / 2);
-        out += '<line x1="' + X(ox).toFixed(1) + '" y1="' + Y(oy + leadTopY).toFixed(1) + '" x2="' + X(ox).toFixed(1) + '" y2="' + Y(oy + leadTopY + 5).toFixed(1) + '" stroke="' + color + '" stroke-width="' + swPxTrace + '"/>';
-        var leadInY = nonRound ? (inH2 / 2 + cwMm / 2) : (d.ID / 2 + cwMm / 2);
-        out += '<line x1="' + X(ox).toFixed(1) + '" y1="' + Y(oy + leadInY).toFixed(1) + '" x2="' + X(ox).toFixed(1) + '" y2="' + Y(oy + leadInY - 5).toFixed(1) + '" stroke="' + color + '" stroke-width="' + swPxTrace + '" stroke-dasharray="2 1.4"/>';
-        out += '<circle cx="' + X(ox).toFixed(1) + '" cy="' + Y(oy + leadInY - 5).toFixed(1) + '" r="1.5" fill="' + color + '"/>';
-        out += '<circle cx="' + X(ox).toFixed(1) + '" cy="' + Y(oy + leadTopY).toFixed(1) + '" r="' + (swPxTrace * 0.5).toFixed(1) + '" fill="' + color + '"/>';
-        out += '<circle cx="' + X(ox).toFixed(1) + '" cy="' + Y(oy + leadInY).toFixed(1) + '" r="' + (swPxTrace * 0.5).toFixed(1) + '" fill="' + color + '"/>';
+        var outerW = nonRound ? (nonRoundW - cwMm) : (d.OD - cwMm);
+        var outerH = nonRound ? (nonRoundH - cwMm) : (d.OD - cwMm);
+        var innerW = nonRound ? Math.max(cwMm, inW2 + cwMm) : Math.max(cwMm, d.ID + cwMm);
+        var innerH = nonRound ? Math.max(cwMm, inH2 + cwMm) : Math.max(cwMm, d.ID + cwMm);
+        function drawSpiral(ox, oy, color, dash) {
+          if (outerW > innerW + 0.5 && outerH > innerH + 0.5) {
+            out += '<path d="' + spiralPathSvg(outerW, outerH, innerW, innerH, Nn, !nonRound, ox, oy) +
+              '" fill="none" stroke="' + color + '" stroke-width="' + swPxTrace +
+              '" stroke-opacity=".96" stroke-linecap="round" stroke-linejoin="round"' +
+              (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/>';
+          } else {
+            var rrMid = (d.OD + d.ID) / 4;
+            out += '<circle cx="' + X(ox).toFixed(1) + '" cy="' + Y(oy).toFixed(1) + '" r="' + (rrMid * sc).toFixed(1) +
+              '" fill="none" stroke="' + color + '" stroke-width="' + swPxTrace + '"/>';
+          }
+          var leadTopY = nonRound ? (nonRoundH / 2 - cwMm / 2) : (d.OD / 2 - cwMm / 2);
+          out += '<line x1="' + X(ox).toFixed(1) + '" y1="' + Y(oy + leadTopY).toFixed(1) + '" x2="' + X(ox).toFixed(1) + '" y2="' + Y(oy + leadTopY + 5).toFixed(1) + '" stroke="' + color + '" stroke-width="' + swPxTrace + '"/>';
+          var leadInY = nonRound ? (inH2 / 2 + cwMm / 2) : (d.ID / 2 + cwMm / 2);
+          out += '<line x1="' + X(ox).toFixed(1) + '" y1="' + Y(oy + leadInY).toFixed(1) + '" x2="' + X(ox).toFixed(1) + '" y2="' + Y(oy + leadInY - 5).toFixed(1) + '" stroke="' + color + '" stroke-width="' + swPxTrace + '" stroke-dasharray="2 1.4"/>';
+          out += '<circle cx="' + X(ox).toFixed(1) + '" cy="' + Y(oy + leadInY - 5).toFixed(1) + '" r="1.5" fill="' + color + '"/>';
+          out += '<circle cx="' + X(ox).toFixed(1) + '" cy="' + Y(oy + leadTopY).toFixed(1) + '" r="' + (swPxTrace * 0.5).toFixed(1) + '" fill="' + color + '"/>';
+          out += '<circle cx="' + X(ox).toFixed(1) + '" cy="' + Y(oy + leadInY).toFixed(1) + '" r="' + (swPxTrace * 0.5).toFixed(1) + '" fill="' + color + '"/>';
+        }
+        drawSpiral(x, y, color, dash);
       }
-      if (pside === 'tx') {
-        drawSpiral(0, 0, P.coil, '');
-      } else if (pside === 'rx') {
-        drawSpiral(rxX, rxY, P.coil, '');
-      } else if (pside === 'compare') {
-        drawSpiral(0, 0, P.coil, '');
-        drawSpiral(rxX, rxY, P.coil2, '4 2');
-      } else {
-        drawSpiral(0, 0, P.coil, '');
+      drawWinding(d, 0, 0, P.coil, '');
+      if (pside === 'compare' || (pairPlan && d.rxLinked === false)) {
+        drawWinding(rx, rxX, rxY, P.coil2, '4 2');
       }
     }
-    if(d.shellOn!==false) out += padPlateSvg(d.Dhous, rxX, rxY, 'fill="rgba(245,185,59,.055)" stroke="#f5b93b" stroke-width="1.1" stroke-dasharray="6 4"', d.DhousL || d.Dhous);
-    if (nonRound) {
-      var coilR = Math.min(d.geomWout * 0.12, d.geomWout / 2);
-      out += rectSvg(rxX, rxY, d.geomLout, d.geomWout, coilR, 'fill="none" stroke="#f5b93b" stroke-width="0.55" stroke-opacity=".55" stroke-dasharray="3 3"');
-      out += rectSvg(rxX, rxY, d.geomLout, d.geomWout, coilR, 'fill="none" stroke="' + P.coil + '" stroke-width="0.7" stroke-opacity=".45"');
-    } else {
-      var coilSize = isDD ? d.ddW : d.OD;
-      out += padSvg(coilSize, rxX, rxY, 'fill="none" stroke="#f5b93b" stroke-width="0.55" stroke-opacity=".55" stroke-dasharray="3 3"');
-      out += padSvg(coilSize, rxX, rxY, 'fill="none" stroke="' + P.coil + '" stroke-width="0.7" stroke-opacity=".45"');
+    if (pairPlan) {
+      if (rx.shellOn !== false) out += padPlateSvg(rx.Dhous, rxX, rxY, 'fill="rgba(245,185,59,.055)" stroke="#f5b93b" stroke-width="1.1" stroke-dasharray="6 4"', rx.DhousL || rx.Dhous, rx);
+      if (rx !== d && rx.ferOn !== false) out += padPlateSvg(rx.Dfer, rxX, rxY, 'fill="none" stroke="#f5b93b" stroke-width=".7" stroke-dasharray="3 3"', rx.DferL || rx.Dfer, rx);
+      var attrs = 'fill="none" stroke="#f5b93b" stroke-width="0.55" stroke-opacity=".55" stroke-dasharray="3 3"';
+      if (rx.shape === 'rect' || rx.shape === 'sq') {
+        out += rectSvg(rxX, rxY, rx.geomLout, rx.geomWout, rx.geomWout * 0.12, attrs);
+      } else {
+        out += padSvg(isDD ? rx.ddW : rx.OD, rxX, rxY, attrs, rx);
+      }
     }
     out += '<line x1="' + (X(0) - 6).toFixed(1) + '" y1="' + Y(0).toFixed(1) + '" x2="' + (X(0) + 6).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="' + P.strong + '" stroke-width="1"/>';
     out += '<line x1="' + X(0).toFixed(1) + '" y1="' + (Y(0) - 6).toFixed(1) + '" x2="' + X(0).toFixed(1) + '" y2="' + (Y(0) + 6).toFixed(1) + '" stroke="' + P.strong + '" stroke-width="1"/>';

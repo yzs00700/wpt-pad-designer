@@ -222,7 +222,8 @@
   function buildFins(mesh, d, y0, y1, xf) {
     var n = Math.max(2, d.nFin || 0), pitch = d.finW + d.finP, span = (n - 1) * pitch;
     var clip;
-    if (d.shape === 'rect' || d.shape === 'sq') {
+    var plateSq = plateShapeOf(d) === 'square';
+    if (plateSq) {
       var aw = (d.DaluL || d.Dalu) * 0.98, ah = d.Dalu * 0.98;
       clip = ensureCCW(roundRectPath(aw, ah, Math.min(ah * 0.12, ah / 2), 14));
     } else {
@@ -295,7 +296,7 @@
         /* 同一引出半径，保证标注的上下顺序与层序一致 */
         var p = [-(d.DhousL || d.Dhous) * 0.485, (y0 + y1) / 2, 0];
         if (xf) p = xf(p);
-        var lnm = (k === 'alu') ? (d.aluType === 'heatsink' ? '散热器' : '铝板') : LABEL_NAME[k];
+        var lnm = (k === 'alu') ? (d.aluType === 'heatsink' ? '散热器' : (d.aluMetal === false ? '板材' : '铝板')) : LABEL_NAME[k];
         var lval = (k === 'alu' && d.aluType === 'heatsink') ? (d.ta + d.finH) : t;
         labels.push({ p: p, text: lnm + ' ' + fmt(lval, lval < 1 ? 2 : 1), kind: 'layer', k: k });
       }
@@ -310,17 +311,22 @@
   function buildScene(d) {
     var meshes = {}, labels = [];
     var side = d.side || 'both';
-    var off = Math.max(40, Math.max(d.DhousL || 0, d.Dhous || 0, d.OD || 250) * 0.62);
+    /* TX/RX 分侧：d.tx / d.rx 存在时各用各的几何，否则退回同一套 d */
+    var dTX = d.tx || d, dRX = d.rx || d;
+    var off = Math.max(40, Math.max(
+      d.DhousL || 0, d.Dhous || 0,
+      (d.rx && (d.rx.DhousL || d.rx.Dhous)) || 0,
+      d.OD || 250) * 0.62);
     if (side === 'tx') {
-      buildPad(meshes, d, 'tx', labels);
+      buildPad(meshes, dTX, 'tx', labels);
     } else if (side === 'rx') {
-      buildPad(meshes, d, 'rx', labels);
+      buildPad(meshes, dRX, 'rx', labels);
     } else if (side === 'compare') {
-      buildPad(meshes, d, 'tx', labels, -off);
-      buildPad(meshes, d, 'rx', labels, off);
+      buildPad(meshes, dTX, 'tx', labels, -off);
+      buildPad(meshes, dRX, 'rx', labels, off);
     } else {
-      buildPad(meshes, d, 'tx', labels);
-      buildPad(meshes, d, 'rx', labels);
+      buildPad(meshes, dTX, 'tx', labels);
+      buildPad(meshes, dRX, 'rx', labels);
     }
     var list = [], min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9];
     Object.keys(meshes).forEach(function (k) {

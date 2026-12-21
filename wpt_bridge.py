@@ -40,6 +40,58 @@ except Exception:
     pass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+# ---------- 定标设备（TH2830 ← ROCK 记录台）中转 ----------
+CALIB_CFG = {"addr": "172.16.5.78:8088"}
+
+def _calib_norm(addr):
+    s = str(addr or "").strip()
+    if s.lower().startswith("http://"):
+        s = s[7:]
+    elif s.lower().startswith("https://"):
+        s = s[8:]
+    return s.strip().strip("/")
+
+def _calib_cfg_path():
+    return os.path.join(_DATA_DIR, "calib_device.json")
+
+def _calib_addr():
+    try:
+        with open(_calib_cfg_path(), "r", encoding="utf-8") as fh:
+            d = json.loads(fh.read() or "{}")
+            if d.get("addr"):
+                CALIB_CFG["addr"] = _calib_norm(d["addr"])
+    except Exception:
+        pass
+    return _calib_norm(CALIB_CFG["addr"])
+
+def _calib_addr_save(addr):
+    CALIB_CFG["addr"] = _calib_norm(addr)
+    try:
+        os.makedirs(_DATA_DIR, exist_ok=True)
+        with open(_calib_cfg_path(), "w", encoding="utf-8") as fh:
+            json.dump({"addr": CALIB_CFG["addr"]}, fh)
+    except Exception:
+        pass
+
+def _calib_proxy(path, payload=None, timeout=5.0):
+    import urllib.request
+    addr = _calib_addr()
+    if not addr:
+        return {"ok": False, "connected": False, "error": "未配置定标设备地址"}
+    url = "http://" + addr + path
+    data = None
+    headers = {}
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8", "replace"))
+    except Exception as e:
+        return {"ok": False, "connected": False,
+                "error": "定标设备连接失败（%s）：%s" % (addr, e)}
 _DATA_DIR = os.environ.get("WPT_DATA_DIR")
 
 
@@ -99,7 +151,16 @@ def detect_aedt():
     return {"found": False, "version": AEDT_LABEL, "root": "", "exe": "", "drive": ""}
 
 
-AEDT_INFO = detect_aedt()
+_AEDT_INFO = None
+
+
+def aedt_info():
+    """Lazy AEDT detection: scan only when a request actually needs it."""
+    global _AEDT_INFO
+    if _AEDT_INFO is None:
+        _AEDT_INFO = detect_aedt()
+    return _AEDT_INFO
+
 
 PORT = 8765
 LOCK = threading.Lock()
@@ -1173,9 +1234,18 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if path == "/calib/config":
+            return self._json({"ok": True, "addr": _calib_addr()})
+        if path == "/calib/state":
+            return self._json(_calib_proxy("/api/state", timeout=4.0))
+        if path == "/calib/records":
+            qs = parse_qs(urlparse(self.path).query)
+            lim = str((qs.get("limit") or ["50"])[0])
+            return self._json(_calib_proxy("/api/records?limit=" + lim, timeout=6.0))
         if path == "/health":
             return self._json({"ok": True, "busy": LOCK.locked() or JOB_ACTIVE,
-                               "job_active": JOB_ACTIVE, "api_version": 2,
+                               "job_active": JOB_ACTIVE, "api_version": 3,
+                               "app_dir": HERE,
                                "t": time.strftime("%H:%M:%S")})
         if path == "/solve3d/status":
             qs = parse_qs(urlparse(self.path).query)
@@ -1192,7 +1262,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": "温度任务不存在或已过期"}, 404)
             return self._json(job)
         if path == "/detect":
-            info = dict(AEDT_INFO)
+            info = dict(aedt_info())
             info["ok"] = True
             try:
                 info["pyaedt"] = importlib.util.find_spec("ansys.aedt.core") is not None
@@ -1229,6 +1299,20 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(urlparse(self.path).query)
             code, obj = wpt_projects.dispatch("POST", path, query, body, _DATA_DIR)
             return self._json(obj, code)
+        if path in ("/calib/config", "/calib/measure", "/calib/settings",
+                    "/calib/record_now", "/calib/record/start", "/calib/record/stop"):
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            except Exception as e:
+                return self._json({"ok": False, "error": "请求体解析失败: %s" % e}, 400)
+            if path == "/calib/config":
+                _calib_addr_save(str(body.get("addr") or "").strip())
+                return self._json({"ok": True, "addr": CALIB_CFG["addr"]})
+            remote = {"/calib/measure": "/api/measure", "/calib/settings": "/api/settings",
+                      "/calib/record_now": "/api/record_now", "/calib/record/start": "/api/record/start",
+                      "/calib/record/stop": "/api/record/stop"}[path]
+            return self._json(_calib_proxy(remote, payload=body or {}, timeout=8.0))
         if path not in ("/solve", "/solve3d", "/solve3d/cancel", "/solve/cancel",
                         "/thermal", "/thermal/cancel"):
             return self._json({"error": "not found"}, 404)
@@ -1356,11 +1440,7 @@ def main():
     print("   3D 任务    : POST http://localhost:%d/solve3d（后台子进程）" % port)
     print("   健康检查   : http://localhost:%d/health" % port)
     print("   环境探测   : http://localhost:%d/detect" % port)
-    if AEDT_INFO.get("found"):
-        print("   AEDT 检测  : 已找到 %s（%s 盘）" % (AEDT_INFO["version"], AEDT_INFO["drive"]))
-        print("                %s" % AEDT_INFO["exe"])
-    else:
-        print("   AEDT 检测  : 未找到 AEDT %s，网页将只使用解析模型" % AEDT_LABEL)
+    print("   AEDT 检测  : AEDT 按需检测（访问 /detect 时扫描）")
     print("   工程输出   : %s" % OUT)
     print("   关闭服务   : Ctrl+C")
     print("=" * 62)

@@ -36,6 +36,16 @@
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
     return s;
   }
+  var GL_TRIED = false;
+  function ensureGL() {
+    if (GL) return true;
+    if (GL_TRIED) return false;
+    GL_TRIED = true;
+    initGL();
+    /* 首次构建场景时 GL 可能尚未就绪（uploadScene 会跳过），初始化后补传一次 */
+    if (GL && VIEW && VIEW.meshes && VIEW.meshes.length) uploadScene();
+    return !!GL;
+  }
   function initGL() {
     var cv = el('c3d'), gl = null;
     try { gl = cv.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false, depth: true, preserveDrawingBuffer: true }); } catch (e) {}
@@ -233,7 +243,8 @@
   }
 
   function drawGL() {
-    if (!GL || !VIEW.w || !VIEW.h) return;
+    if (!VIEW.w || !VIEW.h) return;
+    if (!ensureGL()) return;
     var gl = GL.gl;
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     var cam = camera();
@@ -264,7 +275,7 @@
   }
 
   function resizeGL() {
-    if (!GL) return;
+    if (!ensureGL()) return;
     ensureSize();
     updateFit();
     applyZoom();
@@ -398,10 +409,10 @@
       for (i = 0; i < NL; i++) {
         var phi2 = Math.PI * 2 * i / NL + 0.2 + phiOff;
         var tp = (ph * 0.35 + i * 0.11) % 1;
-        for (var m = 0; m < 3; m++) {
-          var th2 = Math.PI * 2 * ((tp + m / 3) % 1), r2 = rOff + baseR * FIELD_SHORT_RATIO * (1 - Math.cos(th2));
+        for (var m = 0; m < 2; m++) {
+          var th2 = Math.PI * 2 * ((tp + m / 2) % 1), r2 = rOff + baseR * FIELD_SHORT_RATIO * (1 - Math.cos(th2));
           var s2 = project([r2 * Math.cos(phi2) * sx, yc + span * Math.sin(th2), r2 * Math.sin(phi2) * sz], cam.vp);
-          if (s2) { ctx.beginPath(); ctx.arc(s2[0], s2[1], 2.0, 0, Math.PI * 2); ctx.fillStyle = cols[c]; ctx.fill(); }
+          if (s2) { ctx.beginPath(); ctx.arc(s2[0], s2[1], 1.8, 0, Math.PI * 2); ctx.fillStyle = cols[c]; ctx.fill(); }
         }
       }
       ctx.restore();
@@ -514,12 +525,15 @@
       if (o0 && o1 && Math.hypot(o1[0] - o0[0], o1[1] - o0[1]) > 10) dimLine(ctx, o0, o1, 'δ ' + Math.hypot(d.dx, d.dy).toFixed(0) + ' mm', p.warn);
     }
     if (VIEW.ann && pair) {
-      var cxDir = (d.DhousL || d.Dhous) * 0.43;
-      var v0 = project([cxDir, -d.gap / 2, 0], cam.vp);
-      var v1 = project([cxDir, d.gap / 2, 0], cam.vp);
-      if (v0 && v1 && Math.hypot(v1[0] - v0[0], v1[1] - v0[1]) > 12) {
-        drawVec(ctx, v0, v1, '#19e08a', '充电方向 TX → RX');
-      }
+      /* 充电方向：TX、RX 各自一段竖线 + 端点小圆点（不贯穿），标签分开排在右缘外侧 */
+      var vx = VIEW.w - 26, vy = VIEW.h / 2, tcol = '#19e08a';
+      [{ t: 'TX', sgn: 1 }, { t: 'RX', sgn: -1 }].forEach(function (it) {
+        var y0 = vy + it.sgn * 46, y1 = vy + it.sgn * 22;
+        ctx.strokeStyle = tcol; ctx.fillStyle = tcol; ctx.lineWidth = 1.0;
+        ctx.beginPath(); ctx.moveTo(vx, y0); ctx.lineTo(vx, y1); ctx.stroke();
+        ctx.beginPath(); ctx.arc(vx, y1, 2.0, 0, TAU); ctx.fill();
+        drawPill(ctx, vx - 6, (y0 + y1) / 2, it.t, 'right', tcol, false);
+      });
     }
     drawTriad(ctx, cam);
     if (VIEW.tris) {
@@ -528,27 +542,21 @@
       ctx.fillText('WebGL · ' + (VIEW.tris / 1000).toFixed(1) + 'k 三角面', VIEW.w - 12, VIEW.h - 10);
     }
   }
-  function drawVec(ctx, a, b, color, text) {
-    var dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m, s = 6;
-    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1.3;
+  function drawVec(ctx, a, b, color, text, size, align) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m, s = size || 6;
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = s < 4 ? 0.9 : 1.3;
     ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(b[0], b[1]);
-    ctx.lineTo(b[0] - uy * s - ux * s, b[1] + ux * s - uy * s);
-    ctx.lineTo(b[0] + uy * s - ux * s, b[1] - ux * s - uy * s);
-    ctx.closePath(); ctx.fill();
-    var tx = clamp(b[0] + 8, 8, VIEW.w - 8), ty = clamp(b[1] - 14, 12, VIEW.h - 12);
-    drawPill(ctx, tx, ty, text, 'left', color, false);
+    ctx.beginPath(); ctx.arc(b[0], b[1], Math.max(1.4, s * 0.45), 0, TAU); ctx.fill();
+    var ty = clamp(b[1] - 14, 12, VIEW.h - 12);
+    if (align === 'right') drawPill(ctx, b[0] - 8, ty, text, 'right', color, false);
+    else drawPill(ctx, clamp(b[0] + 8, 8, VIEW.w - 8), ty, text, 'left', color, false);
   }
   function dimLine(ctx, a, b, text, color) {
     var dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m;
     ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1.15;
     ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
     function head(x, y, ux, uy) {
-      var s = 6;
-      ctx.beginPath(); ctx.moveTo(x, y);
-      ctx.lineTo(x - uy * s - ux * s, y + ux * s - uy * s);
-      ctx.lineTo(x + uy * s - ux * s, y - ux * s - uy * s);
-      ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, 2.0, 0, TAU); ctx.fill();
     }
     head(a[0], a[1], -ux, -uy); head(b[0], b[1], ux, uy);
     var tx = (a[0] + b[0]) / 2, ty = (a[1] + b[1]) / 2;

@@ -29,10 +29,10 @@ from pathlib import Path
 import wpt_projects
 
 APP_NAME = "WPT Pad"
-VERSION = "1.2"
-DISPLAY_VERSION = "2026 R1.2"
+VERSION = "1.4"
+DISPLAY_VERSION = "2026 R1.4"
 # Bump when the bridge HTTP contract changes; old warm bridges must not be reused.
-API_VERSION = 2
+API_VERSION = 3
 PORTS = list(range(8765, 8786))
 START_TIMEOUT_S = 180.0
 
@@ -99,6 +99,14 @@ def find_existing_bridge(data_dir: Path | None = None) -> int | None:
     for port in PORTS:
         data = health(port)
         if not bridge_api_ok(data):
+            continue
+        adir = data.get("app_dir")
+        if not adir:
+            continue
+        try:
+            if Path(adir).resolve() != app_dir().resolve():
+                continue
+        except OSError:
             continue
         det = bridge_detect(port)
         if not det or not det.get("pyaedt"):
@@ -176,6 +184,9 @@ def stop_bridge(proc) -> None:
 
 def wait_ready(proc, port: int, on_tick=None) -> dict:
     deadline = time.time() + START_TIMEOUT_S
+    # First polls are quick (bridge usually binds in <1 s); back off after that.
+    delays = (0.15, 0.3, 0.5)
+    attempt = 0
     while time.time() < deadline:
         if proc is not None and proc.poll() is not None:
             raise RuntimeError("桥接进程已退出（exit=%s），请查看日志。" % proc.returncode)
@@ -184,7 +195,8 @@ def wait_ready(proc, port: int, on_tick=None) -> dict:
             return data
         if on_tick:
             on_tick()
-        time.sleep(0.6)
+        time.sleep(delays[min(attempt, len(delays) - 1)])
+        attempt += 1
     raise TimeoutError("桥接启动超时（%.0f s），请查看日志。" % START_TIMEOUT_S)
 
 
@@ -392,7 +404,7 @@ def _app_menu(data_dir: Path, window):
             import ctypes
             ctypes.windll.user32.MessageBoxW(
                 0,
-                "WPT Pad 2026 R1.2\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
+                "WPT Pad 2026 R1.4\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
                 "未安装 AEDT 时可使用本地解析计算。",
                 "关于 WPT Pad", 0x40)
         except Exception:
@@ -595,6 +607,52 @@ def _expose_native_theme(window) -> None:
         window.expose(set_native_theme)
     except Exception:
         pass
+
+
+def _expose_native_ui(window, data_dir: Path) -> None:
+    """Expose native helpers to the page. Each one fails independently.
+
+    Must be called before ``webview.start`` (``window.expose`` is only
+    registered at window creation time).
+    """
+
+    def set_native_theme(theme):
+        _apply_native_theme(window, theme)
+
+    def open_data_dir():
+        try:
+            os.startfile(str(data_dir))
+        except Exception:
+            pass
+
+    def open_logs():
+        try:
+            os.startfile(str(data_dir / "logs"))
+        except Exception:
+            pass
+
+    def about_app():
+        try:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(
+                0,
+                "WPT Pad 2026 R1.4\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
+                "未安装 AEDT 时可使用本地解析计算。",
+                "关于 WPT Pad", 0x40)
+        except Exception:
+            pass
+
+    def quit_app():
+        try:
+            window.destroy()
+        except Exception:
+            pass
+
+    for func in (set_native_theme, open_data_dir, open_logs, about_app, quit_app):
+        try:
+            window.expose(func)
+        except Exception:
+            pass
 
 
 def _native_theme_watcher(window) -> None:
@@ -921,7 +979,7 @@ font-size:11.5px;line-height:1.3;color:#8fb3a5}
 </style></head><body><div class="box">
 <div class="logoWrap">__LOGO__</div>
 <div class="en">WPT Pad</div>
-<div class="cn">无线充设计器<span class="ver">2026 R1.2</span></div>
+<div class="cn">无线充设计器<span class="ver">2026 R1.4</span></div>
 <div class="rule"></div>
 <div class="support">支持 ANSYS AEDT 2025 R2</div>
 <div class="row"><span class="l">__STATUS__</span><span class="r">__HINT__</span></div>
@@ -1054,6 +1112,19 @@ def _close_splash():
         pass
 
 
+def _on_window_shown(window):
+    """窗口出现时：关闭启动图，并立即把标题栏/菜单栏设为深色。
+
+    页面尚未加载时也先给深色，避免“启动白、切主题才黑”的延迟感；
+    页面加载后若用户选的是浅色主题，会通过 set_native_theme 切回浅色。
+    """
+    _close_splash()
+    try:
+        _apply_native_theme(window, "dark")
+    except Exception:
+        pass
+
+
 def _window_geometry(preferred=(1600, 1000), margin=40, work_area=None):
     """Return (x, y, width, height) centered inside the usable desktop area.
 
@@ -1108,10 +1179,13 @@ def _open_native_url(url: str, data_dir: Path, args=None) -> int:
     if args is not None:
         threading.Thread(target=_bridge_watchdog, args=(window, state, data_dir, args),
                          daemon=True).start()
+    _expose_native_ui(window, data_dir)
     try:
+        # 原生菜单由页面顶部工具条取代（文件/帮助/保存/撤销/重做/刷新），
+        # 文件/帮助动作通过 _expose_native_ui 暴露给页面调用。
         webview.start(gui="edgechromium", private_mode=False,
                       storage_path=str(data_dir / "webview"), icon=_window_icon(),
-                      menu=_app_menu(data_dir, window), func=_close_splash)
+                      menu=None, func=lambda: _on_window_shown(window))
     finally:
         state["closing"] = True
         if args is not None and getattr(args, "close_bridge", False):
@@ -1132,6 +1206,8 @@ def run_desktop(args, data_dir: Path) -> int | None:
     if existing:
         # Warm bridge: reopen the UI directly, typically 2-3 s.
         return _open_native_url("http://127.0.0.1:%d/" % existing, data_dir, args)
+    # Reuse this probe in boot(); scanning 8765-8785 twice doubles startup time.
+    probed_existing = existing
     wx, wy, ww, wh = _window_geometry()
     window = webview.create_window(APP_NAME + " " + DISPLAY_VERSION, html=_desktop_loading_html(),
                                    width=ww, height=wh, x=wx, y=wy,
@@ -1170,7 +1246,7 @@ def run_desktop(args, data_dir: Path) -> int | None:
 
     def boot():
         try:
-            existing = find_existing_bridge(data_dir)
+            existing = probed_existing
             if existing:
                 state["url"] = "http://127.0.0.1:%d/" % existing
                 state["port"] = existing
@@ -1237,45 +1313,88 @@ def run_desktop(args, data_dir: Path) -> int | None:
 
     threading.Thread(target=boot_after_splash, daemon=True).start()
     _watch_native_theme_on_load(window)
+    _expose_native_ui(window, data_dir)
     try:
+        # 原生菜单由页面顶部工具条取代（文件/帮助/保存/撤销/重做/刷新），
+        # 文件/帮助动作通过 _expose_native_ui 暴露给页面调用。
         webview.start(gui="edgechromium", private_mode=False,
                       storage_path=str(data_dir / "webview"), icon=_window_icon(),
-                      menu=_app_menu(data_dir, window), func=_close_splash)
+                      menu=None, func=lambda: _on_window_shown(window))
     finally:
         state["closing"] = True
         cleanup()
     return 0
 
 
-def ensure_desktop_shortcut():
+def _same_exe(a: str, b: str) -> bool:
+    try:
+        return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+    except Exception:
+        return a == b
+
+
+def ensure_desktop_shortcut(data_dir: Path | None = None):
     """Create or repair the desktop shortcut so it always points at this exe.
 
     The old onefile build lived in ``dist\\WPT Pad V1.0``; after switching to
     onedir the existing shortcut must be retargeted, otherwise users keep
-    launching the stale exe.
+    launching the stale exe.  A marker file (``data_dir/.shortcut.json``)
+    records the link + exe so later launches skip the PowerShell call.
     """
     if os.name != "nt" or not getattr(sys, "frozen", False):
         return
     exe = app_dir() / "WPT Pad.exe"
     if not exe.is_file():
         return
+    data_dir = data_dir or default_data_dir()
+    marker = data_dir / ".shortcut.json"
+    try:
+        prev = json.loads(marker.read_text(encoding="utf-8"))
+    except Exception:
+        prev = None
+    if isinstance(prev, dict):
+        link = prev.get("link")
+        if (prev.get("version") == VERSION and link and os.path.exists(link)
+                and _same_exe(str(prev.get("exe") or ""), sys.executable)):
+            return
     e = str(exe).replace("'", "''")
     w = str(app_dir()).replace("'", "''")
     script = (
+        "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
         "$d=[Environment]::GetFolderPath('Desktop');"
-        "$l=Join-Path $d 'WPT Pad 2026 R1.2.lnk';"
+        "$l=Join-Path $d 'WPT Pad 2026 R1.4.lnk';"
         "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($l);"
         "if($s.TargetPath -ne '" + e + "' -or $s.WorkingDirectory -ne '" + w + "'){"
         "$s.TargetPath='" + e + "';"
         "$s.WorkingDirectory='" + w + "';"
         "$s.IconLocation='" + e + ",0';"
-        "$s.Description='WPT Pad 2026 R1.2';"
+        "$s.Description='WPT Pad 2026 R1.4';"
         "$s.Save()}"
+        ";Write-Output $l"
     )
+    link = None
     try:
-        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=20)
+        out = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+            encoding="utf-8", errors="replace",
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=20)
+        for line in reversed((out.stdout or "").splitlines()):
+            line = line.strip()
+            if line:
+                link = line
+                break
+    except Exception:
+        return
+    if not link:
+        return
+    # Atomic marker write: temp file in the same dir, then os.replace.
+    try:
+        tmp = marker.with_name(marker.name + ".tmp")
+        tmp.write_text(json.dumps({"link": link, "exe": sys.executable,
+                                   "version": VERSION}, ensure_ascii=False),
+                       encoding="utf-8")
+        os.replace(str(tmp), str(marker))
     except Exception:
         pass
 
@@ -1331,7 +1450,8 @@ def main(argv=None) -> int:
     if args.no_gui:
         return run_headless(args, data_dir)
 
-    ensure_desktop_shortcut()
+    # Shortcut repair is best-effort; never block window startup on it.
+    threading.Thread(target=ensure_desktop_shortcut, args=(data_dir,), daemon=True).start()
 
     mutex = acquire_single_instance()
     if mutex is None:

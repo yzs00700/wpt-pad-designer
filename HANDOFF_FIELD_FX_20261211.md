@@ -59,7 +59,7 @@
 | 箭头 | 沿切线 | 三角绕端点旋转 `atan2(dy,dx) + π/2`，外弧箭头向上+向外 |
 | 亮点 | 每线 5 个 | 速度 `phase*0.45`（= 椭圆流速的一半，用户要求"流速减半"） |
 | 虚线 | 5/7 | `offset = -phase*15` |
-| 颜色 | `#7fe9ff` | 线宽 1.2，光晕 9 |
+| 颜色 | `#22d3ee` | 与椭圆环**统一同色**（不再用青色+紫色双色），线宽 1.2，光晕 9 |
 
 参数含义：`waistMM` 控制腰部等间距大小；`endMM` 控制张开量；两者在正式代码里建议保留为常量/可在 `VIEW` 里覆盖。
 
@@ -125,16 +125,16 @@ function arrowAngle(sp, ryMax) {
 5. **CSS**（放 `wpt-pad-designer.html`，与 `.fieldline` 并列）：
 
 ```css
-.cfline{fill:none;stroke:#7fe9ff;stroke-width:1.2;stroke-dasharray:5 7;
-  animation:cfflow 3.6s linear infinite;filter:drop-shadow(0 0 4px rgba(127,233,255,.6))}
+.cfline{fill:none;stroke:#22d3ee;stroke-width:1.2;stroke-dasharray:5 7;
+  animation:cfflow 3.6s linear infinite;filter:drop-shadow(0 0 4px rgba(34,211,238,.55))}
 @keyframes cfflow{to{stroke-dashoffset:-12}}   /* 旧效果的一半速 */
-.cfarrow{fill:#7fe9ff}
-.cfdot{fill:#7fe9ff;filter:drop-shadow(0 0 4px rgba(127,233,255,.8))}
+.cfarrow{fill:#22d3ee}
+.cfdot{fill:#22d3ee;filter:drop-shadow(0 0 4px rgba(34,211,238,.8))}
 .xview:not(.simulating) .cfline,.xview:not(.simulating) .cfarrow,
 .xview:not(.simulating) .cfdot{display:none}
 ```
 
-  浅色主题时把 `#7fe9ff` 换成 `#0e7490`（与 `_col` 的取法一致）。
+  浅色主题时把 `#22d3ee` 换成 `#0e7490`（与椭圆 `_col` 的取法一致，保证整组同色）。
 6. **只在配对模式显示**：`side === 'both' || 'compare'` 时才输出中心 6 根线；单侧（tx/rx）不输出。
 7. `ry_max` 取最外椭圆的 `ry`（预览为 `max(halfH, 1.1*rx)`；若保留 views-3 现有 `ry = halfH*(0.90+0.025k)`，则用它第 5 个的 `ry` 作基准，保证"线高 = 最大椭圆长轴"）。
 
@@ -143,7 +143,7 @@ function arrowAngle(sp, ryMax) {
 ## 4. 显示时机 / 主题 / 速度
 
 - 沿用 `.xview:not(.simulating)` 门控：只在仿真进行中显示（与旧 `.fieldline` 一致）。若希望空闲时也有淡示意，可另加低透明度静态副本，但默认不加。
-- 三主题：深色/科技用 `#7fe9ff`（中心线）与 `#22d3ee`（椭圆）；浅色统一用 `#0e7490`。
+- 三主题：**椭圆环与中心 6 线统一同色**——深色/科技用 `#22d3ee`（环上亮点和箭头也用同色，不再分青色/紫色两组）；浅色用 `#0e7490`。
 - **流速**：用户明确要求"所有箭头动态流速减半"——中心线亮点/虚线速度为旧效果一半（预览里 `phase*0.45` vs 椭圆 `phase*0.9`；CSS 时长翻倍，3.6 s）。
 
 ---
