@@ -173,12 +173,12 @@ body[data-theme="light"] .sec.active,body[data-theme="light"] .rsec.active{backg
 .secInstall:hover{color:var(--brand);border-color:var(--brand2)}
 .sech.hasInstall:after{margin-left:6px}
 .sec.collapsed>.sech:after,.rsec.collapsed>.rsech:after{transform:rotate(-90deg)}
-.subhd{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--tx);
-  margin:14px 0 8px;padding:5px 9px 5px 8px;letter-spacing:.2px;line-height:1.2;
+.subhd{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:800;color:var(--tx);
+  margin:15px 0 8px;padding:6px 9px 6px 8px;letter-spacing:.25px;line-height:1.25;
   background:linear-gradient(90deg,var(--hov),transparent);border-radius:7px;
   border-bottom:1px solid var(--line)}
-.subhd i{width:3px;height:12px;border-radius:2px;background:var(--brand);flex:none;opacity:.85}
-.subno{font:700 10.5px/1 ui-monospace,Consolas,monospace;color:var(--brand2);
+.subhd i{width:3.5px;height:14px;border-radius:2px;background:var(--brand);flex:none;opacity:.85}
+.subno{font:800 12px/1 ui-monospace,Consolas,monospace;color:var(--brand2);
   background:transparent;border:0;border-radius:0;padding:0 1px;flex:none;letter-spacing:.2px;opacity:1}
 .searchSwitch{display:flex;align-items:center;gap:5px;margin-left:auto;padding:2px 8px;flex:none;
   font-size:9.5px;color:var(--tx2);border:1px solid var(--line);border-radius:99px;background:var(--panel);cursor:pointer;white-space:nowrap}
@@ -321,6 +321,28 @@ input[readonly]{opacity:.72;cursor:default;background:var(--panel3);border-style
 #calCapModeNote{color:var(--warn);margin:0 0 6px}
 #calScanTbl{font-size:10px}
 #calScanTbl th,#calScanTbl td{padding:2px 3px;white-space:nowrap}
+.calSec>summary .secInstall{margin-left:auto;font-size:10px;padding:2px 8px;letter-spacing:0}
+.calSec>summary .secInstall input{width:12px;height:12px}
+#calibToolSec .btn:disabled{opacity:.45;cursor:not-allowed}
+/* 14.4 测试倒计时 / 测试期间锁定其他测量按钮 */
+.calTestBar{margin-top:8px;padding:7px 9px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);transition:border-color .15s,background .15s}
+.calTestTop{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;color:var(--tx);min-height:17px}
+.calTestCount{margin-left:auto;font:800 16px/1 ui-monospace,Consolas,monospace;color:var(--tx2);min-width:42px;text-align:right}
+.calTestTrack{height:4px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}
+.calTestTrack>span{display:block;height:100%;width:0;background:var(--brand);transition:width .1s linear}
+.calTestHint{font-size:10px;color:var(--tx2);margin-top:5px;line-height:1.45}
+.calTestBar.active{border-color:var(--brand2);background:var(--glow)}
+.calTestBar.active .calTestCount{color:var(--brand)}
+.calTestBar.done .calTestCount{color:var(--brand)}
+.calTestBar.err{border-color:color-mix(in srgb,var(--danger) 45%,var(--line))}
+.calTestBar.err .calTestCount,.calTestBar.err .calTestLabel{color:var(--danger)}
+.calTestBar.err .calTestTrack>span{background:var(--danger)}
+.btn.calTesting{pointer-events:none;display:inline-flex;align-items:center;justify-content:center;opacity:1;box-shadow:0 0 0 2px var(--glow);animation:calTestPulse 1s ease-in-out infinite}
+#calibToolSec .btn.calTesting:disabled{opacity:1;color:var(--brand);border-color:var(--brand2);background:var(--glow);cursor:progress}
+#calibToolSec .btn.primary.calTesting:disabled{color:var(--onBrand);border-color:var(--brand);background:var(--brand)}
+.btn.calTesting:before{content:"";width:10px;height:10px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:-1px;animation:calSpin .7s linear infinite}
+@keyframes calSpin{to{transform:rotate(360deg)}}
+@keyframes calTestPulse{0%,100%{box-shadow:0 0 0 2px var(--glow)}50%{box-shadow:0 0 0 4px var(--glow)}}
 .reshead span{margin-left:auto;font-size:9px;letter-spacing:1.1px;color:var(--tx2)}
 .val{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--brand);min-width:54px;text-align:center;
   background:var(--glow);border:1px solid var(--glow);border-radius:5px;padding:1px 5px}
@@ -1633,8 +1655,8 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       </div>
       <div class="subhd"><i></i><span>定标对象</span></div>
       <div class="seg" id="calInputModeSel" style="margin:0 0 6px">
-        <button data-v="manual" class="on">手动输入（14.3h）</button>
-        <button data-v="measure">实测采集（14.4）</button>
+        <button data-v="manual" class="on">手动输入</button>
+        <button data-v="measure">实测采集</button>
       </div>
       <div class="grp">
         <label class="chk" title="实测采集模式下自动把 14.4 读数写入 14.3h；手动模式不需要"><input type="checkbox" id="calDevLink82" checked> 自动导入电参数</label>
@@ -1656,6 +1678,11 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           <div style="flex:1"><small style="color:var(--tx2)" id="calCapSecLab">副参数 Rs</small><div style="font:700 19px/1.25 ui-monospace,Consolas,monospace" id="calCapSec">—</div></div>
         </div>
         <div class="note" id="calCapMeta" style="margin-top:6px">未连接 / 未读数</div>
+      </div>
+      <div class="calTestBar" id="calTestBar" role="status" aria-live="polite">
+        <div class="calTestTop"><span class="calTestLabel" id="calTestLabel">测试就绪</span><b class="calTestCount" id="calTestCount">—</b></div>
+        <div class="calTestTrack"><span id="calTestFill"></span></div>
+        <div class="calTestHint" id="calTestHint">点击“立即测量”或“立即记录一条”后开始倒计时，测试期间其他测量按钮锁定。</div>
       </div>
       <div class="row" style="gap:6px;margin-top:6px">
         <button class="btn primary" id="calDevRead" style="flex:1">立即测量</button>
@@ -2065,7 +2092,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         </div>
       </div>
 
-      <div class="subLite" style="margin-top:8px"><i></i><span>b. 线圈几何</span></div>
+      <div class="subLite" style="margin-top:8px"><i></i><span>b. 线圈几何</span><label class="secInstall calSecInstall" title="TX / RX 尺寸不同（勾选后在 b. 线圈几何末尾填 RX 几何）"><input type="checkbox" id="calRxDiff"> TX/RX 不同</label></div>
       <div class="grid2">
         <div class="grp"><label>线圈形状</label>
           <select id="calShape">
@@ -2100,7 +2127,6 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       <div class="row" style="gap:6px;margin-top:2px">
         <button class="btn mini" id="calStrandsCalc" type="button">按束径推算股数</button>
       </div>
-      <label class="chk" style="margin-top:8px"><input type="checkbox" id="calRxDiff"> TX / RX 尺寸不同（填 RX 几何）</label>
       <div id="calRxWrap" style="display:none">
         <div class="grid2">
           <div class="grp"><label>RX 外径 OD mm</label><input type="number" id="calRxOD" step="1" placeholder="250"></div>
@@ -2111,8 +2137,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <div class="note" style="margin-top:4px">用于记录“TX 与 RX 不同尺寸”的定标；应用到工程时会同时写入 RX 独立参数。</div>
       </div>
 
-      <div class="subLite" style="margin-top:8px"><i></i><span>c. 磁板</span></div>
-      <label class="chk"><input type="checkbox" id="calFerOn" checked> 安装磁板</label>
+      <div class="subLite" style="margin-top:8px"><i></i><span>c. 磁板</span><label class="secInstall calSecInstall" title="安装磁板"><input type="checkbox" id="calFerOn" checked> 安装磁板</label></div>
       <div id="calFerBody">
       <div class="grid2" style="margin-top:4px">
         <div class="grp"><label>磁板形状</label>
@@ -2131,8 +2156,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       </div>
       </div>
 
-      <div class="subLite" style="margin-top:8px"><i></i><span>d. 绝缘层</span></div>
-      <label class="chk"><input type="checkbox" id="calInsOn" checked> 安装绝缘层</label>
+      <div class="subLite" style="margin-top:8px"><i></i><span>d. 绝缘层</span><label class="secInstall calSecInstall" title="安装绝缘层"><input type="checkbox" id="calInsOn" checked> 安装绝缘层</label></div>
       <div id="calInsBody">
         <div class="grid2" style="margin-top:4px">
           <div class="grp"><label>绝缘层尺寸 mm</label><input type="text" id="calInsSize" placeholder="如 100×100"></div>
@@ -2141,8 +2165,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <div class="grp"><label>绝缘材料</label><select id="calInsMat"></select></div>
       </div>
 
-      <div class="subLite" style="margin-top:8px"><i></i><span>e. 导热层</span></div>
-      <label class="chk"><input type="checkbox" id="calTimOn" checked> 安装导热层</label>
+      <div class="subLite" style="margin-top:8px"><i></i><span>e. 导热层</span><label class="secInstall calSecInstall" title="安装导热层"><input type="checkbox" id="calTimOn" checked> 安装导热层</label></div>
       <div id="calTimBody">
         <div class="grid2" style="margin-top:4px">
           <div class="grp"><label>导热层尺寸 mm</label><input type="text" id="calTimSize" placeholder="如 100×100"></div>
@@ -2151,8 +2174,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <div class="grp"><label>导热材料</label><select id="calTimMat"></select></div>
       </div>
 
-      <div class="subLite" style="margin-top:8px"><i></i><span>f. 背板</span></div>
-      <label class="chk"><input type="checkbox" id="calBackOn" checked> 安装背板</label>
+      <div class="subLite" style="margin-top:8px"><i></i><span>f. 背板</span><label class="secInstall calSecInstall" title="安装背板"><input type="checkbox" id="calBackOn" checked> 安装背板</label></div>
       <div id="calBackBody">
         <div class="grid2" style="margin-top:4px">
           <div class="grp"><label>背板材料</label><select id="calBackMat"></select></div>
@@ -2161,8 +2183,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <div class="grp"><label>背板尺寸 mm（长×宽）</label><input type="text" id="calBackSize" placeholder="如 121×101"></div>
       </div>
 
-      <div class="subLite" style="margin-top:8px"><i></i><span>g. 外壳</span></div>
-      <label class="chk"><input type="checkbox" id="calShellOn"> 安装外壳</label>
+      <div class="subLite" style="margin-top:8px"><i></i><span>g. 外壳</span><label class="secInstall calSecInstall" title="安装外壳"><input type="checkbox" id="calShellOn"> 安装外壳</label></div>
       <div id="calShellBody">
         <div class="grid2" style="margin-top:4px">
           <div class="grp"><label>外壳尺寸 mm（长×宽）</label><input type="text" id="calShellSize" placeholder="如 133×113"></div>
@@ -10491,7 +10512,7 @@ function syncCalInputUI(){
   if($('calGapGrp')) $('calGapGrp').style.display=(pair&&!measure)?'':'none';
   const cap=$('calCapSection');
   if(cap) cap.classList.toggle('calModeOff',!measure);
-  if($('calCapModeNote')) $('calCapModeNote').textContent=measure?'':'当前为手动输入（14.3h）模式；切换到上方“实测采集（14.4）”后启用测量。';
+  if($('calCapModeNote')) $('calCapModeNote').textContent=measure?'':'当前为手动输入模式；切换到上方“实测采集”后启用测量。';
   if($('calCapSingle')) $('calCapSingle').style.display=pair?'none':'';
   if($('calCapPair')) $('calCapPair').style.display=pair?'':'none';
   if($('calScanGap')) $('calScanGap').style.display=(pair&&measure)?'':'none';
@@ -10867,13 +10888,70 @@ if($('calLockBtn')) $('calLockBtn').addEventListener('click',function(){
 if($('calSide')) $('calSide').addEventListener('change',syncCalMode);
 if($('calFerMode')) $('calFerMode').addEventListener('change',syncCalFerMode);
 if($('calShape')) $('calShape').addEventListener('change',syncCalShape);
-if($('calRxDiff')) $('calRxDiff').addEventListener('change',()=>{
-  if($('calRxWrap')) $('calRxWrap').style.display=$('calRxDiff').checked?'block':'none';
-});
+function calRxDiffSync(){
+  if($('calRxWrap')) $('calRxWrap').style.display=($('calRxDiff')&&$('calRxDiff').checked)?'block':'none';
+}
 /* ---------- 左栏 定标工具：TH2830 ← ROCK 记录台（经桥接中转） ---------- */
 const CALDEV_KEY='wpt.caldev.addr';
 let calDevRows=[], calDevRowIdx=-1, calDevBusy=false, calDevTimer=null;
+let CAL_TEST_SECONDS=3, calTestActive=false, calTestTimer=null, calTestLocked=[];
+const CAL_TEST_BTN_IDS=['calDevConn','calDevApply','calDevRefresh','calDevRead','calDevRec1','calScanOpen','calScanShort','calAutoStart','calAutoStop'];
 function numOf(id){ const e=$(id); if(!e) return null; const v=+e.value; return (e.value!==''&&isFinite(v))?v:null; }
+function calTestBarSet(state,label,count,hint,pct){
+  const bar=$('calTestBar'); if(!bar) return;
+  bar.classList.toggle('active',state==='active');
+  bar.classList.toggle('done',state==='done');
+  bar.classList.toggle('err',state==='err');
+  if($('calTestLabel')) $('calTestLabel').textContent=label||'测试就绪';
+  if($('calTestCount')) $('calTestCount').textContent=count||'—';
+  if($('calTestHint')) $('calTestHint').textContent=hint||'点击“立即测量”或“立即记录一条”后开始倒计时，测试期间其他测量按钮锁定。';
+  if($('calTestFill')) $('calTestFill').style.width=Math.max(0,Math.min(100,+pct||0))+'%';
+}
+async function calTestRun(btnId,cfg,task){
+  if(calTestActive||calDevBusy){
+    calTestBarSet('err','仪器正忙','稍候',calTestActive?'当前测试尚未结束，请等待倒计时完成。':'仪器正在执行其他操作，请稍候再试。',0);
+    return null;
+  }
+  const btn=$(btnId);
+  const origText=btn?btn.textContent:'';
+  const totalMs=Math.max(0.2,+CAL_TEST_SECONDS||3)*1000;
+  const t0=performance.now();
+  calTestActive=true;
+  calTestLocked=[];
+  CAL_TEST_BTN_IDS.forEach(id=>{ const e=$(id); if(e){ calTestLocked.push({e,was:e.disabled}); e.disabled=true; } });
+  if(btn) btn.classList.add('calTesting');
+  const paint=()=>{
+    const elapsed=performance.now()-t0, rem=totalMs-elapsed;
+    const sec=Math.max(0,Math.ceil(rem/1000));
+    if(btn) btn.textContent=(rem>0)?((cfg.short||'测试中')+' '+sec+'s'):((cfg.short||'测试中')+'…');
+    if(rem>0) calTestBarSet('active',cfg.label+'进行中',sec+' s',cfg.hint||'测试中… 其他测量按钮已锁定',100*elapsed/totalMs);
+    else calTestBarSet('active',cfg.label+'进行中','0 s','倒计时结束，等待仪器返回…',100);
+  };
+  paint();
+  const minWait=new Promise(resolve=>{
+    calTestTimer=setInterval(()=>{
+      const rem=totalMs-(performance.now()-t0);
+      paint();
+      if(rem<=0){ clearInterval(calTestTimer); calTestTimer=null; resolve(); }
+    },100);
+  });
+  let value=null, err=null;
+  try{ value=await task(); }catch(e){ err=e; }
+  await minWait;
+  const elapsed=performance.now()-t0;
+  calTestLocked.forEach(x=>{ x.e.disabled=x.was; });
+  calTestLocked=[];
+  if(btn){ btn.classList.remove('calTesting'); btn.textContent=origText; }
+  calTestActive=false;
+  if(err){
+    const msg=calDevErr(err);
+    calTestBarSet('err',cfg.label+'失败','用时 '+(elapsed/1000).toFixed(1)+' s','失败原因：'+msg+'；测量按钮已恢复可用。',100);
+    return null;
+  }
+  const doneTxt=typeof cfg.done==='function'?cfg.done(value):(cfg.done||'操作完成');
+  calTestBarSet('done',cfg.label+'完成','用时 '+(elapsed/1000).toFixed(1)+' s',doneTxt,100);
+  return value;
+}
 function calDevAddr(){
   let v=(($('calDevAddr')||{}).value||'').trim()||'172.16.5.78:8088';
   v=v.replace(/^https?:\/\//i,'').replace(/\/+$/,'');
@@ -10911,7 +10989,7 @@ function calDevRenderState(st){
   if($('calDevVolt')&&st.volt!=null) $('calDevVolt').value=st.volt;
 }
 async function calDevConnect(){
-  if(calDevBusy) return; calDevBusy=true;
+  if(calDevBusy||calTestActive) return; calDevBusy=true;
   const addr=calDevAddr();
   if($('calDevAddr')) $('calDevAddr').value=addr;
   try{ localStorage.setItem(CALDEV_KEY,addr); }catch(e){}
@@ -10963,23 +11041,33 @@ async function calDevMeasure(){
     return calDevFillReading((st.state||st).latest||{});
   }finally{ calDevBusy=false; }
 }
+async function calDevReadNow(){
+  const x=await calDevMeasure();
+  if(!x) throw new Error('仪器正忙，请稍候');
+  const stat=$('calReadStat'); if(stat) stat.textContent='读数 '+x.fmt+' → 已填入实测电参数';
+  return x;
+}
 async function calDevReadOnce(){
-  try{
-    const x=await calDevMeasure();
-    if(!x) return;
-    const stat=$('calReadStat'); if(stat) stat.textContent='读数 '+x.fmt+' → 已填入实测电参数';
-  }catch(e){
+  if(calTestActive) return null;
+  try{ return await calDevReadNow(); }
+  catch(e){
     const msg=calDevErr(e);
     const stat=$('calReadStat'); if(stat) stat.textContent='读数失败：'+msg;
     if($('calCapMeta')) $('calCapMeta').textContent='读数失败：'+msg;
+    return null;
   }
 }
 async function calDevRecordNow(){
-  try{
-    const r=await calDevApi('/calib/record_now','POST',{});
-    if(r.ok===false) throw new Error(r.error||'记录失败');
-    if(typeof setStatusBar==='function') setStatusBar('已在记录台记录一条','ok');
-  }catch(e){ if(typeof setStatusBar==='function') setStatusBar('记录失败：'+e.message,'warn'); }
+  const r=await calDevApi('/calib/record_now','POST',{});
+  if(r.ok===false) throw new Error(r.error||'记录失败');
+  if(typeof setStatusBar==='function') setStatusBar('已在记录台记录一条','ok');
+  return r;
+}
+async function calManualMeasure(){
+  return calTestRun('calDevRead',{label:'立即测量',short:'测量中',hint:'正在采集 L / Rs… 其他测量按钮已锁定',done:x=>x?('读数 '+x.fmt+'；其他测量按钮已恢复可用。'):'测量完成；其他测量按钮已恢复可用。'},calDevReadNow);
+}
+async function calManualRecord(){
+  return calTestRun('calDevRec1',{label:'立即记录一条',short:'记录中',hint:'正在记录台写入一条… 其他测量按钮已锁定',done:()=>'已在记录台记录一条；其他测量按钮已恢复可用。'},calDevRecordNow);
 }
 function calAutoSet(on){
   if(calDevTimer){ clearInterval(calDevTimer); calDevTimer=null; }
@@ -11004,7 +11092,7 @@ function calScanRender(){
   tb.querySelectorAll('[data-srow]').forEach(tr=>tr.addEventListener('click',()=>{ calDevRowIdx=+tr.dataset.srow; calScanRender(); }));
 }
 async function calDevScanRead(kind){
-  if(calDevBusy) return; calDevBusy=true;
+  if(calDevBusy||calTestActive) return; calDevBusy=true;
   try{
     const g=parseFloat(($('calScanGap')||{}).value);
     let row=null;
@@ -11175,8 +11263,8 @@ if($('calDevApply')) $('calDevApply').addEventListener('click',async()=>{
   catch(e){ if(typeof setStatusBar==='function') setStatusBar('写入仪器失败：'+e.message,'warn'); }
 });
 if($('calDevRefresh')) $('calDevRefresh').addEventListener('click',calDevConnect);
-if($('calDevRead')) $('calDevRead').addEventListener('click',calDevReadOnce);
-if($('calDevRec1')) $('calDevRec1').addEventListener('click',calDevRecordNow);
+if($('calDevRead')) $('calDevRead').addEventListener('click',calManualMeasure);
+if($('calDevRec1')) $('calDevRec1').addEventListener('click',calManualRecord);
 if($('calScanOpen')) $('calScanOpen').addEventListener('click',()=>calDevScanRead('open'));
 if($('calScanShort')) $('calScanShort').addEventListener('click',()=>calDevScanRead('short'));
 if($('calScanDel')) $('calScanDel').addEventListener('click',()=>{ if(calDevRowIdx>=0){ calDevRows.splice(calDevRowIdx,1); calDevRowIdx=-1; calScanRender(); } });
@@ -11192,11 +11280,13 @@ function initCalAccordion(){
     if(h.closest('details.calSec')) return;
     const det=document.createElement('details'); det.className='calSec'; det.setAttribute('name','calSecAcc');
     const sum=document.createElement('summary'); sum.className='subLite'; sum.innerHTML=h.innerHTML;
+    sum.querySelectorAll('.calSecInstall').forEach(l=>l.addEventListener('click',e=>e.stopPropagation()));
     h.replaceWith(det); det.appendChild(sum);
     let n=det.nextSibling;
     while(n){
       const nx=n.nextSibling;
-      if(n.nodeType===1 && (n.classList.contains('subLite') || n.id==='calGlossary' || n.classList.contains('row'))) break;
+      const footerRow=n.nodeType===1 && n.classList.contains('row') && !!(n.querySelector('#calAddBtn,#calLockBtn'));
+      if(n.nodeType===1 && (n.classList.contains('subLite') || n.id==='calGlossary' || footerRow)) break;
       det.appendChild(n); n=nx;
     }
     const bodyDiv=document.createElement('div'); bodyDiv.className='calSecBody';
@@ -11223,6 +11313,7 @@ function openCalForm(key){
   /* 原右侧 8.2 手动定标表单（a~h + 保存/应用按钮）搬到左栏 14.3；右栏只留定标库 */
   try{ const body=$('calBody'), host=$('calLeftFormHost'); if(body&&host) host.appendChild(body); }catch(e){}
   try{ initCalAccordion(); }catch(e){}
+  try{ if($('calRxDiff')) $('calRxDiff').addEventListener('change',calRxDiffSync); }catch(e){}
   try{ if(typeof calStructBind==='function') calStructBind(); }catch(e){}
   syncCalInputUI();
   calScanRender();

@@ -87,6 +87,98 @@ class CalibrationUITests(unittest.TestCase):
         self.assertFalse(self.ev("!!document.getElementById('calScanSave')"))
         self.assertEqual(self.ev("$('calLockBtn').textContent.trim()"), "设为当前基准")
 
+    def test_subheadings_are_larger_and_mode_labels_have_no_section_refs(self):
+        sizes = self.ev("""() => {
+            const sub = getComputedStyle(document.querySelector('#calibToolSec .subhd')).fontSize;
+            const body = getComputedStyle(document.querySelector('#calBody .calSecBody input') || document.body).fontSize;
+            return [parseFloat(sub), parseFloat(body)];
+        }""")
+        self.assertGreaterEqual(sizes[0], 14)
+        self.assertGreater(sizes[0], sizes[1])
+        self.assertEqual(
+            self.ev("[...document.querySelectorAll('#calInputModeSel button')].map(b=>b.textContent.trim())"),
+            ["手动输入", "实测采集"],
+        )
+        self.assertNotIn("14.3h", self.ev("$('calInputModeSel').textContent"))
+        self.assertNotIn("14.4", self.ev("$('calInputModeSel').textContent"))
+
+    def test_install_checkboxes_sit_at_section_header_tail(self):
+        info = self.ev("""() => ['calFerOn','calInsOn','calTimOn','calBackOn','calShellOn'].map(id => {
+            const e = $(id);
+            return {
+                id, inSummary: !!e.closest('summary'), inBody: !!e.closest('.calSecBody'),
+                label: (e.closest('label') || {}).textContent.trim(),
+                marginLeft: getComputedStyle(e.closest('label')).marginLeft,
+            };
+        })""")
+        self.assertTrue(all(x["inSummary"] and not x["inBody"] for x in info))
+        self.assertEqual([x["label"] for x in info],
+                         ["安装磁板", "安装绝缘层", "安装导热层", "安装背板", "安装外壳"])
+        self.assertTrue(all(x["marginLeft"] == "auto" for x in info))
+        # 打开定标工具与 c. 磁板后点标题栏里的安装勾选框：只切换勾选，不折叠手风琴
+        self.page.locator("#calibToolSec > .sech").click()
+        self.page.wait_for_timeout(120)
+        self.ev("""() => {
+            const fold = $('calFormFold'); fold.open = true;
+            const c = [...document.querySelectorAll('#calBody details.calSec')][2]; c.open = true;
+        }""")
+        self.page.wait_for_timeout(80)
+        self.page.locator("#calFerOn").click()
+        self.ev("""() => {
+            const c = [...document.querySelectorAll('#calBody details.calSec')][2];
+            return c.open;
+        }""")
+        self.assertFalse(self.ev("$('calFerOn').checked"))
+        self.assertTrue(self.ev("$('calFerOn').closest('details').open"))
+        self.assertFalse(self.visible("#calFerBody"))
+        self.page.locator("#calFerOn").click()
+        self.assertTrue(self.ev("$('calFerOn').checked"))
+        self.assertTrue(self.visible("#calFerBody"))
+
+    def test_rx_diff_checkbox_is_at_coil_geometry_header_tail(self):
+        info = self.ev("""() => {
+            const e = $('calRxDiff');
+            const label = e.closest('label');
+            const sec = e.closest('details.calSec');
+            const body = sec.querySelector('.calSecBody');
+            return {
+                inSummary: !!e.closest('summary'), inBody: !!e.closest('.calSecBody'),
+                title: (sec.querySelector('summary span') || {}).textContent.trim(),
+                label: label.textContent.trim(), marginLeft: getComputedStyle(label).marginLeft,
+                checked: e.checked, wrapLast: body.lastElementChild && body.lastElementChild.id,
+                wrapDisplay: getComputedStyle($('calRxWrap')).display,
+            };
+        }""")
+        self.assertTrue(info["inSummary"])
+        self.assertFalse(info["inBody"])
+        self.assertEqual(info["title"], "b. 线圈几何")
+        self.assertEqual(info["label"], "TX/RX 不同")
+        self.assertEqual(info["marginLeft"], "auto")
+        self.assertFalse(info["checked"])
+        self.assertEqual(info["wrapLast"], "calRxWrap")
+        self.assertEqual(info["wrapDisplay"], "none")
+        # 打开 b. 线圈几何后勾选：不折叠，末尾出现 RX 几何；取消勾选后隐藏
+        self.page.locator("#calibToolSec > .sech").click()
+        self.page.wait_for_timeout(120)
+        self.ev("""() => {
+            $('calFormFold').open = true;
+            const secs = [...document.querySelectorAll('#calBody details.calSec')];
+            secs.forEach(d => d.open = false);
+            secs[1].open = true;
+        }""")
+        self.page.wait_for_timeout(100)
+        self.page.locator("#calRxDiff").click()
+        self.assertTrue(self.ev("$('calRxDiff').checked"))
+        self.assertTrue(self.ev("$('calRxDiff').closest('details').open"))
+        self.assertTrue(self.visible("#calRxWrap"))
+        self.assertEqual(self.ev("""() => {
+            const secs = [...document.querySelectorAll('#calBody details.calSec')];
+            return secs[1].querySelector('.calSecBody').lastElementChild.id;
+        }"""), "calRxWrap")
+        self.page.locator("#calRxDiff").click()
+        self.assertFalse(self.ev("$('calRxDiff').checked"))
+        self.assertFalse(self.visible("#calRxWrap"))
+
     def test_manual_and_measured_modes_switch_gap_and_height(self):
         # 默认手动单只：气隙、高度都不显示
         self.assertTrue(self.ev("$('calInputModeSel').querySelector('.on').dataset.v === 'manual'"))
@@ -164,6 +256,110 @@ class CalibrationUITests(unittest.TestCase):
         self.assertFalse(rec["verified"])
         self.assertIn("待 2D/3D 仿真验证", self.ev("$('statusMsg').textContent"))
         self.assertIn("待仿真验证", self.ev("$('calLibList').textContent"))
+
+    def test_manual_measure_shows_countdown_and_locks_other_measure_buttons(self):
+        self.click('#calModeSel button[data-v="pair"]')
+        self.click('#calInputModeSel button[data-v="measure"]')
+        self.page.wait_for_function("!calDevBusy", timeout=8000)
+        self.ev("""() => {
+            CAL_TEST_SECONDS = 1.2;
+            window.__measureCalls = 0;
+            calDevMeasure = async () => {
+                window.__measureCalls++;
+                await new Promise(r => setTimeout(r, 80));
+                return {l: 15.4, r: 25.3, fmt: '15.4 µH / 25.3 mΩ'};
+            };
+        }""")
+        self.ev("$('calDevRead').click()")
+        active = self.ev("""() => ({
+            active: calTestActive,
+            disabled: ['calDevRead','calDevRec1','calScanOpen','calScanShort','calDevApply','calDevRefresh','calDevConn','calAutoStart']
+                .map(id => $(id).disabled),
+            label: $('calTestLabel').textContent,
+            count: $('calTestCount').textContent,
+            btn: $('calDevRead').textContent,
+            hint: $('calTestHint').textContent,
+            bar: $('calTestBar').className,
+        })""")
+        self.assertTrue(active["active"])
+        self.assertTrue(all(active["disabled"]), active)
+        self.assertIn("进行中", active["label"])
+        self.assertIn("2 s", active["count"])
+        self.assertIn("测量中", active["btn"])
+        self.assertIn("其他测量按钮已锁定", active["hint"])
+        self.assertIn("active", active["bar"])
+        self.page.wait_for_timeout(400)
+        mid = self.ev("[$('calTestCount').textContent, $('calDevRead').textContent, calTestActive]")
+        self.assertEqual(mid[0], "1 s")
+        self.assertIn("1s", mid[1])
+        self.assertTrue(mid[2])
+        self.page.wait_for_function("!calTestActive", timeout=4000)
+        done = self.ev("""() => ({
+            label: $('calTestLabel').textContent,
+            count: $('calTestCount').textContent,
+            hint: $('calTestHint').textContent,
+            btn: $('calDevRead').textContent,
+            readDisabled: $('calDevRead').disabled,
+            recDisabled: $('calDevRec1').disabled,
+            openDisabled: $('calScanOpen').disabled,
+            applyDisabled: $('calDevApply').disabled,
+            autoStopDisabled: $('calAutoStop').disabled,
+            calls: window.__measureCalls,
+        })""")
+        self.assertIn("完成", done["label"])
+        self.assertIn("用时", done["count"])
+        self.assertIn("读数 15.4 µH / 25.3 mΩ", done["hint"])
+        self.assertEqual(done["btn"], "立即测量")
+        self.assertFalse(done["readDisabled"])
+        self.assertFalse(done["recDisabled"])
+        self.assertFalse(done["openDisabled"])
+        self.assertFalse(done["applyDisabled"])
+        self.assertTrue(done["autoStopDisabled"])
+        self.assertEqual(done["calls"], 1)
+
+    def test_manual_record_shows_countdown_and_blocks_measure_during_test(self):
+        self.click('#calInputModeSel button[data-v="measure"]')
+        self.page.wait_for_function("!calDevBusy", timeout=8000)
+        self.ev("""() => {
+            CAL_TEST_SECONDS = 0.7;
+            window.__recordCalls = 0;
+            calDevRecordNow = async () => {
+                window.__recordCalls++;
+                await new Promise(r => setTimeout(r, 40));
+                return {ok: true};
+            };
+        }""")
+        self.ev("$('calDevRec1').click()")
+        active = self.ev("""() => ({
+            active: calTestActive,
+            label: $('calTestLabel').textContent,
+            count: $('calTestCount').textContent,
+            btn: $('calDevRec1').textContent,
+            readDisabled: $('calDevRead').disabled,
+            applyDisabled: $('calDevApply').disabled,
+        })""")
+        self.assertTrue(active["active"])
+        self.assertIn("立即记录一条进行中", active["label"])
+        self.assertRegex(active["count"], r"^[01] s$")
+        self.assertIn("记录中", active["btn"])
+        self.assertTrue(active["readDisabled"])
+        self.assertTrue(active["applyDisabled"])
+        # 测试期间点击测量按钮不会触发第二次操作
+        self.ev("$('calDevRead').click()")
+        self.assertEqual(self.ev("window.__recordCalls"), 1)
+        self.page.wait_for_function("!calTestActive", timeout=4000)
+        done = self.ev("""() => ({
+            label: $('calTestLabel').textContent,
+            hint: $('calTestHint').textContent,
+            btn: $('calDevRec1').textContent,
+            readDisabled: $('calDevRead').disabled,
+            calls: window.__recordCalls,
+        })""")
+        self.assertIn("完成", done["label"])
+        self.assertIn("已在记录台记录一条", done["hint"])
+        self.assertEqual(done["btn"], "立即记录一条")
+        self.assertFalse(done["readDisabled"])
+        self.assertEqual(done["calls"], 1)
 
 
 if __name__ == "__main__":
