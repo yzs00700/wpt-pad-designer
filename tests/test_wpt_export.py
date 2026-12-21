@@ -80,6 +80,7 @@ class ExportTests(unittest.TestCase):
                     display: getComputedStyle(wrap).display,
                     srcdocLength: (frame.srcdoc || '').length,
                     hasTitle: (frame.srcdoc || '').indexOf('WPT Pad') >= 0,
+                    hasA4: /@page\s*\{\s*size\s*:\s*A4/i.test(frame.srcdoc || ''),
                     url: location.href,
                   };
                 }"""
@@ -87,6 +88,7 @@ class ExportTests(unittest.TestCase):
             self.assertEqual("flex", pdf["display"], pdf)
             self.assertGreater(pdf["srcdocLength"], 1000, pdf)
             self.assertTrue(pdf["hasTitle"], pdf)
+            self.assertTrue(pdf["hasA4"], pdf)
             self.assertTrue(pdf["url"].startswith("http://127.0.0.1:"), pdf)
             page.evaluate("() => document.getElementById('rpClose').click()")
             page.wait_for_timeout(150)

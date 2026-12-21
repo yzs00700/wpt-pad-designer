@@ -116,6 +116,21 @@
     return p;
   }
 
+  function pickRx2d(rx) {
+    if (!rx) return null;
+    return {
+      shape: rx.shape, OD: rx.OD, ID: rx.ID, N: rx.N, tf: rx.tf, ta: rx.ta,
+      Dfer: rx.Dfer, DferL: rx.DferL, Dalu: rx.Dalu, DaluL: rx.DaluL,
+      timD: rx.timD, timL: rx.timL, aluType: rx.aluType,
+      ferShape: rx.ferShape, ferMode: rx.ferMode, ferR: rx.ferR,
+      tile: rx.tile, gapTile: rx.gapTile, coilH: rx.coilH, aluSig: rx.aluSig,
+      ins: Math.max(0.01, rx.ins), tim: Math.max(0.01, rx.tim),
+      litzN: rx.nStr, litzD: rx.litzD, litzTwist: rx.litzTwist, litzFill: rx.litzFill,
+      turnIns: rx.turnIns, explicitTurns: rx.explicitTurns,
+      ferMu: rx.mu0, ferName: rx.ferName, lead_mm: rx.leadLen
+    };
+  }
+
   function solve2d(d, itx, irx, ptx, prx, extra, opts) {
     d = d || {};
     extra = extra || {};
@@ -134,6 +149,7 @@
       lead_mm: d.leadLen, leadExit: d.leadExit,
       I_tx: itx, I_rx: irx, phase_tx: ptx, phase_rx: prx,
       aluName: d.aluName, L0: d.L, M0: d.M, k0: d.k,
+      rx: (d.rxLinked === false && d.rx) ? pickRx2d(d.rx) : null,
       projectName: opts.projectName || 'WPT'
     }, extra);
   }

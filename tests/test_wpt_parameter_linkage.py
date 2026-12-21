@@ -52,7 +52,9 @@ class ParameterLinkTests(unittest.TestCase):
     def test_split_rx_keeps_tx_and_uses_each_plate_once(self):
         self.pick("sideSel", "compare")
         loss, tx_n = self.ev("[state.last.Ploss,state.last.N]")
+        self.assertIsNone(self.ev("solvePayload(state.last,1,0,0,0).rx"))
         self.ev("$('rxSplit').click()")
+        self.assertEqual(self.ev("solvePayload(state.last,1,0,0,0).rx.N"), tx_n)
         self.assertAlmostEqual(loss, self.ev("state.last.Ploss"))
         paths = "#xplan path[stroke-linecap=round]"
         before = self.page.locator(paths).evaluate_all("els=>els.map(el=>el.getAttribute('d'))")
@@ -64,6 +66,12 @@ class ParameterLinkTests(unittest.TestCase):
         self.assertNotEqual(before[1], after[1])
         self.change("rxID", 100)
         self.assertEqual(self.ev("state.last.rx.ID"), 100)
+        p2 = self.ev("solvePayload(state.last,1,0,0,0)")
+        self.assertEqual(p2["rx"]["N"], 16)
+        self.assertEqual(p2["rx"]["ID"], 100)
+        self.assertEqual(p2["rx"]["OD"], self.ev("state.last.rx.OD"))
+        self.assertEqual(p2["N"], tx_n)
+        self.assertGreater(p2["rx"]["litzN"], 0)
         self.change("rxShape", "rect")
         self.change("rxLout", 380)
         self.change("rxWout", 240)

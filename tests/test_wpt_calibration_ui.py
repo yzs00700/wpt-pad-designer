@@ -435,7 +435,7 @@ class CalibrationUITests(unittest.TestCase):
         self.assertIn("20,16.7000,29.00,13.0000,29.00,0.4707,7.861", dl["text"])
         self.assertIn("导出 1 行定标扫描数据", self.ev("$('statusMsg').textContent"))
 
-    def test_split_rx_solver_requires_confirmation(self):
+    def test_split_rx_3d_confirms_and_2d_payload_carries_rx_geometry(self):
         res = self.ev("""async () => {
             const orig = window.confirm;
             const msgs = [];
@@ -446,23 +446,29 @@ class CalibrationUITests(unittest.TestCase):
             state.last = Object.assign({}, state.last, {
                 shape: 'circ', ferShape: 'round', rxLinked: false,
                 tx: Object.assign({}, state.last.tx || state.last, {N: 14, OD: 84, ID: 20}),
-                rx: Object.assign({}, state.last.rx || state.last, {N: 10, OD: 60, ID: 20}),
+                rx: Object.assign({}, state.last.rx || state.last, {
+                    shape: 'circ', N: 10, OD: 60, ID: 20, nStr: 200, litzD: 0.1,
+                    litzTwist: 1.05, litzFill: 0.55, turnIns: 0.2, explicitTurns: false,
+                    tf: 2, ta: 1, Dfer: 70, Dalu: 68, tile: 0, gapTile: 0, coilH: 2,
+                }),
             });
-            await startSolve();
-            const s2d = $('astat').textContent;
+            const payload = solvePayload(state.last, 1, 0, 0, 0);
             await startSolve3d();
             const s3d = $('stat3d').textContent;
             window.confirm = orig;
-            return {linkedOk, msgs, s2d, s3d};
+            return {linkedOk, msgs, s3d, payload};
         }""")
         self.assertTrue(res["linkedOk"])
-        self.assertEqual(len(res["msgs"]), 2)
+        self.assertEqual(len(res["msgs"]), 1)
         self.assertIn("TX/RX 分侧参数", res["msgs"][0])
         self.assertIn("只按 TX 几何", res["msgs"][0])
-        self.assertIn("Maxwell 2D", res["msgs"][0])
-        self.assertIn("Maxwell 3D", res["msgs"][1])
-        self.assertIn("已取消 2D 求解", res["s2d"])
+        self.assertIn("Maxwell 3D", res["msgs"][0])
         self.assertIn("已取消 3D 求解", res["s3d"])
+        rx = res["payload"]["rx"]
+        self.assertEqual((rx["N"], rx["OD"], rx["ID"]), (10, 60, 20))
+        self.assertEqual((rx["tf"], rx["ta"], rx["Dfer"]), (2, 1, 70))
+        self.assertEqual(rx["litzN"], 200)
+        self.assertEqual((res["payload"]["N"], res["payload"]["OD"]), (14, 84))
 
     def test_calibration_library_import_merges_and_overwrites(self):
         import json as _json

@@ -50,7 +50,8 @@ README_SECTION = """## V1.4 修复内容
 - **定标界面修正（2026-12-21 第二轮）**：c–g 安装勾选框移到小标题（手风琴标题栏）尾部，尾部只显示“安装”二字（完整名称在悬浮提示里），点击勾选不再折叠面板；b. 线圈几何标题栏尾部新增“TX/RX 不同”勾选，默认不勾选（TX/RX 相同），勾选后在 b 项最后展开 RX 几何参数；修正 b 项内“按束径推算股数”和 RX 区漏在手风琴外面的问题；二级标题 14.1–14.4 加大到 14px 加粗、编号 12px，层级更清楚；手动/实测切换按钮去掉括号里的编号；14.4“立即测量”“立即记录一条”点击后显示 3 s 测试倒计时、进度条和完成/失败提示，测试期间其他测量按钮全部锁定。
 - **解析模式定标设备**：无 AEDT 的静态桥接补齐 `/calib/config`、`/calib/state`、`/calib/records` 及测量/记录/设置代理，解析模式下 14.1 定标设备也能连接和读数。
 - **定标库导入与测点反馈（2026-12-21 第三轮）**：定标库新增“导入定标库（JSON）”，支持导出文件回导、单条 record、同 id 覆盖更新、无效记录跳过；14.4“开路读数 / 短接读数”同样显示 3 s 倒计时并在测试期间锁定全部测量按钮与模式切换；新增“导出扫描表 CSV”；页面启动自动连接设备时不再覆盖状态栏里的用户操作提示。
-- **分侧 RX 求解提示（2026-12-21 第四轮）**：当 TX/RX 为分侧参数时，2D / 3D / 工程签核 / 热仿真在提交前弹出明确确认，说明本轮 AEDT 只按 TX 几何建模、RX 独立参数仅用于预览与单板估算；取消则直接中止，不再静默按 TX 求解。
+- **2D Maxwell 支持 TX/RX 分侧几何（2026-12-21 第五轮）**：`solve2d` 载荷新增 `rx` 子对象；`wpt_bridge.py` 2D 建模按 TX / RX 各自的 OD/ID/匝数、叠层厚度、磁板/铝板尺寸、Litz 线规与逐匝窗口独立建模并求解，结果返回 TX 自感 L、RX 自感 L2、M、k；页面 09 的 FEM 结果新增“FEM RX 自感 L2（RX 独立几何）”行。3D 与 Icepak 热模型仍按 TX 几何，提交前弹出确认；2D 遇到 RX 矩形/方形线圈会明确阻止并提示。
+- **导出格式与 A4**：单侧线圈报告补齐 `@page{size:A4;margin:13mm 14mm}` 打印样式（此前单侧报告没有 A4 页面声明）；打印预览条提示“A4 纸张 · 建议缩放 100% · 另存为 PDF / Microsoft Print to PDF”。PDF 与 Word 内容同源、章节/表格/数值一致；Word 为 `.doc` HTML 兼容格式并带 `WordSection1` A4 页面设置，表格边框等 Word 专用 CSS 与 PDF 屏幕打印样式略有差异。
 
 """
 
@@ -65,11 +66,13 @@ CHANGELOG_SECTION = """## V1.4 · 2026-12-21（定标工具修复 / 第三组默
 - `wpt-pad-designer.html` 定标界面（2026-12-21 第二轮）：c–g 安装勾选框移入手风琴小标题尾部并简化为“安装”；b. 线圈几何标题栏尾部加入“TX/RX 不同”勾选，`#calRxWrap` 保留在 b 项末尾并修正 `initCalAccordion` 对内部 `.row` 的误截断与克隆后事件失效；`.subhd` 二级标题 14px / 800 加粗、`.subno` 12px；模式按钮改为“手动输入 / 实测采集”；新增 `calTestBar` 倒计时条与 `calTestRun` 锁定逻辑，14.4“立即测量 / 立即记录一条”测试期间锁定其他测量按钮并显示 3 s 倒计时、进度和结果。
 - `wpt_launcher.py`（2026-12-21 第二轮）：静态解析模式桥接新增 `/calib/*` 设备配置、状态、记录查询与测量/记录/设置代理，复用 `calib_device.json` 地址配置。
 - `wpt-pad-designer.html`（2026-12-21 第三轮）：新增 `calLibImportData` 与“导入定标库（JSON）”；`calDevScanReadRaw / calScanMeasure` 将开路/短接读数纳入 `calTestRun` 倒计时与锁定；`calTestRun` 同时锁定手动/实测和单只/成对模式按钮；`calDevConnect(true)` 静默自动连接，避免覆盖状态栏提示。
-- `wpt-pad-designer.html`（2026-12-21 第四轮）：新增 `calScanExportCsv` 与“导出扫描表 CSV”；新增 `confirmSplitRxSolve`，对 `rxLinked===false` 的 2D/3D/工程签核/热仿真提交前弹出 TX 几何确认，取消则中止并写入状态提示。
+- `wpt-pad-designer.html`（2026-12-21 第四轮）：新增 `calScanExportCsv` 与“导出扫描表 CSV”；新增 `confirmSplitRxSolve`，对 `rxLinked===false` 的 3D / Icepak 提交前弹出 TX 几何确认，取消则中止并写入状态提示。
+- `wpt-payload.js` / `wpt-pad-designer.html`（2026-12-21 第五轮）：`solve2d` 增加 `rx` 子对象（`pickRx2d`）；2D 求解去除分侧确认、改为校验 RX 形状为圆形；FEM 结果新增 RX 自感 L2 行；单侧报告新增 `@page A4`；打印预览提示 A4/100%；`confirmSplitRxSolve` 仅保留给 3D/Icepak。
+- `wpt_bridge.py`（2026-12-21 第五轮）：`build_and_solve` 支持 RX 独立几何参数（OD/ID/N/叠层/磁板/铝板/Litz/逐匝），返回 `params.rx`、`params.rxSplit`、`turn_geometry.rx`、`litz_material_rx`；保留 RX 联动时行为与基线完全一致。AEDT 实测：基线 L 72.6 / L2 72.59 / M 51.29 / k 0.7065；分侧 RX（180/70 8 匝）L 60.18 / L2 18.25 / M 17.92 / k 0.5409（证据 `validation_split_rx_2d.json`）。
 
 ### 验证
 
-- unittest 全量通过（共 205 项；新增定标界面 12 项、静态桥接定标代理 1 项与地址规范化 1 项）；headless 浏览器检查：默认模型、三模式切换、向导预测/扫描、定标库种子与曲线、14.3 折叠联动、安装勾选与 TX/RX 不同位置、二级标题字号、14.4 测试倒计时与按钮锁定、开路/短接倒计时与 CSV 导出、定标库 JSON 导入/覆盖、分侧 RX 求解确认、统一保存入口无报错；1366/1600/1920 宽度无横向溢出。
+- unittest 全量通过（共 205 项；新增定标界面 12 项、静态桥接定标代理 1 项与地址规范化 1 项）；headless 浏览器检查：默认模型、三模式切换、向导预测/扫描、定标库种子与曲线、14.3 折叠联动、安装勾选与 TX/RX 不同位置、二级标题字号、14.4 测试倒计时与按钮锁定、开路/短接倒计时与 CSV 导出、定标库 JSON 导入/覆盖、2D 分侧 RX 载荷、3D 分侧求解确认、单侧报告 A4 打印样式与 Word 导出、统一保存入口无报错；1366/1600/1920 宽度无横向溢出。
 - 3D 回归沿用既有四组数值基线：本轮仅材料命名新增可选 `ferName`（回归工况未传），几何与求解未改，未重跑 AEDT。
 
 ### 边界

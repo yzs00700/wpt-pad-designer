@@ -1165,7 +1165,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       <div class="subhd"><i></i><span>TX / RX 分开设置</span></div>
       <div class="grp">
         <label class="chk"><input type="checkbox" id="rxSplit"> RX 使用独立参数（默认与 TX 联动）</label>
-        <div class="note" style="margin:4px 0 0">联动时 RX = TX；勾选后只影响 RX 的几何、绕组与板件，气隙/偏心/工况仍共享。本轮 AEDT 2D/3D 与热仿真仍按 TX（或联动）几何计算，分侧求解在下一版开放。</div>
+        <div class="note" style="margin:4px 0 0">联动时 RX = TX；勾选后只影响 RX 的几何、绕组与板件，气隙/偏心/工况仍共享。2D Maxwell 已按 TX/RX 分侧几何求解（圆形线圈）；3D 与热仿真仍按 TX（或联动）几何，提交前会提示确认。</div>
       </div>
       <div id="rxBody" style="display:none">
         <div class="grid2">
@@ -2571,8 +2571,9 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
 </div>
 
 <div id="reportWrap" style="display:none;position:fixed;inset:0;z-index:99;background:rgba(6,9,12,.82);flex-direction:column;padding:16px">
-  <div class="row" style="justify-content:flex-end;gap:8px;margin-bottom:10px">
-    <button class="btn" id="rpPrint">打印 / 另存为 PDF</button>
+  <div class="row" style="justify-content:flex-end;gap:8px;margin-bottom:10px;align-items:center">
+    <span style="color:var(--tx2);font-size:11px;margin-right:auto">打印预览：A4 纸张 · 建议缩放 100% · 选择“另存为 PDF / Microsoft Print to PDF”可直接保存 PDF</span>
+    <button class="btn" id="rpPrint">打印 / 另存为 PDF（A4）</button>
     <button class="btn" id="rpClose">关闭</button>
   </div>
   <iframe id="rpFrame" style="flex:1;width:100%;border:0;background:#fff;border-radius:8px"></iframe>
@@ -5005,6 +5006,21 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     return p;
   }
 
+  function pickRx2d(rx) {
+    if (!rx) return null;
+    return {
+      shape: rx.shape, OD: rx.OD, ID: rx.ID, N: rx.N, tf: rx.tf, ta: rx.ta,
+      Dfer: rx.Dfer, DferL: rx.DferL, Dalu: rx.Dalu, DaluL: rx.DaluL,
+      timD: rx.timD, timL: rx.timL, aluType: rx.aluType,
+      ferShape: rx.ferShape, ferMode: rx.ferMode, ferR: rx.ferR,
+      tile: rx.tile, gapTile: rx.gapTile, coilH: rx.coilH, aluSig: rx.aluSig,
+      ins: Math.max(0.01, rx.ins), tim: Math.max(0.01, rx.tim),
+      litzN: rx.nStr, litzD: rx.litzD, litzTwist: rx.litzTwist, litzFill: rx.litzFill,
+      turnIns: rx.turnIns, explicitTurns: rx.explicitTurns,
+      ferMu: rx.mu0, ferName: rx.ferName, lead_mm: rx.leadLen
+    };
+  }
+
   function solve2d(d, itx, irx, ptx, prx, extra, opts) {
     d = d || {};
     extra = extra || {};
@@ -5023,6 +5039,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       lead_mm: d.leadLen, leadExit: d.leadExit,
       I_tx: itx, I_rx: irx, phase_tx: ptx, phase_rx: prx,
       aluName: d.aluName, L0: d.L, M0: d.M, k0: d.k,
+      rx: (d.rxLinked === false && d.rx) ? pickRx2d(d.rx) : null,
       projectName: opts.projectName || 'WPT'
     }, extra);
   }
@@ -7088,7 +7105,7 @@ function update(preserveResults){
   if($('rQ')) $('rQ').innerHTML=qv==null?'—':qv.toFixed(0);
   if($('rQ2')) $('rQ2').textContent=(sideNow==='both'||sideNow==='compare')
     ? (d.rxLinked?'TX/RX 同几何 · 同 Q（ωL/Rac）':'TX 参考值 · 分侧 Q 见线圈分析')
-    : (sideNow==='rx'?(!d.rxLinked&&cardSide===d?'RX 求解按 TX 几何':'RX 单侧'):'TX 单侧')+' · Q = ωL/Rac';
+    : (sideNow==='rx'?(!d.rxLinked&&cardSide===d?'RX 独立参数（2D 分侧 / 3D 按 TX）':'RX 单侧'):'TX 单侧')+' · Q = ωL/Rac';
 
   $('sysTag').textContent=d.systemFeasible?'边界可实现':'边界不可实现';
   $('sysTag').className='tag '+(d.systemFeasible?'ok':'bad');
@@ -7164,7 +7181,7 @@ function update(preserveResults){
           row(label+' 品质因数',q.toFixed(0),'Q = ωL/Rac')+
           row(label+' 平均匝长',sd.lenTurn.toFixed(0)+' mm','用铜 '+(sd.lenWire*sd.Acu*1e-6*8960).toFixed(2)+' kg');
       }).join('');
-      $('sideNote').textContent='分侧参数用于几何预览和单板估算。系统工作点、ANSYS 求解和报告沿用 TX 几何。';
+      $('sideNote').textContent='分侧参数用于几何预览和单板估算。2D Maxwell 已支持 TX/RX 分侧几何求解；3D 与热仿真仍按 TX 几何。';
     }else $('sideNote').textContent=(showBoth
       ? 'TX/RX 当前共用同一几何与线规，因此 L、Rac、Q 数值相同，差异只来自工作电流与电流密度。'
       : '当前 TX/RX 共用同一几何与线规。可在左栏开启 RX 独立参数。')
@@ -8551,7 +8568,7 @@ function updateViewCards(){
   if($('rQ')) $('rQ').innerHTML=qv==null?'—':qv.toFixed(0);
   if($('rQ2')) $('rQ2').textContent=(sideNow==='both'||sideNow==='compare')
     ? (d.rxLinked?'TX/RX 同几何 · 同 Q（ωL/Rac）':'TX 参考值 · 分侧 Q 见线圈分析')
-    : (sideNow==='rx'?(!d.rxLinked&&cardSide===d?'RX 求解按 TX 几何':'RX 单侧'):'TX 单侧')+' · Q = ωL/Rac';
+    : (sideNow==='rx'?(!d.rxLinked&&cardSide===d?'RX 独立参数（2D 分侧 / 3D 按 TX）':'RX 单侧'):'TX 单侧')+' · Q = ωL/Rac';
   const q=vK==null?['单侧','warn']:(vK>0.6?['优','ok']:(vK>0.35?['可用','warn']:['偏低','bad']));
   $('rk2').innerHTML=`<span class="tag ${q[1]}">${q[0]}</span> 间隙/外径 = ${(d.gap/d.OD*100).toFixed(1)}%`
     +(d.delta>0.5?`<br>偏心 δ ${d.delta.toFixed(0)} mm · k 衰减 ${(d.misDecay*100).toFixed(0)}%`:'')
@@ -8568,9 +8585,8 @@ async function startSolve(){
   if(DD_PAUSED&&d.shape==='dd'){st.className='stat err';st.textContent='DD / DDQ / BP 开发暂停（延期）；历史结果可查看，不能新建 2D/3D 求解';return;}
   if(d.shape==='sq'||d.shape==='rect'){st.className='stat err';st.textContent='当前AEDT 2D轴对称仅适用于圆形；方形/矩形请使用「3D 校核」，不会返回伪2D结果。';return;}
   if(d.ferShape==='square'){st.className='stat err';st.textContent='方形磁板不能用 2D 轴对称表示；请把磁板改为圆形，或直接使用「3D 校核」。';return;}
-  if(!confirmSplitRxSolve(d,'Maxwell 2D')){
-    st.className='stat err'; st.textContent='■ 已取消 2D 求解：TX/RX 分侧参数尚未接入 AEDT，当前 2D 只按 TX 几何求解';
-    return;
+  if(d.rxLinked===false&&d.rx&&d.rx.shape&&d.rx.shape!=='circ'){
+    st.className='stat err';st.textContent='RX 线圈为矩形/方形：2D 轴对称仅支持圆形 RX；请把 RX 形状改为圆形，或等待 3D 分侧模型。';return;
   }
   if(!d.systemFeasible){st.className='stat err';st.textContent='系统边界不可实现：先调整母线/电池电压、持续电流上限或线圈/Litz窗口，再运行Maxwell。';return;}
   if(solveCtrl){
@@ -8630,8 +8646,9 @@ async function startSolve(){
     const e=(a,b)=>'('+(100*(a-b)/b>=0?'+':'')+(100*(a-b)/b).toFixed(1)+'%)';
     const single2d=!!(d.side==='tx'||d.side==='rx');
     $('fem').innerHTML=
-      row('FEM 自感 L',j.L.toFixed(2)+' µH')+
+      row(d.rxLinked===false&&d.rx?'FEM TX 自感 L':'FEM 自感 L',j.L.toFixed(2)+' µH')+
       row('计算值',d.L.toFixed(2)+' µH '+e(j.L,d.L))+
+      (d.rxLinked===false&&d.rx&&j.L2!=null?row('FEM RX 自感 L2',j.L2.toFixed(2)+' µH '+e(j.L2,d.rx.L)+'（RX 独立几何）'):'')+
       row('FEM 互感 M',j.M.toFixed(2)+' µH'+(single2d?'（成对模型，单侧不参与判定）':''))+
       row('计算值',d.M.toFixed(2)+' µH '+e(j.M,d.M))+
       row('FEM 耦合 k',j.k.toFixed(3)+(single2d?'（成对模型）':''))+
@@ -8713,9 +8730,8 @@ async function startAuditSolve(){
   if(!$('simMaster').checked||!$('emOpt').checked) return;
   if(d.shape==='sq'||d.shape==='rect'){st.className='stat err';st.textContent='当前Maxwell 2D工程签核仅支持圆形轴对称。方形/矩形请使用「3D 校核」按钮；不会用圆形等效结果替代。';return;}
   if(d.ferShape==='square'){st.className='stat err';st.textContent='方形磁板不能用 2D 轴对称表示。请把磁板改为圆形，或直接使用「3D 校核」；不会用圆形磁板结果替代。';return;}
-  if(!confirmSplitRxSolve(d,'Maxwell 2D 工程签核')){
-    st.className='stat err'; st.textContent='■ 已取消 2D 签核：TX/RX 分侧参数尚未接入 AEDT，当前 2D 只按 TX 几何求解';
-    return;
+  if(d.rxLinked===false&&d.rx&&d.rx.shape&&d.rx.shape!=='circ'){
+    st.className='stat err';st.textContent='RX 线圈为矩形/方形：2D 轴对称与工程签核仅支持圆形 RX；请把 RX 形状改为圆形。';return;
   }
   if(!aedtReady){ st.className='stat err'; st.textContent='桥接/AEDT未连接'; return; }
   if(!d.systemFeasible){ st.className='stat err'; st.textContent='系统边界不可实现，已阻止签核仿真：请先调整DC母线、电池电压、线圈电流上限或Litz截面。'; return; }
@@ -11647,7 +11663,8 @@ ${mos.map(o=>`<tr><td>${esc(o.name)}</td><td>${esc(o.material||'—')}</td><td>$
  .fig .cap{font-size:10px;color:#667;text-align:center;margin-top:3px}
  h3{font-size:11.5px;color:#0f6b4f;margin:10px 0 4px}
  .foot{margin-top:18px;color:#889;font-size:10.5px;border-top:1px solid #e2e8e5;padding-top:8px}
- @media print{body{margin:14mm}}
+ @page{size:A4;margin:13mm 14mm}
+ @media print{body{margin:0}}
 </style></head><body>
 <h1>${esc(name)} · ${sideName}参数报告</h1>
 <div class="meta">WPT Pad 2026 R1.4 · 无线充设计器 · 生成时间 ${now} · 结构：${combo}</div>
@@ -12276,7 +12293,7 @@ window.__xparamRender = function(d, pair){
     ['求解域',!emOn?'未启用':opts.emDim==='2d'?'2D 轴对称 · 精确':opts.regionMode==='accurate'?'精确':'快速'],
     ['温度场仿真',thermalOn?'开启 · '+thermalModel+' · '+mesh+'网格 · '+radiation:'关闭']
   ];
-  if(split) rows.push(['求解几何','按 TX · RX 独立参数仅预览']);
+  if(split) rows.push(['求解几何', opts.emDim==='2d' ? '2D：TX/RX 分侧几何；3D/热：按 TX' : '按 TX · RX 独立参数仅预览（3D/热）']);
   if(thermalOn) rows.push(['环境 / 基础 HTC',d.amb+' °C / '+state.htcBase+' W/(m²·K)'],
     ['接触热阻',+$('contactRVal').value+' m²K/W']);
   rows.push(['功率 / 频率', (d.P>=1000?d.P/1000+' kW':d.P+' W')+' / '+(d.freq/1000)+' kHz'],

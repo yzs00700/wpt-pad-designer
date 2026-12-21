@@ -404,16 +404,83 @@ def build_and_solve(q):
     COPPER_AREA = LITZ_N * STRAND_AREA
     BUNDLE_D = math.sqrt(4.0 * COPPER_AREA / (math.pi * LITZ_FILL))
 
+    RX_SPEC = q.get("rx") if isinstance(q.get("rx"), dict) else None
+    RX_SPLIT = bool(RX_SPEC)
+
+    def _rxv(key, fallback):
+        if not RX_SPLIT:
+            return fallback
+        v = RX_SPEC.get(key)
+        return fallback if v is None else v
+
+    if RX_SPLIT:
+        RX_SHAPE = str(_rxv("shape", SHAPE))
+        if RX_SHAPE != "circ":
+            raise ValueError("RX 为方/矩形线圈：2D 轴对称仅支持圆形；请改用 TX/RX 相同外形，或等待 3D 分侧模型")
+        RX_OD = float(_rxv("OD", OD))
+        RX_ID = float(RX_SPEC.get("ID") or RX_OD * 0.48)
+        RX_N = int(round(float(_rxv("N", N))))
+        RX_TF = float(_rxv("tf", TF))
+        RX_TA = float(_rxv("ta", TA))
+        RX_DFER = float(_rxv("Dfer", RX_OD + 30))
+        RX_DALU = float(_rxv("Dalu", RX_DFER * 0.97))
+        RX_FER_SHAPE = str(_rxv("ferShape", "round")).lower()
+        RX_FER_EQ = False
+        if RX_FER_SHAPE == "square":
+            _rd = max(1.0, RX_DFER)
+            _rdl = max(1.0, float(_rxv("DferL", RX_DFER)))
+            RX_DFER = round(math.sqrt(4.0 * _rd * _rdl / math.pi), 2)
+            _ra = max(1.0, RX_DALU)
+            _ral = max(1.0, float(_rxv("DaluL", RX_DALU)))
+            RX_DALU = round(math.sqrt(4.0 * _ra * _ral / math.pi), 2)
+            RX_FER_SHAPE = "round"
+            RX_FER_EQ = True
+        RX_TILE = float(_rxv("tile", TILE) or 0)
+        RX_GAPT = float(_rxv("gapTile", GAPT) or 0)
+        RX_COIL_H = float(_rxv("coilH", COIL_H))
+        RX_LITZ_N = max(1, int(round(float(_rxv("litzN", LITZ_N)))))
+        RX_LITZ_D = max(0.02, float(_rxv("litzD", LITZ_D)))
+        RX_LITZ_TWIST = max(1.0, float(_rxv("litzTwist", LITZ_TWIST)))
+        RX_LITZ_FILL = min(0.80, max(0.35, float(_rxv("litzFill", LITZ_FILL))))
+        RX_TURN_INS = max(0.0, float(_rxv("turnIns", TURN_INS)))
+        RX_EXPLICIT_TURNS = bool(_rxv("explicitTurns", False))
+        RX_FER_MU = float(_rxv("ferMu", FER_MU))
+        RX_FER_NAME = str(_rxv("ferName", q.get("ferName") or ""))
+        RX_STRAND_AREA = math.pi * (RX_LITZ_D / 2.0) ** 2
+        RX_COPPER_AREA = RX_LITZ_N * RX_STRAND_AREA
+        RX_BUNDLE_D = math.sqrt(4.0 * RX_COPPER_AREA / (math.pi * RX_LITZ_FILL))
+    else:
+        RX_SHAPE = SHAPE
+        RX_OD, RX_ID, RX_N = OD, ID, N
+        RX_TF, RX_TA = TF, TA
+        RX_DFER, RX_DALU = DFER, DALU
+        RX_FER_SHAPE, RX_FER_EQ = FER_SHAPE, FER_EQ
+        RX_TILE, RX_GAPT = TILE, GAPT
+        RX_COIL_H = COIL_H
+        RX_LITZ_N, RX_LITZ_D = LITZ_N, LITZ_D
+        RX_LITZ_TWIST, RX_LITZ_FILL = LITZ_TWIST, LITZ_FILL
+        RX_TURN_INS, RX_EXPLICIT_TURNS = TURN_INS, EXPLICIT_TURNS
+        RX_FER_MU = FER_MU
+        RX_FER_NAME = str(q.get("ferName") or "")
+        RX_BUNDLE_D = BUNDLE_D
+
     R_IN = max(ID / 2.0, 5.0)
     R_OUT = max(OD / 2.0, R_IN + 5.0)
+    RX_R_IN = max(RX_ID / 2.0, 5.0)
+    RX_R_OUT = max(RX_OD / 2.0, RX_R_IN + 5.0)
     FER_R = DFER / 2.0
     ALU_R = min(DALU / 2.0, FER_R)          # 铝板不得外露于磁板之外
-    Y_RX = GAP + COIL_H
+    RX_FER_R = RX_DFER / 2.0
+    RX_ALU_R = min(RX_DALU / 2.0, RX_FER_R)
+    TX_ACTUAL_H = BUNDLE_D if EXPLICIT_TURNS else COIL_H
+    RX_ACTUAL_H = RX_BUNDLE_D if RX_EXPLICIT_TURNS else RX_COIL_H
+    Y_RX = GAP + TX_ACTUAL_H
+    RX_BASE = Y_RX + RX_ACTUAL_H
 
     res = {
-        "case": "2D 轴对称 · %s 等效 · %d 匝 · %.0f kHz"
+        "case": "2D 轴对称 · %s 等效 · %d 匝 · %.0f kHz%s"
                 % ({"circ": "圆形", "sq": "方形", "dd": "DD"}.get(SHAPE, SHAPE),
-                   N, FREQ / 1000.0),
+                   N, FREQ / 1000.0, (" · TX/RX 分侧" if RX_SPLIT else "")),
         "params": {"OD": OD, "ID": round(ID, 1), "N": N, "gap": GAP,
                    "freq": FREQ, "tf": TF, "ta": TA, "Dfer": round(DFER, 1),
                    "Dalu": round(ALU_R * 2, 1), "ferMu": FER_MU,
@@ -424,12 +491,28 @@ def build_and_solve(q):
                    "litzN": LITZ_N, "litzD": LITZ_D, "litzTwist": LITZ_TWIST,
                    "litzFill": LITZ_FILL, "bundleD": round(BUNDLE_D, 4), "turnIns": TURN_INS,
                    "explicitTurns": EXPLICIT_TURNS,
+                   "rxSplit": RX_SPLIT,
                    "I_tx": I_TX, "I_rx": I_RX, "phase_tx": PHASE_TX, "phase_rx": PHASE_RX},
     }
-    if DELTA > 0.5 or FER_EQ:
+    if RX_SPLIT:
+        res["params"]["rx"] = {
+            "OD": RX_OD, "ID": round(RX_ID, 1), "N": RX_N, "tf": RX_TF, "ta": RX_TA,
+            "Dfer": round(RX_DFER, 1), "Dalu": round(RX_ALU_R * 2, 1), "ferMu": RX_FER_MU,
+            "ferShape": RX_FER_SHAPE, "ferEq": RX_FER_EQ,
+            "tile": RX_TILE, "gapTile": RX_GAPT, "coilH": RX_COIL_H,
+            "litzN": RX_LITZ_N, "litzD": RX_LITZ_D, "litzTwist": RX_LITZ_TWIST,
+            "litzFill": RX_LITZ_FILL, "bundleD": round(RX_BUNDLE_D, 4), "turnIns": RX_TURN_INS,
+            "explicitTurns": RX_EXPLICIT_TURNS,
+        }
+    if DELTA > 0.5 or FER_EQ or (RX_SPLIT and RX_FER_EQ) or RX_SPLIT:
         notes = []
         if FER_EQ:
             notes.append("方形磁板按等面积圆等效为 Ø%.1f mm（R 角/拼缝未建），仅作 2D 筛查，最终以 3D 为准" % DFER)
+        if RX_SPLIT and RX_FER_EQ:
+            notes.append("RX 方形磁板按等面积圆等效为 Ø%.1f mm" % RX_DFER)
+        if RX_SPLIT:
+            notes.append("TX/RX 分侧几何：TX Ø%.1f/Ø%.1f %d 匝 → RX Ø%.1f/Ø%.1f %d 匝" %
+                         (OD, ID, N, RX_OD, RX_ID, RX_N))
         if DELTA > 0.5:
             notes.append("2D 轴对称模型无法表达水平偏心，本次返回 δ=0 同轴结果")
         res["note"] = "；".join(notes)
@@ -456,27 +539,40 @@ def build_and_solve(q):
         m.xy_plane = False
         mdl = m.modeler
 
-        fer_name = "fer_mu%d_insulator" % int(FER_MU)
-        if not m.materials.exists_material(fer_name):
-            fm = m.materials.add_material(fer_name)
-            fm.permeability = FER_MU
-            fm.conductivity = 0.0          # 铁氧体按绝缘体；铁损另用B-P材料模型，避免混入SolidLoss
+        def ensure_fer(mu):
+            nm = "fer_mu%d_insulator" % int(mu)
+            if not m.materials.exists_material(nm):
+                fm = m.materials.add_material(nm)
+                fm.permeability = mu
+                fm.conductivity = 0.0          # 铁氧体按绝缘体；铁损另用B-P材料模型，避免混入SolidLoss
+            return nm
+
+        fer_name = ensure_fer(FER_MU)
+        rx_fer_name = ensure_fer(RX_FER_MU)
         alu_name = "alu_%d" % round(ALU_SIG / 1e5)
         if not m.materials.exists_material(alu_name):
             am = m.materials.add_material(alu_name)
             am.conductivity = ALU_SIG
             am.permeability = 1.00000037
-        litz_name = "litz_%dx%.3f_tw%.3f" % (LITZ_N, LITZ_D, LITZ_TWIST)
-        if not m.materials.exists_material(litz_name):
-            lm = m.materials.add_material(litz_name)
-            lm.conductivity = 5.8e7
-            lm.permeability = 1.0
-            lm.stacking_type = "Litz Wire"
-            lm.wire_type = "Round"
-            lm.strand_number = LITZ_N
-            lm.wire_diameter = "%gmm" % LITZ_D
-            lm.twisting_length_factor = LITZ_TWIST
+
+        def ensure_litz(n, d, tw):
+            nm = "litz_%dx%.3f_tw%.3f" % (n, d, tw)
+            if not m.materials.exists_material(nm):
+                lm = m.materials.add_material(nm)
+                lm.conductivity = 5.8e7
+                lm.permeability = 1.0
+                lm.stacking_type = "Litz Wire"
+                lm.wire_type = "Round"
+                lm.strand_number = n
+                lm.wire_diameter = "%gmm" % d
+                lm.twisting_length_factor = tw
+            return nm
+
+        litz_name = ensure_litz(LITZ_N, LITZ_D, LITZ_TWIST)
+        rx_litz_name = ensure_litz(RX_LITZ_N, RX_LITZ_D, RX_LITZ_TWIST)
         res["litz_material"] = litz_name
+        if RX_SPLIT:
+            res["litz_material_rx"] = rx_litz_name
 
         def rect(name, x0, x1, z0, z1, material):
             o = mdl.create_rectangle(cs_plane="XZ", origin=[x0, 0, z0],
@@ -484,49 +580,61 @@ def build_and_solve(q):
             o.material_name = material
             return o
 
-        def fer_layer(prefix, z0, z1):
+        def fer_layer(prefix, z0, z1, fer_r, tile, gapt, mat):
             """分块磁板：沿半径方向按拼块边长切缝，缝隙为空气，逼近真实拼接"""
-            if TILE <= 0 or GAPT <= 0 or TILE >= DFER:
-                rect(prefix, 0, FER_R, z0, z1, fer_name)
+            if tile <= 0 or gapt <= 0 or tile >= 2 * fer_r:
+                rect(prefix, 0, fer_r, z0, z1, mat)
                 return 0
-            n = int(math.ceil(FER_R / TILE))
+            n = int(math.ceil(fer_r / tile))
             made = 0
             for i in range(n):
-                x0 = i * TILE + (GAPT / 2.0 if i else 0.0)
-                x1 = min((i + 1) * TILE - GAPT / 2.0, FER_R)
+                x0 = i * tile + (gapt / 2.0 if i else 0.0)
+                x1 = min((i + 1) * tile - gapt / 2.0, fer_r)
                 if x1 - x0 < 0.5:
                     continue
-                rect("%s_%d" % (prefix, i), x0, x1, z0, z1, fer_name)
+                rect("%s_%d" % (prefix, i), x0, x1, z0, z1, mat)
                 made += 1
             return made
 
-        tx_turns, rx_turns = [], []
-        actual_coil_h = COIL_H
-        if EXPLICIT_TURNS:
-            radial_window = R_OUT - R_IN
-            required_window = N * BUNDLE_D + max(N - 1, 0) * TURN_INS
+        def build_explicit(prefix, n, r_in, r_out, bundle_d, turn_ins, z0_base, mat, label):
+            radial_window = r_out - r_in
+            required_window = n * bundle_d + max(n - 1, 0) * turn_ins
             if required_window > radial_window + 1e-9:
-                raise ValueError("逐匝几何不可布置：束线 %.2f mm × %d匝 + 匝间绝缘 %.2f mm × %d = %.2f mm > %.2f mm窗口" %
-                                 (BUNDLE_D, N, TURN_INS, max(N - 1, 0), required_window, radial_window))
-            actual_coil_h = BUNDLE_D
-            turn_gap = (radial_window - N * BUNDLE_D) / max(N - 1, 1)
-            for i in range(N):
-                x0 = R_IN + i * (BUNDLE_D + turn_gap)
-                tx_turns.append(rect("tx_turn_%02d" % (i + 1), x0, x0 + BUNDLE_D, 0, BUNDLE_D, litz_name))
-                rx_turns.append(rect("rx_turn_%02d" % (i + 1), x0, x0 + BUNDLE_D,
-                                     GAP + BUNDLE_D, GAP + 2 * BUNDLE_D, litz_name))
-            res["turn_geometry"] = {"mode": "explicit", "bundle_d_mm": round(BUNDLE_D, 4),
-                                      "turn_gap_mm": round(turn_gap, 4), "min_insulation_mm": TURN_INS, "turns": N}
+                raise ValueError("%s逐匝几何不可布置：束线 %.2f mm × %d匝 + 匝间绝缘 %.2f mm × %d = %.2f mm > %.2f mm窗口" %
+                                 (label, bundle_d, n, turn_ins, max(n - 1, 0), required_window, radial_window))
+            turn_gap = (radial_window - n * bundle_d) / max(n - 1, 1)
+            out = []
+            for i in range(n):
+                x0 = r_in + i * (bundle_d + turn_gap)
+                out.append(rect("%s_turn_%02d" % (prefix, i + 1), x0, x0 + bundle_d,
+                                z0_base, z0_base + bundle_d, mat))
+            return out, turn_gap
+
+        tx_turns, rx_turns = [], []
+        tg = {}
+        if EXPLICIT_TURNS:
+            tx_turns, tx_gap = build_explicit("tx", N, R_IN, R_OUT, BUNDLE_D, TURN_INS, 0.0, litz_name, "TX ")
+            tg.update(mode="explicit", bundle_d_mm=round(BUNDLE_D, 4),
+                      turn_gap_mm=round(tx_gap, 4), min_insulation_mm=TURN_INS, turns=N)
         else:
             tx_turns = [rect("tx_coil", R_IN, R_OUT, 0, COIL_H, litz_name)]
-            rx_turns = [rect("rx_coil", R_IN, R_OUT, Y_RX, Y_RX + COIL_H, litz_name)]
-            res["turn_geometry"] = {"mode": "equivalent", "turns": N}
+            tg.update(mode="equivalent", turns=N)
+        if RX_EXPLICIT_TURNS:
+            rx_turns, rx_gap = build_explicit("rx", RX_N, RX_R_IN, RX_R_OUT, RX_BUNDLE_D, RX_TURN_INS,
+                                              Y_RX, rx_litz_name, "RX ")
+            tg["rx"] = {"mode": "explicit", "bundle_d_mm": round(RX_BUNDLE_D, 4),
+                        "turn_gap_mm": round(rx_gap, 4), "min_insulation_mm": RX_TURN_INS, "turns": RX_N}
+        else:
+            rx_turns = [rect("rx_coil", RX_R_IN, RX_R_OUT, Y_RX, Y_RX + RX_COIL_H, rx_litz_name)]
+            if RX_SPLIT:
+                tg["rx"] = {"mode": "equivalent", "turns": RX_N}
+        res["turn_geometry"] = tg
 
-        n_tx = fer_layer("ferrite_tx", -TF, 0)
+        n_tx = fer_layer("ferrite_tx", -TF, 0, FER_R, TILE, GAPT, fer_name)
         rect("alu_tx", 0, ALU_R, -TF - TA, -TF, alu_name)
-        rx_base = GAP + 2 * actual_coil_h
-        n_rx = fer_layer("ferrite_rx", rx_base, rx_base + TF)
-        rect("alu_rx", 0, ALU_R, rx_base + TF, rx_base + TF + TA, alu_name)
+        rx_base = RX_BASE
+        n_rx = fer_layer("ferrite_rx", rx_base, rx_base + RX_TF, RX_FER_R, RX_TILE, RX_GAPT, rx_fer_name)
+        rect("alu_rx", 0, RX_ALU_R, rx_base + RX_TF, rx_base + RX_TF + RX_TA, alu_name)
 
         ferrite_objects = (["ferrite_tx_%d" % i for i in range(n_tx)] if n_tx else ["ferrite_tx"]) + \
                           (["ferrite_rx_%d" % i for i in range(n_rx)] if n_rx else ["ferrite_rx"])
@@ -538,11 +646,13 @@ def build_and_solve(q):
             res["note"] = (res["note"] + "；" + _tile_note) if res.get("note") else _tile_note
         else:
             res["params"]["tiled"] = 0
+        if RX_SPLIT and "rx" in res["params"]:
+            res["params"]["rx"]["tiled"] = n_rx
 
         # 求解域
         z_bot = -(TF + TA) - 180.0
-        z_top = GAP + 2 * actual_coil_h + TF + TA + 180.0
-        r_max = max(FER_R, ALU_R, R_OUT) + 180.0
+        z_top = RX_BASE + RX_TF + RX_TA + 180.0
+        r_max = max(FER_R, ALU_R, R_OUT, RX_FER_R, RX_ALU_R, RX_R_OUT) + 180.0
         region = mdl.create_rectangle(cs_plane="XZ", origin=[0, 0, z_bot],
                                       sizes=[z_top - z_bot, r_max], name="Region")
         region.material_name = "vacuum"
@@ -565,7 +675,7 @@ def build_and_solve(q):
                 tx_coils.append(name)
             for i, obj in enumerate(rx_turns):
                 name = "C_rx_%02d" % (i + 1)
-                m.assign_coil(assignment=[obj.name], conductors_number=1 if EXPLICIT_TURNS else N, name=name)
+                m.assign_coil(assignment=[obj.name], conductors_number=1 if RX_EXPLICIT_TURNS else RX_N, name=name)
                 rx_coils.append(name)
             m.assign_winding(assignment=None, winding_type="Current", is_solid=False,
                              current=I_TX, phase=PHASE_TX, name="W_tx")
@@ -693,17 +803,19 @@ def build_and_solve(q):
         # PC95厂家曲线锚点范围估算（不是Maxwell B-P材料损耗主值）：
         # TDK图中50mT附近：50kHz约3~5 kW/m3、100kHz约8~15 kW/m3。
         # 对频率做对数插值，并以B指数2.0~2.7从50mT修正到当前Bmax。
-        if b_values and "PC95" in str(q.get("ferName") or "").upper():
+        if b_values and ("PC95" in str(q.get("ferName") or "").upper() or "PC95" in RX_FER_NAME.upper()):
             bm_mt = max(b_values) * 1000.0
             f_ratio = max(FREQ, 1.0) / 50000.0
             x_lo = math.log(8.0 / 3.0, 2.0)
             x_hi = math.log(15.0 / 5.0, 2.0)
             pv_lo = 3.0 * (f_ratio ** x_lo) * ((max(bm_mt, 1.0) / 50.0) ** 2.0)
             pv_hi = 5.0 * (f_ratio ** x_hi) * ((max(bm_mt, 1.0) / 50.0) ** 2.7)
-            if SHAPE == "circ":
-                v_total = 2.0 * math.pi / 4.0 * (DFER * 1e-3) ** 2 * (TF * 1e-3)
-            else:
-                v_total = 2.0 * (DFER * 1e-3) ** 2 * (TF * 1e-3)
+            v_total = 0.0
+            for _vd, _vh in ((DFER, TF), (RX_DFER, RX_TF)):
+                if SHAPE == "circ":
+                    v_total += math.pi / 4.0 * (_vd * 1e-3) ** 2 * (_vh * 1e-3)
+                else:
+                    v_total += (_vd * 1e-3) ** 2 * (_vh * 1e-3)
             res["core_loss_density_range_kW_m3"] = [round(pv_lo, 3), round(pv_hi, 3)]
             res["core_loss_total_range_W"] = [round(pv_lo * 1000.0 * v_total, 4),
                                                  round(pv_hi * 1000.0 * v_total, 4)]
