@@ -422,6 +422,47 @@ class CalibrationUITests(unittest.TestCase):
         self.assertGreater(short_done["row"]["k"], 0.4)
         self.assertLess(short_done["row"]["k"], 0.6)
         self.assertIn("0.47", short_done["table"])
+        # 导出当前扫描表 CSV
+        self.ev("""() => {
+            window.__dl = null;
+            calDownload = (name, text) => { window.__dl = {name, text}; };
+            $('calScanExport').click();
+        }""")
+        dl = self.ev("window.__dl")
+        self.assertTrue(dl["name"].startswith("WPT-定标扫描-"))
+        self.assertTrue(dl["name"].endswith(".csv"))
+        self.assertIn("高度 mm,开路 L µH,开路 R mΩ,短接 L µH,短接 R mΩ,k,M µH", dl["text"])
+        self.assertIn("20,16.7000,29.00,13.0000,29.00,0.4707,7.861", dl["text"])
+        self.assertIn("导出 1 行定标扫描数据", self.ev("$('statusMsg').textContent"))
+
+    def test_split_rx_solver_requires_confirmation(self):
+        res = self.ev("""async () => {
+            const orig = window.confirm;
+            const msgs = [];
+            window.confirm = (m) => { msgs.push(m); return false; };
+            if ($('simMaster')) $('simMaster').checked = true;
+            if ($('emOpt')) $('emOpt').checked = true;
+            const linkedOk = confirmSplitRxSolve({rxLinked: true}, '测试');
+            state.last = Object.assign({}, state.last, {
+                shape: 'circ', ferShape: 'round', rxLinked: false,
+                tx: Object.assign({}, state.last.tx || state.last, {N: 14, OD: 84, ID: 20}),
+                rx: Object.assign({}, state.last.rx || state.last, {N: 10, OD: 60, ID: 20}),
+            });
+            await startSolve();
+            const s2d = $('astat').textContent;
+            await startSolve3d();
+            const s3d = $('stat3d').textContent;
+            window.confirm = orig;
+            return {linkedOk, msgs, s2d, s3d};
+        }""")
+        self.assertTrue(res["linkedOk"])
+        self.assertEqual(len(res["msgs"]), 2)
+        self.assertIn("TX/RX 分侧参数", res["msgs"][0])
+        self.assertIn("只按 TX 几何", res["msgs"][0])
+        self.assertIn("Maxwell 2D", res["msgs"][0])
+        self.assertIn("Maxwell 3D", res["msgs"][1])
+        self.assertIn("已取消 2D 求解", res["s2d"])
+        self.assertIn("已取消 3D 求解", res["s3d"])
 
     def test_calibration_library_import_merges_and_overwrites(self):
         import json as _json

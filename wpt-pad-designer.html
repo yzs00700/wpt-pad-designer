@@ -1707,8 +1707,9 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         </div>
         <table class="tbl" id="calScanTbl" style="margin-top:6px"></table>
         <div class="note" style="margin-top:5px">先开路、后短接；k、M 自动算。写入 14.3 后在表单底部统一“保存到定标库”。</div>
-        <div class="row" style="gap:6px;margin-top:6px">
+        <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
           <button class="btn mini" id="calScanTo82">选中行写入 14.3 实测参数</button>
+          <button class="btn mini" id="calScanExport">导出扫描表 CSV</button>
         </div>
       </div>
       </div>
@@ -8567,6 +8568,10 @@ async function startSolve(){
   if(DD_PAUSED&&d.shape==='dd'){st.className='stat err';st.textContent='DD / DDQ / BP 开发暂停（延期）；历史结果可查看，不能新建 2D/3D 求解';return;}
   if(d.shape==='sq'||d.shape==='rect'){st.className='stat err';st.textContent='当前AEDT 2D轴对称仅适用于圆形；方形/矩形请使用「3D 校核」，不会返回伪2D结果。';return;}
   if(d.ferShape==='square'){st.className='stat err';st.textContent='方形磁板不能用 2D 轴对称表示；请把磁板改为圆形，或直接使用「3D 校核」。';return;}
+  if(!confirmSplitRxSolve(d,'Maxwell 2D')){
+    st.className='stat err'; st.textContent='■ 已取消 2D 求解：TX/RX 分侧参数尚未接入 AEDT，当前 2D 只按 TX 几何求解';
+    return;
+  }
   if(!d.systemFeasible){st.className='stat err';st.textContent='系统边界不可实现：先调整母线/电池电压、持续电流上限或线圈/Litz窗口，再运行Maxwell。';return;}
   if(solveCtrl){
     st.className='stat busy';
@@ -8708,6 +8713,10 @@ async function startAuditSolve(){
   if(!$('simMaster').checked||!$('emOpt').checked) return;
   if(d.shape==='sq'||d.shape==='rect'){st.className='stat err';st.textContent='当前Maxwell 2D工程签核仅支持圆形轴对称。方形/矩形请使用「3D 校核」按钮；不会用圆形等效结果替代。';return;}
   if(d.ferShape==='square'){st.className='stat err';st.textContent='方形磁板不能用 2D 轴对称表示。请把磁板改为圆形，或直接使用「3D 校核」；不会用圆形磁板结果替代。';return;}
+  if(!confirmSplitRxSolve(d,'Maxwell 2D 工程签核')){
+    st.className='stat err'; st.textContent='■ 已取消 2D 签核：TX/RX 分侧参数尚未接入 AEDT，当前 2D 只按 TX 几何求解';
+    return;
+  }
   if(!aedtReady){ st.className='stat err'; st.textContent='桥接/AEDT未连接'; return; }
   if(!d.systemFeasible){ st.className='stat err'; st.textContent='系统边界不可实现，已阻止签核仿真：请先调整DC母线、电池电压、线圈电流上限或Litz截面。'; return; }
   const ctrl=new AbortController(); solveCtrl=ctrl; solveTimedOut=false;
@@ -8868,6 +8877,16 @@ function build3dPayload(d,ov){
   return WPTThermalPayload.build3d(d,ov,{
     regionMode:(typeof regionMode==='function'?regionMode():'fast')});
 }
+function confirmSplitRxSolve(d,label){
+  if(!d||d.rxLinked!==false||!d.rx) return true;
+  const tx=d.tx||d, rx=d.rx;
+  const f=(x,k,dd)=>x&&x[k]!=null&&isFinite(+x[k])?(+x[k]).toFixed(dd):'—';
+  return window.confirm('当前为 TX/RX 分侧参数：\n'+
+    'TX：'+(tx.N||'—')+' 匝 · Ø'+f(tx,'OD',1)+' / Ø'+f(tx,'ID',1)+' mm\n'+
+    'RX：'+(rx.N||'—')+' 匝 · Ø'+f(rx,'OD',1)+' / Ø'+f(rx,'ID',1)+' mm\n\n'+
+    '本轮 AEDT '+label+' 仍只按 TX 几何建模，RX 独立参数不会进入求解；M/k 及损耗结果按 TX 几何模型计算，RX 独立几何仅在页面预览与单板估算中使用。\n\n'+
+    '继续按 TX 几何求解？');
+}
 async function startSolve3d(){
   const d=state.last, st=$('stat3d');
   if(!d||job3d) return;
@@ -8887,6 +8906,10 @@ async function startSolve3d(){
   }
   if((d.ddType||'')==='ddq'&&(+d.ddL<350)){
     st.className='stat'; st.textContent='DDQ 3D 长边需 ≥350 mm（当前 '+d.ddL+' mm）：中央开口不足，请放大长边后重试';
+    return;
+  }
+  if(!confirmSplitRxSolve(d,'Maxwell 3D')){
+    st.className='stat err'; st.textContent='■ 已取消 3D 求解：TX/RX 分侧参数尚未接入 AEDT，当前 3D 只按 TX 几何求解';
     return;
   }
   const offMm=Math.hypot(+(d.dx||0), +(d.dy||0)), tiltDeg=+(d.tilt||0);
@@ -9885,6 +9908,10 @@ $('runSelectedBtn').addEventListener('click',()=>{
   }
   if(!state.fem&&!state.fem3d){
     $('simPlanNote').textContent='当前参数没有 2D/3D 电磁结果；请先运行电磁场仿真。';
+    return;
+  }
+  if(!confirmSplitRxSolve(state.last,'Icepak 热模型')){
+    $('simPlanNote').textContent='已取消热仿真：TX/RX 分侧参数尚未接入 AEDT/Icepak，当前热模型只按 TX 几何构建。';
     return;
   }
   startThermal(state.last,state.fem3d?'3D':'2D');
@@ -11193,6 +11220,23 @@ function calScanTo82(){
   const fold=$('calFormFold'); if(fold && fold.scrollIntoView) try{ fold.scrollIntoView({block:'center'}); }catch(e){}
   if(typeof setStatusBar==='function') setStatusBar('已把 '+r.gap+' mm 的 k / M 写入 14.3h；确认后点“保存到定标库”','ok');
 }
+function calScanExportCsv(){
+  const rows=calDevRows.filter(r=>r&&(r.gap!=null||r.lo!=null||r.ls!=null));
+  if(!rows.length){ alert('还没有扫描行可导出'); return; }
+  const esc=v=>{ const s=v==null?'':String(v); return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
+  const head=['高度 mm','开路 L µH','开路 R mΩ','短接 L µH','短接 R mΩ','k','M µH'];
+  const lines=[head.join(',')].concat(rows.map(r=>[
+    r.gap,
+    r.lo!=null?(+r.lo).toFixed(4):'',
+    r.ro!=null?(+r.ro).toFixed(2):'',
+    r.ls!=null?(+r.ls).toFixed(4):'',
+    r.rs!=null?(+r.rs).toFixed(2):'',
+    r.k!=null?(+r.k).toFixed(4):'',
+    r.m!=null?(+r.m).toFixed(3):''
+  ].map(esc).join(',')));
+  calDownload('WPT-定标扫描-'+new Date().toISOString().slice(0,10)+'.csv', lines.join('\r\n')+'\r\n');
+  if(typeof setStatusBar==='function') setStatusBar('已导出 '+rows.length+' 行定标扫描数据（CSV）','ok');
+}
 function calStructureObj(){
   const g=id=>{ const e=$(id); return e?String(e.value||'').trim():''; };
   const gt=id=>{ const e=$(id); if(!e) return ''; const o=e.selectedOptions&&e.selectedOptions[0]; return o?(o.textContent||'').trim():''; };
@@ -11328,6 +11372,7 @@ if($('calScanOpen')) $('calScanOpen').addEventListener('click',()=>calScanMeasur
 if($('calScanShort')) $('calScanShort').addEventListener('click',()=>calScanMeasure('short'));
 if($('calScanDel')) $('calScanDel').addEventListener('click',()=>{ if(calDevRowIdx>=0){ calDevRows.splice(calDevRowIdx,1); calDevRowIdx=-1; calScanRender(); } });
 if($('calScanTo82')) $('calScanTo82').addEventListener('click',calScanTo82);
+if($('calScanExport')) $('calScanExport').addEventListener('click',calScanExportCsv);
 if($('calAutoStart')) $('calAutoStart').addEventListener('click',()=>calAutoSet(true));
 if($('calAutoStop')) $('calAutoStop').addEventListener('click',()=>calAutoSet(false));
 if($('calAutoIv')) $('calAutoIv').addEventListener('change',()=>{ if(calDevTimer){ calAutoSet(true); } });
