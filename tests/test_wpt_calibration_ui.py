@@ -279,9 +279,11 @@ class CalibrationUITests(unittest.TestCase):
             btn: $('calDevRead').textContent,
             hint: $('calTestHint').textContent,
             bar: $('calTestBar').className,
+            modeDisabled: [...document.querySelectorAll('#calInputModeSel button,#calModeSel button')].every(b => b.disabled),
         })""")
         self.assertTrue(active["active"])
         self.assertTrue(all(active["disabled"]), active)
+        self.assertTrue(active["modeDisabled"])
         self.assertIn("进行中", active["label"])
         self.assertIn("2 s", active["count"])
         self.assertIn("测量中", active["btn"])
@@ -359,6 +361,106 @@ class CalibrationUITests(unittest.TestCase):
         self.assertEqual(done["btn"], "立即记录一条")
         self.assertFalse(done["readDisabled"])
         self.assertEqual(done["calls"], 1)
+
+    def test_scan_buttons_show_countdown_and_compute_row(self):
+        self.click('#calModeSel button[data-v="pair"]')
+        self.click('#calInputModeSel button[data-v="measure"]')
+        self.page.wait_for_function("!calDevBusy", timeout=8000)
+        self.ev("""() => {
+            CAL_TEST_SECONDS = 0.7;
+            calScanGap.value = '20';
+            calScanGap.dispatchEvent(new Event('input', {bubbles: true}));
+            window.__scanCalls = 0;
+            calDevApi = async (path) => {
+                if (path !== '/calib/measure') return {ok: true};
+                window.__scanCalls++;
+                await new Promise(r => setTimeout(r, 30));
+                const p = window.__scanCalls === 1 ? '0.0000167' : '0.0000130';
+                return {ok: true, state: {latest: {
+                    primary_raw: p, p_unit: 'H', primary_fmt: 'mock L', mode_label: 'Ls-Rs',
+                    secondary_raw: '0.029', s_unit: 'Ω', secondary_fmt: '29.0 mΩ', status: '+0', time: 't',
+                }}};
+            };
+        }""")
+        self.ev("$('calScanOpen').click()")
+        active = self.ev("""() => ({
+            active: calTestActive, label: $('calTestLabel').textContent,
+            btn: $('calScanOpen').textContent, readDisabled: $('calDevRead').disabled,
+            shortDisabled: $('calScanShort').disabled,
+        })""")
+        self.assertTrue(active["active"])
+        self.assertIn("开路读数进行中", active["label"])
+        self.assertIn("开路中", active["btn"])
+        self.assertTrue(active["readDisabled"])
+        self.assertTrue(active["shortDisabled"])
+        self.page.wait_for_function("!calTestActive", timeout=4000)
+        open_done = self.ev("""() => ({
+            label: $('calTestLabel').textContent, hint: $('calTestHint').textContent,
+            btn: $('calScanOpen').textContent, rows: calDevRows.length,
+            openL: calDevRows[0].lo, modeDisabled: [...document.querySelectorAll('#calInputModeSel button')].some(b => b.disabled),
+            table: $('calScanTbl').textContent,
+        })""")
+        self.assertIn("开路读数完成", open_done["label"])
+        self.assertIn("高度 20 mm", open_done["hint"])
+        self.assertEqual(open_done["btn"], "开路读数")
+        self.assertEqual(open_done["rows"], 1)
+        self.assertAlmostEqual(open_done["openL"], 16.7, places=3)
+        self.assertFalse(open_done["modeDisabled"])
+        self.assertIn("16.70", open_done["table"])
+        self.ev("$('calScanShort').click()")
+        self.page.wait_for_function("calTestActive", timeout=1000)
+        self.assertIn("短接中", self.ev("$('calScanShort').textContent"))
+        self.page.wait_for_function("!calTestActive", timeout=4000)
+        short_done = self.ev("""() => ({
+            label: $('calTestLabel').textContent, hint: $('calTestHint').textContent,
+            row: calDevRows[0], calls: window.__scanCalls, table: $('calScanTbl').textContent,
+        })""")
+        self.assertIn("短接读数完成", short_done["label"])
+        self.assertIn("已记录短接读数", short_done["hint"])
+        self.assertEqual(short_done["calls"], 2)
+        self.assertAlmostEqual(short_done["row"]["ls"], 13.0, places=3)
+        self.assertGreater(short_done["row"]["k"], 0.4)
+        self.assertLess(short_done["row"]["k"], 0.6)
+        self.assertIn("0.47", short_done["table"])
+
+    def test_calibration_library_import_merges_and_overwrites(self):
+        import json as _json
+        before = self.ev("calLibAll().length")
+        payload = {
+            "schema": "wpt.callib.v1",
+            "records": [
+                {"id": "imp-1", "name": "导入A", "l": 12.3, "rac": 45.6, "gap": 10, "mode": "pair", "verified": False},
+                {"id": "imp-2", "name": "无效记录"},
+            ],
+        }
+        self.page.locator("#calImportFile").set_input_files({
+            "name": "calib.json", "mimeType": "application/json",
+            "buffer": _json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        })
+        self.page.wait_for_function("calLibAll().some(r => r.id === 'imp-1')")
+        self.assertEqual(self.ev("calLibAll().length"), before + 1)
+        rec = self.ev("calLibAll().find(r => r.id === 'imp-1')")
+        self.assertEqual(rec["name"], "导入A")
+        self.assertAlmostEqual(rec["l"], 12.3)
+        self.assertFalse(rec["verified"])
+        status = self.ev("$('statusMsg').textContent")
+        self.assertIn("新增 1 条", status)
+        self.assertIn("跳过无效 1 条", status)
+        self.assertIn("导入A", self.ev("$('calLibList').textContent"))
+        self.assertIn("待仿真验证", self.ev("$('calLibList').textContent"))
+        # 同 id 再次导入：覆盖更新，不重复增加
+        payload["records"][0]["name"] = "导入A改"
+        payload["records"][0]["l"] = 13.4
+        self.page.locator("#calImportFile").set_input_files({
+            "name": "calib2.json", "mimeType": "application/json",
+            "buffer": _json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        })
+        self.page.wait_for_function("calLibAll().find(r => r.id === 'imp-1').name === '导入A改'")
+        after = self.ev("calLibAll().length")
+        self.assertEqual(after, before + 1)
+        rec = self.ev("calLibAll().find(r => r.id === 'imp-1')")
+        self.assertAlmostEqual(rec["l"], 13.4)
+        self.assertIn("覆盖 1 条", self.ev("$('statusMsg').textContent"))
 
 
 if __name__ == "__main__":
