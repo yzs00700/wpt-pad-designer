@@ -97,6 +97,31 @@ def validate_3d_payload(q: Mapping) -> list[str]:
         if shape == "sq" and lo is not None and wo is not None and abs(lo - wo) > 1e-6:
             errors.append("方形要求 geomLout == geomWout")
 
+    rx = q.get("rx")
+    if rx is not None:
+        if not isinstance(rx, Mapping):
+            errors.append("rx 必须是对象或 null")
+        else:
+            rx_shape = str(rx.get("shape") or "circ").strip().lower()
+            if rx_shape != "circ":
+                errors.append("3D 分侧 RX 目前仅支持圆形（shape=circ）")
+            if shape and shape != "circ":
+                errors.append("3D 分侧目前仅支持圆形 TX+RX（TX shape 必须为 circ）")
+            for key in ("OD", "ID", "N", "tf", "ta", "Dfer", "DferL", "Dalu", "DaluL",
+                        "timD", "timL", "ins", "tim", "ferMu", "aluSig", "coilH", "tile",
+                        "gapTile", "copperEqD", "bundleOD", "lead_mm"):
+                if _present(rx, key) and _finite_number(rx, key) is None:
+                    errors.append("rx.%s 必须是有限数值" % key)
+            rn = _finite_number(rx, "N")
+            if rn is not None and (rn < 1 or abs(rn - round(rn)) > 1e-9):
+                errors.append("rx.N 必须是正整数")
+            rod = _finite_number(rx, "OD")
+            rid = _finite_number(rx, "ID")
+            if rod is not None and rod <= 0:
+                errors.append("rx.OD 必须 > 0")
+            if rid is not None and rod is not None and (rid < 0 or rid >= rod):
+                errors.append("rx.ID 必须 >= 0 且 < rx.OD")
+
     return list(dict.fromkeys(errors))
 
 

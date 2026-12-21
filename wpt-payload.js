@@ -113,7 +113,22 @@
     for (var k in ov) {
       if (ov[k] != null) p[k] = ov[k];
     }
+    p.rx = (d.rxLinked === false && d.rx) ? pickRx3d(d.rx) : null;
     return p;
+  }
+
+  function pickRx3d(rx) {
+    if (!rx) return null;
+    return {
+      shape: rx.shape, OD: rx.OD, ID: rx.ID, N: rx.N, tf: rx.tf, ta: rx.ta,
+      Dfer: rx.Dfer, DferL: rx.DferL, Dalu: rx.Dalu, DaluL: rx.DaluL,
+      timD: rx.timD, timL: rx.timL, aluType: rx.aluType,
+      ferShape: rx.ferShape, ferMode: rx.ferMode, ferR: rx.ferR,
+      tile: rx.tile, gapTile: rx.gapTile, coilH: rx.coilH, aluSig: rx.aluSig,
+      ins: Math.max(0.01, rx.ins), tim: Math.max(0.01, rx.tim),
+      ferMu: rx.mu0, ferName: rx.ferName,
+      copperEqD: rx.copperEqD, bundleOD: rx.bundleOD, lead_mm: rx.leadLen
+    };
   }
 
   function pickRx2d(rx) {

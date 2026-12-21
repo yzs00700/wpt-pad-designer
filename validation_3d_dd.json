@@ -171,7 +171,7 @@
   "alu_loss": 0.01,
   "seconds": 71.4,
   "note": "3D DD 双 D 按同向串联（每环 6/6 匝；AEDT 将同一环两端子按两组串联计，故每端子 3 匝）；TX+RX；L 矩阵 nH→µH；外部引线按 0.5·N² 近似修正；磁板/铝板按整块矩形，拼缝未建模。",
-  "code_sha256": "0441c7b6434805e8db228c6481860f1a3f1ed9df9de291345fc9cd9f655e8cd7",
+  "code_sha256": "b5cf2872a257705bc15f628e0b98cd157ded2b4773fe8e9893ef68052e87db36",
   "input_sha256": "d6fa5352c8a16fcfcb6b2560d40caa5cb46c2680d9b4dc20899f06fa38ff360f",
-  "code_change_note": "V1.4: optional ferName only affects material name when set (unset in regression cases); geometry/solver unchanged; baseline values retained (AEDT not rerun)"
+  "code_change_note": "V1.4 round 6: circular path refactored for optional TX/RX split RX geometry; circular linked baseline rerun with AEDT on this code hash (L 69.54 / M 49.59 / k 0.7132 unchanged). dd/sq/rect branches only gained an early rx guard (no effect without rx); baseline values retained, AEDT not rerun for this case."
 }

@@ -435,40 +435,90 @@ class CalibrationUITests(unittest.TestCase):
         self.assertIn("20,16.7000,29.00,13.0000,29.00,0.4707,7.861", dl["text"])
         self.assertIn("导出 1 行定标扫描数据", self.ev("$('statusMsg').textContent"))
 
-    def test_split_rx_3d_confirms_and_2d_payload_carries_rx_geometry(self):
+    def test_split_rx_3d_payload_carries_rx_geometry_without_confirm(self):
         res = self.ev("""async () => {
-            const orig = window.confirm;
-            const msgs = [];
-            window.confirm = (m) => { msgs.push(m); return false; };
-            if ($('simMaster')) $('simMaster').checked = true;
-            if ($('emOpt')) $('emOpt').checked = true;
-            const linkedOk = confirmSplitRxSolve({rxLinked: true}, '测试');
-            state.last = Object.assign({}, state.last, {
-                shape: 'circ', ferShape: 'round', rxLinked: false,
-                tx: Object.assign({}, state.last.tx || state.last, {N: 14, OD: 84, ID: 20}),
-                rx: Object.assign({}, state.last.rx || state.last, {
-                    shape: 'circ', N: 10, OD: 60, ID: 20, nStr: 200, litzD: 0.1,
-                    litzTwist: 1.05, litzFill: 0.55, turnIns: 0.2, explicitTurns: false,
-                    tf: 2, ta: 1, Dfer: 70, Dalu: 68, tile: 0, gapTile: 0, coilH: 2,
-                }),
-            });
-            const payload = solvePayload(state.last, 1, 0, 0, 0);
-            await startSolve3d();
-            const s3d = $('stat3d').textContent;
-            window.confirm = orig;
-            return {linkedOk, msgs, s3d, payload};
+            const origConfirm = window.confirm, origFetch = window.fetch;
+            const msgs = [], calls = [];
+            window.confirm = (m) => { msgs.push(m); return true; };
+            window.fetch = (url, opt) => {
+                const u = String(url);
+                if (/\\/solve3d$/.test(u)) {
+                    calls.push({url: u, body: opt && opt.body});
+                    return Promise.resolve(new Response(JSON.stringify({ok: true, id: 'j3d_unit'}), {
+                        status: 200, headers: {'Content-Type': 'application/json'}}));
+                }
+                return new Promise(() => {});
+            };
+            try {
+                if ($('simMaster')) $('simMaster').checked = true;
+                if ($('emOpt')) $('emOpt').checked = true;
+                const linkedOk = confirmSplitRxSolve({rxLinked: true}, '测试');
+                const splitAsk = confirmSplitRxSolve({
+                    rxLinked: false,
+                    tx: {N: 14, OD: 84, ID: 20},
+                    rx: {N: 10, OD: 60, ID: 20},
+                }, 'Icepak 热模型');
+                const askCount = msgs.length;
+                const askMsgs = msgs.slice();
+                msgs.length = 0;
+                state.last = Object.assign({}, state.last, {
+                    shape: 'circ', ferShape: 'round', rxLinked: false,
+                    tx: Object.assign({}, state.last.tx || state.last, {N: 14, OD: 84, ID: 20}),
+                    rx: Object.assign({}, state.last.rx || state.last, {
+                        shape: 'circ', N: 10, OD: 60, ID: 20, nStr: 200, litzD: 0.1,
+                        litzTwist: 1.05, litzFill: 0.55, turnIns: 0.2, explicitTurns: false,
+                        tf: 2, ta: 1, Dfer: 70, Dalu: 68, tile: 0, gapTile: 0, coilH: 2,
+                    }),
+                });
+                const payload = solvePayload(state.last, 1, 0, 0, 0);
+                const p3 = build3dPayload(state.last);
+                await startSolve3d();
+                const s3d = $('stat3d').textContent;
+                const post = calls.find(c => /\\/solve3d$/.test(c.url));
+                const postBody = post && post.body ? JSON.parse(post.body) : null;
+                clearInterval(job3dTimer); job3dTimer = null; job3d = null;
+                state.last = Object.assign({}, state.last, {
+                    rx: Object.assign({}, state.last.rx, {shape: 'rect'}),
+                });
+                const before = calls.length;
+                await startSolve3d();
+                const s3dRect = $('stat3d').textContent;
+                const postedRect = calls.length > before;
+                return {linkedOk, splitAsk, askCount, askMsgs, msgs, s3d, payload, p3, postBody,
+                        s3dRect, postedRect};
+            } finally {
+                window.confirm = origConfirm; window.fetch = origFetch;
+                clearInterval(job3dTimer); job3dTimer = null;
+                job3d = null; state.fem3dInputs = null;
+                try { simStop(); } catch (e) {}
+                try { setSimLock(false); update3dBtn(); } catch (e) {}
+            }
         }""")
         self.assertTrue(res["linkedOk"])
-        self.assertEqual(len(res["msgs"]), 1)
-        self.assertIn("TX/RX 分侧参数", res["msgs"][0])
-        self.assertIn("只按 TX 几何", res["msgs"][0])
-        self.assertIn("Maxwell 3D", res["msgs"][0])
-        self.assertIn("已取消 3D 求解", res["s3d"])
+        self.assertTrue(res["splitAsk"])
+        self.assertEqual(res["askCount"], 1)
+        self.assertIn("只按 TX 几何", res["askMsgs"][0])
+        self.assertIn("Icepak 热模型", res["askMsgs"][0])
+        # 3D 分侧不再弹确认框，直接提交并携带 RX 几何
+        self.assertEqual(res["msgs"], [])
+        self.assertNotIn("已取消", res["s3d"])
+        self.assertIn("分侧几何", res["s3d"])
+        self.assertIsNotNone(res["postBody"])
+        self.assertEqual(res["postBody"]["rx"]["shape"], "circ")
+        self.assertEqual(res["postBody"]["rx"]["N"], 10)
+        self.assertEqual(res["postBody"]["rx"]["OD"], 60)
+        # RX 非圆形：前端明确阻止，不提交
+        self.assertIn("仅支持圆形", res["s3dRect"])
+        self.assertFalse(res["postedRect"])
         rx = res["payload"]["rx"]
         self.assertEqual((rx["N"], rx["OD"], rx["ID"]), (10, 60, 20))
         self.assertEqual((rx["tf"], rx["ta"], rx["Dfer"]), (2, 1, 70))
         self.assertEqual(rx["litzN"], 200)
         self.assertEqual((res["payload"]["N"], res["payload"]["OD"]), (14, 84))
+        rx3 = res["p3"]["rx"]
+        self.assertEqual((rx3["shape"], rx3["N"], rx3["OD"], rx3["ID"]), ("circ", 10, 60, 20))
+        self.assertEqual((rx3["tf"], rx3["ta"], rx3["Dfer"]), (2, 1, 70))
+        self.assertEqual(res["p3"]["N"], 14)
 
     def test_calibration_library_import_merges_and_overwrites(self):
         import json as _json

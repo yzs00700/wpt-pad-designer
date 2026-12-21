@@ -90,6 +90,29 @@ class PayloadContractTests(unittest.TestCase):
     def test_valid_circular_payload(self):
         self.assertEqual(contract.validate_3d_payload(self.base()), [])
 
+    def test_split_rx_contract(self):
+        q = self.base()
+        q["rx"] = {"shape": "circ", "OD": 180, "ID": 70, "N": 8, "Dfer": 200,
+                   "DferL": 200, "Dalu": 194, "DaluL": 194, "timD": 194, "timL": 194,
+                   "tf": 2, "ta": 1, "coilH": 3, "copperEqD": 2.0, "bundleOD": 2.3,
+                   "lead_mm": 50, "ferMu": 3300, "aluSig": 3.55e7, "ins": 0.25, "tim": 0.5}
+        self.assertEqual(contract.validate_3d_payload(q), [])
+        bad_shape = dict(q)
+        bad_shape["rx"] = dict(q["rx"], shape="rect")
+        self.assertTrue(any("仅支持圆形" in e for e in contract.validate_3d_payload(bad_shape)))
+        sq_tx = dict(q, shape="sq", geomLout=200, geomWout=200)
+        errors = contract.validate_3d_payload(sq_tx)
+        self.assertTrue(any("TX shape 必须为 circ" in e for e in errors), errors)
+        bad_rx = dict(q)
+        bad_rx["rx"] = dict(q["rx"], N=0, OD=100, ID=150, tf=float("nan"))
+        errors = contract.validate_3d_payload(bad_rx)
+        self.assertTrue(any("rx.N" in e for e in errors), errors)
+        self.assertTrue(any("rx.ID" in e for e in errors), errors)
+        self.assertTrue(any("rx.tf" in e for e in errors), errors)
+        not_obj = dict(q)
+        not_obj["rx"] = "circ"
+        self.assertTrue(any("rx 必须是对象" in e for e in contract.validate_3d_payload(not_obj)))
+
     def test_missing_and_bad_numbers(self):
         q = self.base()
         q["N"] = 0
@@ -144,6 +167,60 @@ class PayloadContractTests(unittest.TestCase):
     def test_thermal_zero_values_are_valid(self):
         q = {"ambient": 0, "loss_coil": 0, "ins": 0, "tim": 0, "tf": 0, "ta": 0}
         self.assertEqual(contract.validate_thermal_payload(q), [])
+
+
+class Bridge3dSplitGuardTests(unittest.TestCase):
+    """3D 分侧入口守卫：不需要 AEDT，只验证非圆形/非 circ 请求在建模前被拒绝。"""
+
+    def _load(self, tmpdir):
+        import importlib
+        import os
+        import types
+        from unittest import mock
+
+        def stub(name, **attrs):
+            mod = types.ModuleType(name)
+            for k, v in attrs.items():
+                setattr(mod, k, v)
+            return mod
+
+        m3 = stub("ansys.aedt.core", Maxwell3d=object)
+        mb = stub("ansys.aedt.core.modules.boundary.maxwell_boundary",
+                  MatrixACMagnetic=object, SourceACMagnetic=object)
+        mods = {
+            "ansys": stub("ansys"),
+            "ansys.aedt": stub("ansys.aedt"),
+            "ansys.aedt.core": m3,
+            "ansys.aedt.core.modules": stub("ansys.aedt.core.modules"),
+            "ansys.aedt.core.modules.boundary": stub("ansys.aedt.core.modules.boundary"),
+            "ansys.aedt.core.modules.boundary.maxwell_boundary": mb,
+        }
+        env = dict(os.environ, WPT_DATA_DIR=tmpdir)
+        with mock.patch.dict(sys.modules, mods), mock.patch.dict(os.environ, env):
+            sys.modules.pop("wpt_bridge_3d", None)
+            try:
+                return importlib.import_module("wpt_bridge_3d")
+            finally:
+                sys.modules.pop("wpt_bridge_3d", None)
+
+    def test_non_circular_split_is_rejected_before_modeling(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            mod = self._load(tmp)
+            with self.assertRaises(ValueError) as cm:
+                mod.build_and_solve_3d({"shape": "rect", "OD": 250, "ID": 120, "N": 12,
+                                        "rx": {"shape": "circ", "OD": 180, "ID": 70, "N": 8}})
+            self.assertIn("仅支持圆形", str(cm.exception))
+            with self.assertRaises(ValueError):
+                mod.build_and_solve_3d({"shape": "sq", "OD": 250, "ID": 120, "N": 12,
+                                        "rx": {"shape": "circ"}})
+            with self.assertRaises(ValueError):
+                mod.build_and_solve_3d({"shape": "dd", "OD": 250, "ID": 120, "N": 12,
+                                        "rx": {"shape": "circ"}})
+            with self.assertRaises(ValueError) as cm2:
+                mod.build_and_solve_3d({"shape": "circ", "OD": 250, "ID": 120, "N": 12,
+                                        "rx": {"shape": "rect", "OD": 180, "ID": 70, "N": 8}})
+            self.assertIn("RX 目前仅支持圆形", str(cm2.exception))
 
 
 class BridgeInterfaceTests(unittest.TestCase):

@@ -311,19 +311,20 @@
 - 发布包：`dist\WPT-Pad-V1.0-win64.zip`，SHA256 `594c2aecfd4ee4dede773aa658f34ce56410faf3c9973d61350511e9c3e2741e`；解压到空目录后 `SHA256SUMS.txt` 21 个文件全部匹配，exe 启动后 `/health` 200、`/detect` 找到 2025 R2、页面含“09 · 计算仿真”且无总开关；`verify_release.ps1 -Full` 自检通过。
 - 边界：打包 exe UI 已实测 2D 电磁 + 自动接续热 + 3D 单侧；热签核 `NOT_VERIFIED`、材料库 `PARTIAL` 不变；干净机/同事机测试未完成。
 
-## 2026-12-21 V1.4 定标工具修复重新发布（14.1 / 14.3 / 14.4）
+## 2026-12-21 V1.4 定标工具修复重新发布（14.1 / 14.3 / 14.4 / 2D+3D 圆形分侧 RX）
 
-**结论：V1.4 在原有第三组默认模型 / 验收三模式 / 向导 / 定标库基础上，完成定标工具修复、2D Maxwell 分侧 RX 几何支持与导出 A4 修正并重新打包。14.1 桥接 API 升至 3 并规范化设备地址；解析模式静态桥接补齐 `/calib/*`；14.3 默认折叠、a–h 手风琴；手动 / 实测切换、气隙联动、统一保存；c–g 安装勾选尾部只显示“安装”，b 项标题栏 TX/RX 不同；二级标题 14px 加粗；14.4 全部测量按钮 3 s 倒计时锁定；定标库 JSON 导入/导出与扫描表 CSV；2D Maxwell 按 TX/RX 各自几何建模（AEDT 实测 RX 180/70 8 匝：L 60.18 / L2 18.25 / M 17.92 / k 0.5409；基线 72.6 / 72.59 / 51.29 / 0.7065 不变）；3D 与 Icepak 仍按 TX 几何并在提交前确认；单侧报告补齐 `@page A4`，PDF/Word 同源内容、Word 为 `.doc` + `WordSection1` A4。205 项测试通过，CI PASS，干净解压 exe 冒烟通过。**
+**结论：V1.4 在原有第三组默认模型 / 验收三模式 / 向导 / 定标库基础上，完成定标工具修复、2D 与 3D Maxwell 圆形 TX/RX 分侧 RX 几何支持、导出 A4 修正并重新打包。14.1 桥接 API 升至 3 并规范化设备地址；解析模式静态桥接补齐 `/calib/*`；14.3 默认折叠、a–h 手风琴；手动 / 实测切换、气隙联动、统一保存；c–g 安装勾选尾部只显示“安装”，b 项标题栏 TX/RX 不同；二级标题 14px 加粗；14.4 全部测量按钮 3 s 倒计时锁定；定标库 JSON 导入/导出与扫描表 CSV；2D Maxwell 按 TX/RX 各自几何建模（AEDT 实测 RX 180/70 8 匝：L 60.18 / L2 18.25 / M 17.92 / k 0.5409；基线 72.6 / 72.59 / 51.29 / 0.7065 不变）；3D Maxwell 圆形 TX+RX 分侧独立建模（AEDT 实测 TX 250/120 12 匝 → RX 180/70 8 匝：L 57.12 / L2 19.57 / M 18.45 / k 0.5519；联动圆形基线 L 69.54 / M 49.59 / k 0.7132 不变），3D 提交不再弹确认框，方形/矩形/DD 分侧明确阻止；Icepak 热仍按 TX 几何并在提交前确认；单侧报告补齐 `@page A4`，PDF/Word 同源内容、Word 为 `.doc` + `WordSection1` A4。207 项测试通过，CI PASS，干净解压 exe 冒烟通过。**
 
-- 发布包：`dist\WPT-Pad-V1.4-win64.zip`，SHA256 `f5a339dd91dd0d5c76fee463e8c0df2dbdb22762dd6cef3b979747ed7f9a7a7e`，17,168,786 B，zip 内 1139 个文件；`SHA256SUMS.txt` 覆盖 1138 个文件；旁路 `.sha256` 匹配。
+- 发布包：`dist\WPT-Pad-V1.4-win64.zip`，SHA256 `90e47fc09af0cb195ed278a53c849e6a7a90266ef30875615e55b0856bd02250`，17,172,783 B，zip 内 1139 个文件；`SHA256SUMS.txt` 覆盖 1138 个文件；旁路 `.sha256` 匹配。
 - 发布目录：`dist\WPT Pad V1.4\`（1139 个文件，`_internal\tcl86t.dll` 等运行时文件齐全；旧目录 `dist\WPT Pad\` 仍为 V1.2，不随本版更新；桌面快捷方式 `WPT Pad 2026 R1.4.lnk` 指向 V1.4）。
-- 打包 exe：`WPT Pad.exe` SHA256 `c1db81d39bfcfba40de37ff8dde9af7f02187b1750e519e41e2396cbf6bb7edc`；`wpt-pad-designer.html` SHA256 `9dc31fe316ad4fa529949b9c90ad5b2bb08929f25bf81764caeda67ce436e529`；`wpt_bridge.py` SHA256 `20f53679f3c8a3bc29b1aa3b28f0de07af2aa0454674412471c4f4d77f4e7a2b`（源码/发布目录/ZIP 一致）。
-- 验证：`wpt_ci.py` 退出码 0（205 项 unittest、payload、2D/3D 存储回归、链路证据）；干净解压后 1138 项哈希全匹配、1139 个文件、`tcl86t.dll` 存在；启动 exe 后 `/health` `api_version=3`、页面含 `pickRx2d` / 单侧 `@page A4` / 打印预览提示 / `calTestBar` / 缩略“安装”勾选 / `calRxDiff` / `calScanExport`、`/calib/config` 返回 `172.16.5.78:8088`、`/calib/state` 返回 `connected=true`（TH2830 读数正常）、退出后端口关闭且无残留进程；headless 审计 1366/1600/1920 无横向溢出、0 JS/控制台错误、真实 3 s 倒计时测量回填成功；2D 分侧几何 AEDT 证据 `validation_split_rx_2d.json`。
+- 打包 exe：`WPT Pad.exe` SHA256 `c1db81d39bfcfba40de37ff8dde9af7f02187b1750e519e41e2396cbf6bb7edc`；`wpt-pad-designer.html` SHA256 `ea4f1a4425f2b8adba99b71eacdba60ef8e92aee50274f36cbc25324438e93d9`；`wpt-payload.js` SHA256 `b54d632938c24fc52c61a2fb8d7520476ec21458b47b9701c4a6f327f21eade6`；`wpt_bridge.py` SHA256 `20f53679f3c8a3bc29b1aa3b28f0de07af2aa0454674412471c4f4d77f4e7a2b`；`wpt_bridge_3d.py` SHA256 `359fd8d4e68d4e4cf3864c3106dbd54d72c9923368f0b133db256ba763d94588`；`wpt_contract.py` SHA256 `e83a0830bf5383e5e6b9ca6b57483d561c45f06ba164989f13b18c91c372fd35`（源码/发布目录/ZIP 一致）。
+- 验证：`wpt_ci.py` 退出码 0（207 项 unittest、payload、2D/3D 存储回归、链路证据）；干净解压后 1138 项哈希全匹配、1139 个文件、`tcl86t.dll` 存在；启动 exe 后 `/health` `api_version=3`、页面含 `pickRx2d` / `pickRx3d` / 单侧 `@page A4` / 打印预览提示 / `calTestBar` / 缩略“安装”勾选 / `calRxDiff` / `calScanExport`、`/calib/config` 返回 `172.16.5.78:8088`、`/calib/state` 返回 `connected=true`（TH2830 读数正常）、退出后端口关闭且无残留进程；headless 审计 1366/1600/1920 无横向溢出、0 JS/控制台错误、真实 3 s 倒计时测量回填成功；2D 分侧几何 AEDT 证据 `validation_split_rx_2d.json`。
 - 导出：PDF/Word 同源内容；PDF 单侧与完整报告均有 A4 `@page` 样式；Word 为 `.doc` HTML 兼容格式并带 `WordSection1` A4；PDF 通过打印预览选择“另存为 PDF / Microsoft Print to PDF”。
-- 3D 回归：`wpt_bridge_3d.py` 仅新增可选 `ferName` 材料命名（回归工况未使用），沿用原四组数值基线并刷新代码哈希，未重跑 AEDT。
+- 3D 分侧 RX：`wpt_bridge_3d.py` 圆形路径按 TX/RX 各自 OD/ID/N/线径/叠层/磁板/铝板/材料独立建模，RX 位于 `Z = 气隙 + TX 线圈高`，返回 `L`（TX 自感）/ `L2`（RX 自感）/ `M` / `k = M/√(L1·L2)`，引线修正分别按 TX 与 RX 的 `N²`；`wpt_contract.py` 校验 `rx` 子对象且仅允许圆形；`wpt-payload.js` 写入 `rx`；页面 3D 提交/扫描移除确认框并阻止非圆形分侧，结果/报告新增 L2 与 RX 引线修正行。AEDT 实测：分侧 RX L 57.12 / L2 19.57 / M 18.45 / k 0.5519（`validation_split_rx_3d.json`，371.5 s）。
+- 3D 回归：联动圆形基线本轮重跑 AEDT，L 69.54 / M 49.59 / k 0.7132 与原基线一致；DD/方形/矩形分支未改，沿用既有数值基线并刷新代码哈希（未重跑 AEDT）。
 - 打包脚本：`tools/package_v14.py` 改为先写 `.new` 暂存目录再切换，避免暖桥接占用 DLL 时把发布目录删到一半。
 - 修复记录：`WPT_Pad_V1.4定标工具修复记录_20261221.md`；V1.4 包内文档同步更新构建日期 2026-12-21。
-- 边界：2D 已支持 TX/RX 独立几何（圆形 RX）；3D 与 Icepak 热仍按 TX/联动几何；热签核 `NOT_VERIFIED`；DD/DDQ/阵列仍锁定。
+- 边界：2D 与 3D 已支持圆形 TX/RX 分侧几何（3D 仅圆形 TX+RX）；3D 方形/矩形/DD 分侧未实现；Icepak 热仍按 TX/联动几何并在提交前确认；热签核 `NOT_VERIFIED`；DD/DDQ/阵列仍锁定；偏移/倾斜未进 3D 模型。
 
 ## 2026-12-11 V1.2 3D 短轴 0.7 / 单双侧同特效 / 原生主题发布
 

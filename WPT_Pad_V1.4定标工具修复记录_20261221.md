@@ -72,6 +72,23 @@
   - 基线（无 `rx`，TX 250/120 12 匝）：L 72.6 / L2 72.59 / M 51.29 / k 0.7065，与原基线一致。
   - 分侧 RX（TX 250/120 12 匝 → RX 180/70 8 匝，RX 磁板 210 / 铝板 200）：L 60.18 / L2 18.25 / M 17.92 / k 0.5409，`params.rxSplit=true`、`turn_geometry.rx.turns=8`。
 
+### 3D Maxwell TX/RX 分侧几何（第六轮）
+
+- `wpt-payload.js`：新增 `pickRx3d(rx)`；`build3d` 在 `rxLinked===false && d.rx` 时写入 `rx` 子对象（联动时为 `null`），携带 RX 的 OD/ID/N/叠层厚度（tf/ta）/磁板与铝板尺寸/材料（ferMu/aluSig/ferName）/线圈高与线径/引线长度；`build_payload.py --write` 同步 HTML 内联块。
+- `wpt_bridge_3d.py` 圆形路径（`build_and_solve_3d`）：
+  - `make_coil(tagc, spec, z, up)` 参数化，TX/RX 各自按独立 `_side_geom` 生成连续平面螺旋与径向引线；TX 内端子向上、RX 向下（气隙侧）绕出。
+  - RX 位于 `Z_RX = GAP + TX["coil_h3"]`，RX 线圈中心 `Z_RX + RX["coil_h3"]/2`；RX 叠层（PI / 磁板 / TIM / 铝板）从 `Z_RX + RX["coil_h3"] + 0.05` 起；RX 磁板/铝板/叠层尺寸、`ferMu`、`ferShape`、`ferName`、`aluSig` 独立；RX `ferMu` 相同则共用材料名，不同则新建 `fer_rx_mu*`；RX `aluSig` 不同则新建 `alu_rx_*`。
+  - 求解域包络 `RB` 与横向/纵向范围取当前参与侧（TX/RX/both）的最大值；`Region` 的 z 范围按参与侧叠层总厚计算。
+  - 结果返回 TX 自感 `L`（L1 扣 TX 引线修正）、RX 自感 `L2`（L2 扣 RX 引线修正）、`M`、`k = M/√(L1c·L2c)`；`lead_corr` 用 TX `N²`、`lead_corr_rx` 用 `RX_N²`，几何引线长度分别取 `RB - R_OUT` / `RB - RX_R_OUT`；新增 `L2_raw`、`lead_corr_rx`、`params.rxSplit`、`params.rx` 与 `note` 分侧尺寸说明。
+  - 入口守卫：`q["rx"]` 存在且 `shape != "circ"`（sq/rect/dd）时直接抛 `ValueError`，早于 shape 分支；`rx.shape != "circ"` 同样抛 `ValueError`。
+  - 联动模式（无 `rx`）保持原逻辑：`Lraw=(L1+L2)/2`、`kc=Mraw/Lc`、引线修正同源，与既有基线等价。
+- `wpt_contract.py`：`validate_3d_payload` 新增 `rx` 子对象校验——必须为对象、`rx.shape` 仅 `circ`、有 `rx` 时 TX `shape` 必须为 `circ`、数值字段有限数值、`rx.N` 正整数、`rx.OD > 0`、`0 <= rx.ID < rx.OD`。
+- 页面 `wpt-pad-designer.html`：3D 求解 `startSolve3d` 与 3D 扫描 `runSweep3d` 移除 `confirmSplitRxSolve`，改为校验分侧 TX/RX 必须为圆形（TX 或 RX 非圆形时明确阻止并提示）；`confirmSplitRxSolve` 仅保留给 Icepak 热仿真；3D 状态提示“（TX/RX 分侧几何）”；`render3d` 新增“3D RX 自感 L2（RX 独立几何）”行与 TX/RX 引线修正行；单侧报告与完整报告的 3D 表格/结论新增 L2 与 RX 引线修正行，耦合系数口径分侧时为 `M/√(L1·L2)`；TX/RX 分开设置说明、单侧提示、参数摘要更新为“3D：圆形 TX/RX 分侧几何；热：按 TX”。
+- **AEDT 2025 R2 实测**（`validation_split_rx_3d.json`）：
+  - 分侧 RX（TX 圆形 250/120 12 匝 / 线径 4.0 mm / 磁板 300 / 铝板 291 / tf 3 / ta 3 / coilH 4 → RX 圆形 180/70 8 匝 / 线径 2.4 mm / 磁板 210 / 铝板 200 / tf 2 / ta 1 / coilH 3，气隙 30 mm，85 kHz）：**L 57.12 µH / L2 19.57 µH / M 18.45 µH / k 0.5519**；raw L 57.65 / L2 19.87 / M 18.45 / k 0.5452；TX 引线修正 0.53 µH、RX 引线修正 0.29 µH；铝板损耗 1.41 W；求解 371.5 s。
+  - 结果字段核对：`params.rxSplit=true`；`params.rx` 含 RX OD 180 / ID 70 / N 8 / tf 2 / ta 1 / Dfer 210 / Dalu 200 / timD 200 / coilH 3 / wireD 2.4 / coilH3D 3.0 / lead_mm 71.2；`lead_corr_rx=0.29`；`note` 标注 TX/RX 分侧独立几何；`model_objects` 含 `tx_spiral` / `rx_spiral` / `fer_tx` / `fer_rx` / `alu_tx` / `alu_rx`。
+  - 联动圆形基线见 `validation_3d_circular.json`（本轮重跑，见下）。
+
 ### PDF / Word 导出与 A4
 
 - 导出内容同源：PDF 与 Word 都由 `reportHTML` / `singleCoilReportHTML` 生成，章节、表格、数值、图片一致。
@@ -93,28 +110,35 @@
 
 ### 测试
 
-- `tests/test_wpt_calibration_ui.py`：12 项 Playwright 回归——默认折叠与手风琴、二级标题字号与模式按钮无编号、安装勾选位于小标题尾部（文字仅为“安装”）且不折叠面板、TX/RX 不同勾选位于 b 标题尾部且 RX 几何在 b 末尾展开、手动/实测切换与气隙显示、气隙联动、立即测量倒计时与按钮锁定（含模式按钮锁定）、立即记录一条倒计时/期间阻止其他测量、开路/短接读数倒计时与 k/M 计算、扫描表 CSV 导出、定标库 JSON 导入/覆盖/跳过无效、分侧 RX 求解确认、扫描写入与统一保存/待验证标记。
+- `tests/test_wpt_calibration_ui.py`：12 项 Playwright 回归——默认折叠与手风琴、二级标题字号与模式按钮无编号、安装勾选位于小标题尾部（文字仅为“安装”）且不折叠面板、TX/RX 不同勾选位于 b 标题尾部且 RX 几何在 b 末尾展开、手动/实测切换与气隙显示、气隙联动、立即测量倒计时与按钮锁定（含模式按钮锁定）、立即记录一条倒计时/期间阻止其他测量、开路/短接读数倒计时与 k/M 计算、扫描表 CSV 导出、定标库 JSON 导入/覆盖/跳过无效、3D 分侧 RX 载荷无确认直传与 RX 非圆形阻止（含 Icepak 显式确认仍生效）、扫描写入与统一保存/待验证标记。
+- `tests/test_wpt_ci.py`：新增 `test_split_rx_contract`（3D 分侧载荷契约校验）与 `Bridge3dSplitGuardTests`（非圆形 TX + rx 与 `rx.shape != circ` 在建模前被拒绝）；`tests/test_wpt_parameter_linkage.py` 新增 `build3dPayload(...).rx` 字段与联动置空校验。
 - `tests/test_wpt_launcher_runtime.py`：新增 `_calib_norm` 地址规范化测试、静态桥接 `/calib/*` 代理测试（模拟上游设备）；更新 API 版本断言为 3。
 - `tests/test_wpt_projects.py`：健康检查断言更新为 `api_version=3`。
 
 ## 2. 验证结果（2026-12-21 最终）
 
-- `wpt_ci.py` 退出码 0：**205 项 unittest 通过**、`build_payload.py --check` OK、2D 存储回归通过、3D 存储回归通过、链路证据通过，输出 `CI PASS`。
-- 3D 回归：本轮 `wpt_bridge_3d.py` 仅新增可选 `ferName` 材料命名（回归工况未传该字段，名称与求解路径不变），保留原四组数值基线并刷新代码哈希，**未重跑 AEDT**。
-- 发布包（PyInstaller 重新构建 `dist_v14` + `tools/package_v14.py` 组装）：
+- `wpt_ci.py` 退出码 0：**207 项 unittest 通过**、`build_payload.py --check` OK、2D 存储回归通过、3D 存储回归通过、链路证据通过，输出 `CI PASS`。
+- 3D 回归：联动圆形基线本轮用当前 `wpt_bridge_3d.py` 代码哈希重跑 AEDT 2025 R2，**L 69.54 / M 49.59 / k 0.7132 与原基线一致**（`validation_3d_circular.json`，420.9 s）；DD/方形/矩形分支仅新增入口 `rx` 守卫（无 `rx` 时不触发），沿用既有数值基线并刷新代码哈希为 `b5cf2872…`（未重跑 AEDT，文件内 `code_change_note` 已注明）。
+- 3D 分侧 RX AEDT 实测：`validation_split_rx_3d.json`（L 57.12 / L2 19.57 / M 18.45 / k 0.5519，371.5 s；`params.rxSplit=true`、`lead_corr_rx=0.29`）。
+- 发布包（`dist_v14` 已有 PyInstaller 构建 + `tools/package_v14.py` 组装；本轮只改 HTML/JS/`wpt_bridge_3d.py`/`wpt_contract.py`/测试，exe 沿用 `c1db81d…`）：
   - 目录：`dist\WPT Pad V1.4`，1139 个文件，`SHA256SUMS.txt` 1138 项全部匹配，`_internal\tcl86t.dll` 等运行时文件齐全。
-  - ZIP：`dist\WPT-Pad-V1.4-win64.zip`，17,168,786 B，1139 个文件，SHA256 `f5a339dd91dd0d5c76fee463e8c0df2dbdb22762dd6cef3b979747ed7f9a7a7e`。
+  - ZIP：`dist\WPT-Pad-V1.4-win64.zip`，17,172,783 B，1139 个文件，SHA256 `90e47fc09af0cb195ed278a53c849e6a7a90266ef30875615e55b0856bd02250`。
   - 旁路校验文件 `dist\WPT-Pad-V1.4-win64.zip.sha256` 与 ZIP 哈希一致。
   - `WPT Pad.exe` SHA256：`c1db81d39bfcfba40de37ff8dde9af7f02187b1750e519e41e2396cbf6bb7edc`（含静态桥接 `/calib/*` 与 `--stop` 等）。
-  - `wpt-pad-designer.html` SHA256：`9dc31fe316ad4fa529949b9c90ad5b2bb08929f25bf81764caeda67ce436e529`（源码、发布目录、ZIP 内一致）。
+  - `wpt-pad-designer.html` SHA256：`ea4f1a4425f2b8adba99b71eacdba60ef8e92aee50274f36cbc25324438e93d9`（源码、发布目录、ZIP 内一致）。
+  - `wpt-payload.js` SHA256：`b54d632938c24fc52c61a2fb8d7520476ec21458b47b9701c4a6f327f21eade6`（内联进 HTML）。
   - `wpt_bridge.py` SHA256：`20f53679f3c8a3bc29b1aa3b28f0de07af2aa0454674412471c4f4d77f4e7a2b`（源码、发布目录、ZIP 内一致）。
-- 干净解压冒烟：ZIP 解压到空目录后 1138 项哈希全部匹配、1139 个文件、`_internal\tcl86t.dll` 存在；启动 exe 后 `/health` `api_version=3`、页面含 `pickRx2d` / 单侧 `@page A4` / 打印预览提示 / `calTestBar` / 缩略“安装”勾选 / `calRxDiff` / `calScanExport`、`/calib/config` 返回 `172.16.5.78:8088`、`/calib/state` `connected=true`（TH2830 读数正常）、退出后端口关闭且无残留 `WPT Pad` 进程。
-- 浏览器审计（headless）：1366×768 / 1600×960 / 1920×1080 均无横向溢出；14 个左侧分区展开 0 JS/控制台错误；解析模式 14.1 显示“已连接 · TH2830 · Ls-Rs · 85 kHz · 0.1 V”；真实点击“立即测量”经历 3 s 倒计时并完成，读数回填 `calL=31.6518`、`calRac=75.23`。
+  - `wpt_bridge_3d.py` SHA256：`359fd8d4e68d4e4cf3864c3106dbd54d72c9923368f0b133db256ba763d94588`（源码、发布目录、ZIP 内一致）。
+  - `wpt_contract.py` SHA256：`e83a0830bf5383e5e6b9ca6b57483d561c45f06ba164989f13b18c91c372fd35`（源码、发布目录、ZIP 内一致）。
+- 干净解压冒烟：ZIP 解压到空目录后 1138 项哈希全部匹配、1139 个文件、`_internal\tcl86t.dll` 存在；启动 exe 后 `/health` `api_version=3`、页面含 `pickRx2d` / `pickRx3d` / 单侧 `@page A4` / `calTestBar` / `calScanExport`、`/calib/config` 返回 `172.16.5.78:8088`、`/calib/state` `connected=true`（TH2830 读数正常）；POST `/solve3d` 携带 `rect + rx` 与 `circ + rect RX` 均返回 400（契约在打包 exe 内生效）；退出后端口关闭且无残留 `WPT Pad` 进程。
+- 浏览器审计（headless，当前 HTML）：1366×768 / 1600×960 / 1920×1080 均无横向溢出；0 JS 错误 / 0 console error；解析模式 14.1 显示“已连接 · TH2830 · Ls-Rs · 85 kHz · 0.1 V”；真实点击“立即测量”经历 3 s 倒计时并完成，读数回填 `calL=31.6546`、`calRac=73.61`。
 - 桌面快捷方式：`WPT Pad 2026 R1.4.lnk` → `dist\WPT Pad V1.4\WPT Pad.exe`。
 
 ## 3. 仍未覆盖 / 边界
 
-- 3D 四组基线没有重新跑 AEDT（仅刷新代码哈希）。
+- 3D 分侧 AEDT 实测只覆盖 1 组圆形 TX+RX；方形/矩形/DD 3D 分侧未实现。
+- 3D 回归中 DD / 方形 / 矩形三组未重跑 AEDT（仅刷新代码哈希并注明；对应分支未改）；圆形联动基线已重跑且数值不变。
 - 热签核仍为 `NOT_VERIFIED`；DD / DDQ / 阵列仍锁定。
-- 2D Maxwell 已支持 TX/RX 独立几何（圆形 RX）；3D 与 Icepak 热模型仍按 TX/联动几何，尚未按独立 RX 几何求解。
+- 2D 与 3D Maxwell 已支持圆形 TX/RX 分侧几何；Icepak 热模型仍按 TX/联动几何（提交前确认），尚未按独立 RX 几何求解。
+- 偏移/倾斜、RX 独立 `ferOn/aluOn/timOn/insOn` 开关、RX `ferName` 同名不同 µr 的材料命名细分未进 3D 模型。
 - 本次未自动重启或关机。

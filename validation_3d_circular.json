@@ -2,7 +2,7 @@
   "case": "3D Maxwell · 圆形 · TX+RX · 平面螺旋 12 匝绕组 · 85 kHz",
   "side": "both",
   "audit": {
-    "case_id": "3d_circ_105137",
+    "case_id": "3d_circ_132052",
     "base_url": "",
     "artifacts": {},
     "errors": [
@@ -104,7 +104,7 @@
     "max_passes": 4,
     "status": "Normal Completion",
     "converged": true,
-    "elapsed_s": 490.0
+    "elapsed_s": 312.0
   },
   "bmax": {
     "bmax_T": 0.001311826,
@@ -139,20 +139,23 @@
     "wireD": 4.0,
     "coilH3D": 4.2,
     "RB": 160.0,
-    "lead_mm": 37.0
+    "lead_mm": 37.0,
+    "rxSplit": false
   },
   "L_raw": 70.07,
+  "L2_raw": null,
   "M_raw": 49.59,
   "k_raw": 0.7078,
   "lead_L": 0.0037,
   "lead_corr": 0.53,
+  "lead_corr_rx": null,
   "L": 69.54,
+  "L2": null,
   "M": 49.59,
   "k": 0.7132,
   "alu_loss": 0.0,
-  "seconds": 649.9,
+  "seconds": 420.9,
   "note": "3D 圆形平面螺旋模型：TX+RX，12 匝连续圆线（等效铜径 4.00 mm），两端径向引线；L 矩阵按 nH→µH 归一；外部引线按 N² 修正；磁板按整块圆柱，拼缝见 2D。",
-  "code_sha256": "0441c7b6434805e8db228c6481860f1a3f1ed9df9de291345fc9cd9f655e8cd7",
-  "input_sha256": "26b2dd940b2acc3d2fcc007439aacbfccad0863edd90c29158f32643961010e3",
-  "code_change_note": "V1.4: optional ferName only affects material name when set (unset in regression cases); geometry/solver unchanged; baseline values retained (AEDT not rerun)"
+  "code_sha256": "b5cf2872a257705bc15f628e0b98cd157ded2b4773fe8e9893ef68052e87db36",
+  "input_sha256": "26b2dd940b2acc3d2fcc007439aacbfccad0863edd90c29158f32643961010e3"
 }

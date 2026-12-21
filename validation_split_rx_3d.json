@@ -1,0 +1,185 @@
+{
+  "case": "3D Maxwell · 圆形 · TX+RX · 平面螺旋 12/8 匝绕组 · 85 kHz",
+  "side": "both",
+  "audit": {
+    "case_id": "3d_circ_131419",
+    "base_url": "",
+    "artifacts": {},
+    "errors": [
+      "3D 图像导出需要 AEDT 图形模式；本次已回退到非图形求解，L/M/k 仍有效"
+    ]
+  },
+  "model_objects": [
+    {
+      "name": "Region",
+      "material": "vacuum",
+      "dx": 320.0,
+      "dy": 320.0,
+      "dz": 303.7,
+      "zmin": -134.75
+    },
+    {
+      "name": "alu_tx",
+      "material": "alu_355",
+      "dx": 291.0,
+      "dy": 291.0,
+      "dz": 3.0,
+      "zmin": -6.75
+    },
+    {
+      "name": "tim_tx",
+      "material": "WPT_TIM",
+      "dx": 291.0,
+      "dy": 291.0,
+      "dz": 0.5,
+      "zmin": -3.75
+    },
+    {
+      "name": "fer_tx",
+      "material": "fer_mu3300",
+      "dx": 300.0,
+      "dy": 300.0,
+      "dz": 3.0,
+      "zmin": -3.25
+    },
+    {
+      "name": "pi_tx",
+      "material": "WPT_PI",
+      "dx": 300.0,
+      "dy": 300.0,
+      "dz": 0.25,
+      "zmin": -0.25
+    },
+    {
+      "name": "tx_spiral",
+      "material": "copper",
+      "dx": 244.92,
+      "dy": 282.46,
+      "dz": 9.2,
+      "zmin": 0.0
+    },
+    {
+      "name": "rx_spiral",
+      "material": "copper",
+      "dx": 173.43,
+      "dy": 246.71,
+      "dz": 6.0,
+      "zmin": 31.2
+    },
+    {
+      "name": "pi_rx",
+      "material": "WPT_PI",
+      "dx": 210.0,
+      "dy": 210.0,
+      "dz": 0.25,
+      "zmin": 37.25
+    },
+    {
+      "name": "fer_rx",
+      "material": "fer_mu3300",
+      "dx": 210.0,
+      "dy": 210.0,
+      "dz": 2.0,
+      "zmin": 37.5
+    },
+    {
+      "name": "tim_rx",
+      "material": "WPT_TIM",
+      "dx": 200.0,
+      "dy": 200.0,
+      "dz": 0.5,
+      "zmin": 39.5
+    },
+    {
+      "name": "alu_rx",
+      "material": "alu_355",
+      "dx": 200.0,
+      "dy": 200.0,
+      "dz": 1.0,
+      "zmin": 40.0
+    }
+  ],
+  "solve_quality": {
+    "passes": 2,
+    "max_passes": 4,
+    "status": "Normal Completion",
+    "converged": true,
+    "elapsed_s": 267.0
+  },
+  "bmax": {
+    "bmax_T": 0.003018003,
+    "bmax_mT": 3.018,
+    "tile": "fer_rx",
+    "tiles": 2
+  },
+  "desktop": "reused",
+  "params": {
+    "OD": 250.0,
+    "ID": 120.0,
+    "N": 12,
+    "gap": 30.0,
+    "tf": 3.0,
+    "ta": 3.0,
+    "Dfer": 300.0,
+    "DferL": 300.0,
+    "Dalu": 291.0,
+    "DaluL": 291.0,
+    "timD": 291.0,
+    "timL": 291.0,
+    "ferShape": "round",
+    "ferMode": "tiled",
+    "ferOn": true,
+    "ferR": 0.0,
+    "ins": 0.25,
+    "tim": 0.5,
+    "ferMu": 3300.0,
+    "aluSig": 35500000.0,
+    "shape": "circ",
+    "side": "both",
+    "wireD": 4.0,
+    "coilH3D": 4.2,
+    "RB": 160.0,
+    "lead_mm": 37.0,
+    "rxSplit": true,
+    "rx": {
+      "OD": 180.0,
+      "ID": 70.0,
+      "N": 8,
+      "tf": 2.0,
+      "ta": 1.0,
+      "Dfer": 210.0,
+      "DferL": 210.0,
+      "Dalu": 200.0,
+      "DaluL": 200.0,
+      "timD": 200.0,
+      "timL": 200.0,
+      "ferShape": "round",
+      "ferMu": 3300.0,
+      "aluSig": 35500000.0,
+      "coilH": 3.0,
+      "wireD": 2.4,
+      "coilH3D": 3.0,
+      "lead_mm": 71.2
+    }
+  },
+  "L_raw": 57.65,
+  "L2_raw": 19.87,
+  "M_raw": 18.45,
+  "k_raw": 0.5452,
+  "lead_L": 0.0037,
+  "lead_corr": 0.53,
+  "lead_corr_rx": 0.29,
+  "L": 57.12,
+  "L2": 19.57,
+  "M": 18.45,
+  "k": 0.5519,
+  "alu_loss": 1.41,
+  "seconds": 371.5,
+  "note": "3D 圆形平面螺旋模型：TX+RX，TX/RX 分侧独立几何——TX 12 匝（Ø250.0/Ø120.0，等效铜径 4.00 mm）→ RX 8 匝（Ø180.0/Ø70.0，等效铜径 2.40 mm）；RX 磁板/铝板/叠层按 RX 参数独立建模；L 矩阵按 nH→µH 归一；外部引线按各自 N² 修正；L=TX 自感，L2=RX 自感，k=M/√(L1·L2)。",
+  "verified": {
+    "date": "2026-12-21",
+    "tool": "AEDT 2025 R2 PyAEDT 1.9.0 Maxwell3d EddyCurrent",
+    "note": "TX/RX split geometry 3D solve; TX unchanged 250/120 12T (wire 4.0mm, Dfer 300, Dalu 291), RX 180/70 8T (wire 2.4mm, coilH 3, Dfer 210, Dalu 200, tf 2, ta 1). Baseline linked circular: L 69.54 / M 49.59 / k 0.7132 (validation_3d_circular.json).",
+    "elapsed_s": 371.5
+  }
+}
