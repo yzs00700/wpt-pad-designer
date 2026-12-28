@@ -192,6 +192,12 @@ def build_rx_condition(rx: dict[str, Any]) -> dict[str, Any]:
         "turn_ins": first_num(rx, "turnIns", "turn_ins"),
         "bundle_od": first_num(rx, "bundleInput", "bundleOD", "bundle_od"),
         "lead_mm": first_num(rx, "lead_mm", "lead"),
+        "ferMat": rx.get("ferMat"),
+        "aluMat": rx.get("aluMat"),
+        "insMat": rx.get("insMat"),
+        "timMat": rx.get("timMat"),
+        "tile": first_num(rx, "tile"),
+        "gapTile": first_num(rx, "gapTile"),
         "ferMu": first_num(rx, "ferMu"),
         "aluSig": first_num(rx, "aluSig"),
         "ins": first_num(rx, "ins"),
@@ -307,6 +313,7 @@ def core_key_2d(record: dict[str, Any]) -> str | None:
     return canonical_json(
         {
             "dim": "2d",
+            "materials": material_signature(c),
             "struct": record["structure"],
             "side": record["side_scope"],
             "gap": c.get("gap"),
@@ -344,7 +351,7 @@ def core_key_3d(record: dict[str, Any]) -> str | None:
         "tf", "ta", "Dfer", "DferL", "Dalu", "DaluL", "fer_material",
         "fer_mu", "fer_shape", "fer_mode", "fer_tile", "fer_gap_tile",
         "fer_on", "alu_on", "alu_material", "alu_sigma", "ins_on",
-        "ins_material", "ins_t", "tim_on", "tim_t", "wire_d", "coil_h",
+        "ins_material", "ins_t", "tim_on", "tim_material", "tim_t", "wire_d", "coil_h",
         "turn_ins", "bundle_od", "litz_n", "litz_d", "lead_mm", "rx",
     )
     payload = {"dim": "3d", "struct": record["structure"], "side": record["side_scope"]}
@@ -982,8 +989,8 @@ def build_independent_samples(
             recs,
             key=lambda r: (condition_score(r), 1 if r["analytic"] else 0, -r["record_index"]),
         )
-        analytic: dict[str, float] = {}
-        analytic_origin = None
+        analytic = {k: v for k, v in (best_obs.get("analytic") or {}).items() if v is not None}
+        analytic_origin = best_obs.get("analytic_origin") if analytic else None
         for rec in sorted(recs, key=lambda r: r["record_index"]):
             for metric, value in (rec.get("analytic") or {}).items():
                 if metric not in analytic and value is not None:
@@ -1002,10 +1009,7 @@ def build_independent_samples(
                 values = [(r, r["observed"].get(metric)) for r in recs if r["observed"].get(metric) is not None]
                 if len({round(v, 12) for _, v in values}) > 1:
                     base = values[0][1]
-                    max_rel = max(
-                        (abs(v - base) / abs(base) * 100.0 if base else float("inf"))
-                        for _, v in values[1:]
-                    )
+                    max_rel = max(abs(v - base) / abs(base) * 100.0 for _, v in values[1:]) if base else None
                     discrepancies.append(
                         {
                             "metric": metric,
@@ -1084,8 +1088,9 @@ def build_independent_samples(
                         "kind": "duplicate_condition_value_drift",
                         "sample_id": sample["sample_id"],
                         "detail": (
-                            f"{diff['metric']} differs across duplicate records by up to "
-                            f"{diff['max_rel_diff_pct']:.4f}%"
+                            f"{diff['metric']} differs across duplicate records; "
+                            + (f"max relative difference {diff['max_rel_diff_pct']:.4f}%"
+                               if diff["max_rel_diff_pct"] is not None else "zero baseline, relative difference undefined")
                         ),
                     }
                 )
@@ -1115,7 +1120,9 @@ def classify_samples(samples: list[dict[str, Any]]) -> None:
 
         paired_errors: list[dict[str, Any]] = []
         if category in ("em_solver", "measured_only"):
-            for metric in METRICS:
+            for metric in diagnostic_metrics(sample):
+                if metric not in sample["paired_in_run"]:
+                    continue
                 a = num(analytic.get(metric))
                 r = num(observed.get(metric))
                 if a is not None and r is not None:
@@ -1124,7 +1131,8 @@ def classify_samples(samples: list[dict[str, Any]]) -> None:
                             "metric": metric,
                             "analytic": a,
                             "reference": r,
-                            "abs_error": a - r,
+                            "signed_error": a - r,
+                            "abs_error": abs(a - r),
                             "rel_error_pct": ((a - r) / r * 100.0) if r != 0 else None,
                             "reference_kind": "measured_Ls" if category == "measured_only" else "solver_final",
                             "primary": True,
@@ -1137,7 +1145,8 @@ def classify_samples(samples: list[dict[str, Any]]) -> None:
                             "metric": metric,
                             "analytic": a,
                             "reference": raw_ref,
-                            "abs_error": a - raw_ref,
+                            "signed_error": a - raw_ref,
+                            "abs_error": abs(a - raw_ref),
                             "rel_error_pct": ((a - raw_ref) / raw_ref * 100.0) if raw_ref != 0 else None,
                             "reference_kind": "solver_raw",
                             "primary": False,
@@ -1179,64 +1188,35 @@ def classify_samples(samples: list[dict[str, Any]]) -> None:
         sample["holdout_eligible"] = sample["fit_eligible"]
 
 
+def diagnostic_metrics(sample: dict[str, Any]) -> tuple[str, ...]:
+    return ("L",) if sample["side_scope"] in ("tx", "rx") else METRICS
+
+
 def material_signature(condition: dict[str, Any]) -> str:
-    c = condition
-    parts: list[str] = []
-    fer_on = c.get("fer_on")
-    if fer_on is True:
-        if c.get("fer_material"):
-            parts.append(f"铁氧体={c['fer_material']}")
-        elif c.get("fer_mu") is not None:
-            parts.append(f"铁氧体μ={c['fer_mu']:g}")
-        else:
-            parts.append("铁氧体=有")
-        if c.get("fer_shape"):
-            parts.append(f"形={c['fer_shape']}")
-        if c.get("fer_mode"):
-            parts.append(f"式={c['fer_mode']}")
-        if c.get("Dfer") is not None:
-            parts.append(f"Dfer={c['Dfer']:g}")
-        if c.get("DferL") is not None and c.get("DferL") != c.get("Dfer"):
-            parts.append(f"DferL={c['DferL']:g}")
-        if c.get("fer_tile") is not None and c.get("fer_mode") in (None, "tiled"):
-            tile = f"拼块={c['fer_tile']:g}"
-            if c.get("fer_gap_tile") is not None:
-                tile += f"/{c['fer_gap_tile']:g}"
-            parts.append(tile)
-    elif fer_on is False:
-        parts.append("铁氧体=无")
-    else:
-        parts.append("铁氧体=未记")
-    if c.get("tf") is not None:
-        parts.append(f"tf={c['tf']:g}")
-    alu_on = c.get("alu_on")
-    if alu_on is True:
-        part = "铝屏蔽=有"
-        if c.get("Dalu") is not None:
-            part += f"(Dalu={c['Dalu']:g}"
-            if c.get("DaluL") is not None and c.get("DaluL") != c.get("Dalu"):
-                part += f"/{c['DaluL']:g}"
-            part += ")"
-        parts.append(part)
-    elif alu_on is False:
-        parts.append("铝屏蔽=无")
-    else:
-        parts.append("铝屏蔽=未记")
-    if c.get("ta") is not None:
-        parts.append(f"ta={c['ta']:g}")
-    if c.get("ins_on") is True:
-        part = "绝缘=有"
-        if c.get("ins_material") or c.get("ins_t") is not None:
-            vals = [v for v in (c.get("ins_material"), c.get("ins_t")) if v is not None]
-            part += "(" + "/".join(str(v) for v in vals) + ")"
-        parts.append(part)
-    elif c.get("ins_on") is False:
-        parts.append("绝缘=无")
-    if c.get("tim_on") is True:
-        parts.append("TIM=有")
-    elif c.get("tim_on") is False:
-        parts.append("TIM=无")
-    return "；".join(parts) if parts else "材料未记"
+    """A domain key, not rounded display text. Keep names and physical inputs together."""
+    fields = (
+        ("铁氧体", "fer_on", "ferOn"), ("磁材", "fer_material", "ferMat"),
+        ("μ", "fer_mu", "ferMu"), ("形", "fer_shape", "ferShape"),
+        ("式", "fer_mode", "ferMode"), ("拼块", "fer_tile", "tile"),
+        ("拼缝", "fer_gap_tile", "gapTile"), ("铝屏蔽", "alu_on", "aluOn"),
+        ("铝材", "alu_material", "aluMat"), ("σ", "alu_sigma", "aluSig"),
+        ("绝缘", "ins_on", "insOn"), ("绝缘材料", "ins_material", "insMat"),
+        ("绝缘厚度", "ins_t", "ins"), ("TIM", "tim_on", "timOn"),
+        ("TIM材料", "tim_material", "timMat"), ("TIM厚度", "tim_t", "tim"),
+    )
+    dimensions = ("tf", "ta", "Dfer", "DferL", "Dalu", "DaluL")
+    parts = []
+    for prefix, side in (("", condition), ("RX.", condition.get("rx") or {})):
+        for label, tx_key, rx_key in fields + tuple((k, k, k) for k in dimensions):
+            value = side.get(rx_key if prefix else tx_key)
+            if value is None:
+                continue
+            if isinstance(value, bool):
+                text = "有" if value else "无"
+            else:
+                text = canonical_json(value)
+            parts.append(f"{prefix}{label}={text}")
+    return "；".join(parts) or "材料未记"
 
 
 def domain_compact(condition: dict[str, Any]) -> str:
@@ -1324,9 +1304,25 @@ def group_scope_summary(members: list[dict[str, Any]]) -> str:
     return "；".join(bits)
 
 
-def sample_domain_key(sample: dict[str, Any]) -> tuple[str, str, str, str, str, str]:
+def frequency_key(condition: dict[str, Any]) -> str:
+    """A domain key: exact numeric frequency, never the rounded display text.
+
+    Missing frequency is its own key ("n/a"), so unknown and known values
+    never pool. 85000 and 85000.0 collapse to the same key while values that
+    only look equal after kHz rounding stay apart.
+    """
+    value = condition.get("freq")
+    if value is None:
+        return "n/a"
+    number = num(value)
+    if number is None:
+        return "n/a"
+    return repr(number)
+
+
+def sample_domain_key(sample: dict[str, Any]) -> tuple[str, str, str, str, str, str, str]:
     c = sample["condition"]
-    gap_key = f"{c['gap']:g}" if c.get("gap") is not None else "n/a"
+    gap_key = str(c["gap"]).removesuffix(".0") if c.get("gap") is not None else "n/a"
     return (
         sample["source_type"],
         sample["structure"],
@@ -1334,6 +1330,7 @@ def sample_domain_key(sample: dict[str, Any]) -> tuple[str, str, str, str, str, 
         sample["category"],
         gap_key,
         material_signature(c),
+        frequency_key(c),
     )
 
 
@@ -1367,6 +1364,7 @@ def qualified_cohorts(members: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "domain": {
                     "gap_mm": domain[4],
                     "material_signature": domain[5],
+                    "frequency_hz": domain[6],
                 },
                 "n_qualified": len(ordered),
                 "n_holdout_candidates": len(holdout_ids),
@@ -1382,6 +1380,7 @@ def qualified_cohorts(members: list[dict[str, Any]]) -> list[dict[str, Any]]:
             c["metric"],
             c["domain"]["gap_mm"],
             c["domain"]["material_signature"],
+            c["domain"]["frequency_hz"],
         )
     )
     return cohorts
@@ -1412,9 +1411,43 @@ def cohort_fields(members: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def metric_diagnostics(members: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One domain only. Pair counts diagnose evidence; qualification is stricter."""
+    versions = defaultdict(list)
+    for sample in members:
+        versions[sample["formula_version"]].append(sample)
+    rows = []
+    for version, subset in sorted(versions.items(), key=lambda pair: pair[0] or ""):
+        measured = subset[0]["category"] == "measured_only"
+        for metric in diagnostic_metrics(subset[0]):
+            pairs = {s["sample_id"]: e for s in subset for e in s["paired_errors"]
+                     if e["primary"] and e["metric"] == metric}
+            relative = [abs(e["rel_error_pct"]) for e in pairs.values() if e["rel_error_pct"] is not None]
+            qualified = [s for s in subset if metric in s["fit_metrics"]]
+            candidates = [s for s in qualified if s["holdout_eligible"]]
+            n = len(pairs)
+            rows.append({
+                "formula_version": version,
+                "metric": metric,
+                "n_independent": len(subset),
+                "n_paired": n,
+                "paired_sample_ids": sorted(pairs),
+                "mae": math.fsum(e["abs_error"] for e in pairs.values()) / n if n else None,
+                "bias": math.fsum(e["signed_error"] for e in pairs.values()) / n if n else None,
+                "n_relative": len(relative),
+                "mape_pct": math.fsum(relative) / len(relative) if relative else None,
+                "n_qualified": len(qualified),
+                "n_holdout_candidates": len(candidates),
+                "need_more_to_20": None if measured else max(0, 20 - len(qualified)),
+                "need_more_holdout_to_5": None if measured else max(0, 5 - len(candidates)),
+                "calibrated_holdout_error": None,
+            })
+    return rows
+
+
 def group_samples(samples: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     groups: dict[tuple[str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
-    domain_groups: dict[tuple[str, str, str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
+    domain_groups: dict[tuple[str, str, str, str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
     thermal_groups: dict[tuple[str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
 
     for sample in samples:
@@ -1444,20 +1477,6 @@ def group_samples(samples: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], 
             issues.update(s["issues"])
         if not cohort["partition_capacity_ready"]:
             issues["coverage_insufficient"] += n
-        primary_errors = [
-            {**e, "sample_id": s["sample_id"], "source_type": s["source_type"], "category": s["category"]}
-            for s in members for e in s["paired_errors"] if e.get("primary")
-        ]
-        err_parts = []
-        for metric in METRICS:
-            rows = [e for e in primary_errors if e["metric"] == metric and e["rel_error_pct"] is not None]
-            if rows:
-                mape = sum(abs(e["rel_error_pct"]) for e in rows) / len(rows)
-                mae = sum(abs(e["abs_error"]) for e in rows) / len(rows)
-                err_parts.append(
-                    f"{'仅验证 ' if members[0]['category'] == 'measured_only' else ''}"
-                    f"{metric} n={len(rows)} MAPE={mape:.2f}% MAE={mae:.4g}"
-                )
         result = {
             "key": key,
             "source_type": key[0],
@@ -1471,11 +1490,12 @@ def group_samples(samples: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], 
             "meets_20_train_plus_5_holdout": bool(
                 cohort["n_qualified"] >= 25 and cohort["n_holdout_candidates"] >= 5
             ),
+            # Legacy counters are distances, not a recommendation to train on measurements.
             "need_more_to_20": max(0, 20 - cohort["n_qualified"]),
             "need_more_holdout_to_5": max(0, 5 - cohort["n_holdout_candidates"]),
             "issue_counts": dict(issues),
             "paired_error_sample_count": len(paired),
-            "primary_error_summary": "；".join(err_parts) if err_parts else None,
+            "primary_error_summary": None,
             "sample_ids": [s["sample_id"] for s in members],
             "provenance_files": sorted({p["file"] for s in members for p in s["provenance"]}),
             "condition": members[0]["condition"] if len(members) == 1 else None,
@@ -1488,18 +1508,22 @@ def group_samples(samples: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], 
     group_list = [summarize_group(key, members) for key, members in sorted(groups.items(), key=group_sort)]
     thermal_list = [summarize_group(key, members) for key, members in sorted(thermal_groups.items(), key=group_sort)]
     domain_list = []
-    for key, members in sorted(domain_groups.items(), key=lambda item: (group_sort((item[0][:4], item[1]))[0:3], item[0][4], item[0][5])):
+    summaries = defaultdict(list)
+    for key, members in sorted(domain_groups.items(), key=lambda item: (group_sort((item[0][:4], item[1]))[0:3], item[0][4], item[0][5], item[0][6])):
         n = len(members)
         fit = sum(1 for s in members if s["fit_eligible"])
         holdout = sum(1 for s in members if s["holdout_eligible"])
         cohort = cohort_fields(members)
         domain_entry = {
+            "domain_id": f"D{len(domain_list) + 1:02d}",
+            "metric_diagnostics": metric_diagnostics(members),
             "source_type": key[0],
             "structure": key[1],
             "side_scope": key[2],
             "category": key[3],
             "gap_mm": key[4],
             "material_signature": key[5],
+            "frequency_hz": key[6],
             "n_independent": n,
             "n_fit_eligible": fit,
             "n_holdout_eligible": holdout,
@@ -1513,6 +1537,16 @@ def group_samples(samples: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], 
         }
         domain_entry.update(cohort)
         domain_list.append(domain_entry)
+        for row in domain_entry["metric_diagnostics"]:
+            if row["n_paired"]:
+                mape = "—" if not row["n_relative"] else f"{row['mape_pct']:.2f}%"
+                summaries[key[:4]].append(
+                    f"{domain_entry['domain_id']} / {row['formula_version'] or '版本缺失'} / "
+                    f"{row['metric']} n={row['n_paired']} MAE={row['mae']:.4g} "
+                    f"MAPE={mape} (n={row['n_relative']})"
+                )
+    for group in group_list:
+        group["primary_error_summary"] = "；".join(summaries[group["key"]]) or None
     return group_list, domain_list, thermal_list
 
 
@@ -1553,12 +1587,7 @@ def build_missing_plan(groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
             action = "复核划分隔离后才可进入 A2；本次 A0 不拟合、不启用校准。"
         elif g["category"] == "measured_only":
             evidence = "实测仅验证；" + cohort_desc
-            action = (
-                f"实测不训练；补齐 formulaVersion 与当时解析值绑定仅作验证。"
-                f"若需电磁训练，另补同版本/同指标/同域解析+Maxwell成对独立工况≥"
-                f"{g['need_more_to_20']}个并预划≥{g['need_more_holdout_to_5']}个留出；"
-                "实际划分前不得拟合。"
-            )
+            action = "实测不训练、不调参；核实同次解析值和版本，仅用于验证。电磁补样按对应求解域另计。"
         elif g["source_type"] == "seed_projects":
             evidence = "仅 L 可对应，M/k 无单侧MAXWELL参照；" + cohort_desc
             action = (
@@ -1705,7 +1734,7 @@ def build_markdown(payload: dict[str, Any]) -> str:
     )
     lines.append("|---|---|---|---|---:|---:|---|---:|---|:---:|---:|---:|---|---|")
     for idx, g in enumerate(groups, start=1):
-        err = g["primary_error_summary"] or "无（缺当时解析值）"
+        err = g["primary_error_summary"] or "无同次可比数据"
         qualified = "{}（{} / {}）".format(
             g["n_qualified"],
             g["qualified_formula_version"] or "—",
@@ -1723,15 +1752,15 @@ def build_markdown(payload: dict[str, Any]) -> str:
                 g["n_holdout_candidates"],
                 "是" if g["meets_threshold"] else "否",
                 "是" if g["actually_partitioned"] else "否",
-                g["need_more_to_20"],
-                g["need_more_holdout_to_5"],
+                g["need_more_to_20"] if g["category"] == "em_solver" else "—",
+                g["need_more_holdout_to_5"] if g["category"] == "em_solver" else "—",
                 md_escape(err),
                 md_escape(g["domain_summary"]),
             )
         )
     lines.append("")
     lines.append(
-        "注：阈值只取同一公式版本、同一可比指标、同一适用域（来源/结构/侧别/气隙/材料叠层）的最大合格独立队列："
+        "注：阈值只取同一公式版本、同一可比指标、同一适用域（来源/结构/侧别/气隙/材料叠层/频率）的最大合格独立队列："
         "`同版/同指标/同域合格` 与 `候选留出` 均来自该队列，候选留出按独立样本 ID 去重。"
         "`具备划分条件` 仅表示样本数与候选池达到≥20合格且≥5候选留出；`已实际划分` 才表示已冻结实际训练/留出 ID，"
         "本次 A0 未做实际划分（全部为否）。不可用、跨版本、跨指标、跨域记录均不计入该队列。"
@@ -1742,9 +1771,9 @@ def build_markdown(payload: dict[str, Any]) -> str:
     lines.append("## 材料与气隙域分层（去重后）")
     lines.append("")
     lines.append(
-        "| 来源 | 结构 | 侧别 | 气隙mm | 材料/叠层域 | 独立 | 同版/同指标合格 | 候选留出 | 具备划分条件 | 已实际划分 | 覆盖判定 | 样本 |"
+        "| 域 | 来源 | 结构 | 侧别 | 气隙mm | 频率Hz | 材料/叠层域 | 独立 | 同版/同指标合格 | 候选留出 | 具备划分条件 | 已实际划分 | 覆盖判定 | 样本 |"
     )
-    lines.append("|---|---|---|---:|---|---:|---|---:|---|:---:|---|---|")
+    lines.append("|---|---|---|---|---:|---|---|---:|---|---:|---|:---:|---|---|")
     for d in domain_groups:
         qualified = "{}（{} / {}）".format(
             d["n_qualified"],
@@ -1752,23 +1781,42 @@ def build_markdown(payload: dict[str, Any]) -> str:
             d["qualified_metric"] or "—",
         )
         lines.append(
-            "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
+            "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
+                d["domain_id"],
                 md_escape(SOURCE_LABELS.get(d["source_type"], d["source_type"])),
                 md_escape(d["structure"]),
                 md_escape(SIDE_LABELS.get(d["side_scope"], d["side_scope"])),
                 md_escape(d["gap_mm"]),
+                md_escape(d["frequency_hz"]),
                 md_escape(d["material_signature"]),
                 d["n_independent"],
                 md_escape(qualified),
                 d["n_holdout_candidates"],
                 "是" if d["meets_threshold"] else "否",
                 "是" if d["actually_partitioned"] else "否",
-                "达标" if d["meets_threshold"] else "覆盖不足",
+                "仅验证" if d["category"] == "measured_only" else ("达标" if d["meets_threshold"] else "覆盖不足"),
                 ", ".join(d["sample_ids"]),
             )
         )
     lines.append("")
 
+    lines.append("## 分域误差与缺样（按版本、指标）")
+    lines.append("")
+    lines.append("偏差为解析值减参照值的均值。MAE 含零参照，MAPE 只计非零参照。仅计同次主参照，原始敏感性值不重复计入。")
+    lines.append("缺版本只作诊断，补样须固定可核实版本；留出 5 个包含在 20 个内，缺口不相加。实测仅验证。— 表示无可比值或不适用，未拟合、未实际留出。")
+    lines.append("")
+    lines.append("| 域 | 版本 | 指标 | 独立 | 同次配对 | MAE | 偏差 | 相对 n | MAPE % | 合格 | 候选留出 | 缺至20 | 缺至5 | 校准后留出误差 |")
+    lines.append("|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    for domain in domain_groups:
+        for row in domain["metric_diagnostics"]:
+            cells = [domain["domain_id"], md_escape(row["formula_version"] or "缺失"), row["metric"]]
+            cells.extend(fmt_num(row[k], 6) for k in (
+                "n_independent", "n_paired", "mae", "bias", "n_relative", "mape_pct",
+                "n_qualified", "n_holdout_candidates", "need_more_to_20",
+                "need_more_holdout_to_5", "calibrated_holdout_error",
+            ))
+            lines.append("| " + " | ".join(cells) + " |")
+    lines.append("")
     lines.append("## 逐独立工况去重与分类")
     lines.append("")
     lines.append("| 样本 | 类别 | 来源 | 结构/侧别 | 原始记录数 | 工况摘要 | 公式版本 | 问题分类 | 可对应误差 |")
@@ -1787,11 +1835,13 @@ def build_markdown(payload: dict[str, Any]) -> str:
         elif s["paired_errors"]:
             parts = []
             for e in s["paired_errors"]:
-                if e.get("primary") and e.get("rel_error_pct") is not None:
-                    parts.append(f"{e['metric']} {e['rel_error_pct']:+.2f}%")
+                if e.get("primary"):
+                    value = (f"{e['rel_error_pct']:+.2f}%" if e["rel_error_pct"] is not None
+                             else f"绝对误差 {e['abs_error']:.6g}")
+                    parts.append(f"{e['metric']} {value}")
             err_txt = "；".join(parts) + "（仅诊断，不拟合）" if parts else "N/A"
         else:
-            err_txt = "N/A（缺当时解析值）"
+            err_txt = "N/A（无同次可比数据）"
         prov_files = ",".join(sorted({p["file"] for p in s["provenance"]}))
         cat_label = {
             "em_solver": "电磁求解",
@@ -1824,9 +1874,9 @@ def build_markdown(payload: dict[str, Any]) -> str:
     lines.append("|---|---|---|---:|---:|---|---:|---:|---|")
     for e in errors:
         s = next(x for x in samples if x["sample_id"] == e["sample_id"])
-        status = "实测只验证" if s["category"] == "measured_only" else "缺公式版本"
+        status = "实测只验证" if s["category"] == "measured_only" else md_escape(s["formula_version"] or "缺公式版本")
         purpose = "实测验证；不训练" if s["category"] == "measured_only" else (
-            "缺公式版本，仅诊断" if e.get("primary") else "原始值敏感性，仅诊断"
+            "同次配对，仅诊断" if e.get("primary") else "原始值敏感性，仅诊断"
         )
         lines.append(
             "| {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
@@ -1858,8 +1908,8 @@ def build_markdown(payload: dict[str, Any]) -> str:
                 g["n_holdout_candidates"],
                 "是" if g["meets_threshold"] else "否",
                 "是" if g["actually_partitioned"] else "否",
-                g["need_more_to_20"],
-                g["need_more_holdout_to_5"],
+                g["need_more_to_20"] if g["category"] == "em_solver" else "—",
+                g["need_more_holdout_to_5"] if g["category"] == "em_solver" else "—",
                 md_escape(item["evidence_gap"]),
                 md_escape(item["action"]),
             )
