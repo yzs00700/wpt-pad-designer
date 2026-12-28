@@ -91,7 +91,7 @@ body[data-theme="tech"]{background:radial-gradient(ellipse at 18% 0%,rgba(34,211
 .tb-tools{display:flex;align-items:center;gap:10px;flex:none}
 .side{grid-column:1;grid-row:2;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:0 12px 22px;
   scrollbar-gutter:stable}
-.res{grid-column:5;grid-row:2;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:10px 12px;
+.res{--res-top:10px;grid-column:5;grid-row:2;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:0 12px 10px;
   scrollbar-gutter:stable}
 .main{grid-column:3;grid-row:2;--xvh:clamp(300px,34vh,380px);display:flex;flex-direction:column;min-width:0;background:var(--bg)}
 .vsplit{grid-column:2;grid-row:2;position:relative;cursor:col-resize;background:var(--panel);
@@ -153,12 +153,17 @@ h1:before{display:none}
 .secico svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sec:last-child{border-bottom:0}
 /* 选中行/节：比主题底色深 2~3 档，突出当前编辑项 */
-.sech.active,.rsech.active{background:rgba(0,0,0,.30);border-radius:7px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
+/* 两栏吸顶标题使用不透明底色；选中与悬停只在底色上叠加高亮。 */
+.res::before{content:"";display:block;height:var(--res-top)}
+.side,.res{scroll-padding-top:42px}
+.sech,.rsech{position:sticky;top:0;z-index:3;background-color:var(--panel);
+  background-image:linear-gradient(var(--headTint,transparent),var(--headTint,transparent))}
+.sech.active,.rsech.active{--headTint:rgba(0,0,0,.30);box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
 .sec.active,.rsec.active{background:rgba(0,0,0,.20);border-radius:9px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.035)}
-body[data-theme="light"] .sech.active,body[data-theme="light"] .rsech.active{background:rgba(15,40,30,.13)}
+body[data-theme="light"] .sech.active,body[data-theme="light"] .rsech.active{--headTint:rgba(15,40,30,.13)}
 body[data-theme="light"] .sec.active,body[data-theme="light"] .rsec.active{background:rgba(15,40,30,.06)}
 .sech{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:800;letter-spacing:.45px;
-  color:var(--tx);position:sticky;top:0;z-index:3;background:var(--panel);
+  color:var(--tx);
   padding:7px 0;margin:0;min-height:30px;cursor:pointer;user-select:none;transition:color .16s}
 .sech:hover{color:var(--brand)}
 .sech:before{content:"";display:none}
@@ -641,7 +646,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 body{padding-bottom:30px}
 .btn{background:var(--panel2);border:1px solid var(--line);color:var(--tx);border-radius:6px;padding:6px 10px;font-size:11.5px;cursor:pointer;transition:border-color .12s,box-shadow .12s,color .12s}
 /* 悬停：统一用--hov/--hovb 柔和高亮，避免整块反色过深 */
-.sech:hover,.rsech:hover{background:var(--hov);border-radius:7px}
+.sech:hover,.rsech:hover{--headTint:var(--hov)}
 .sech:hover:after,.rsech:hover:after{color:var(--brand);border-color:var(--brand2)}
 .btn:hover{border-color:var(--hovb);color:var(--brand);background:var(--hov)}
 .seg button:hover{color:var(--tx);background:var(--hov)}
@@ -974,7 +979,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
 /* 高分屏/宽屏：放宽左右栏上限，提升结果表可读性 */
 @media (min-width:1280px){
   .app{--lw:clamp(280px,17vw,420px);--rw:clamp(340px,21vw,520px)}
-  .res{padding:12px 16px}
+  .res{--res-top:12px;padding:0 16px 12px}
   .res .rsech{font-size:13px}
   .res .tbl{font-size:12.5px}
   .res .tbl td:first-child{width:44%}
@@ -1810,7 +1815,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           <p><b>TX + RX 成对：</b>仪表接 A，保持高度和对位，先将 B 开路，再短接 B。每个高度一行，完成后读数屏自动清空。选中基准行写入 14.3，保存时保留整组。k ≈ √(1 − L短 / L开)；同规格时 M ≈ k × L开。两侧不同时勾选“TX/RX 不同”并填写 RX 几何，需另测对侧开路自感，M ≈ k√(L₁L₂)。</p>
           <p><b>读数和保存：</b>“立即测量”仅读数，“立即记录一条”同时写入记录台。“读取最近一条”回读当前项目或今日默认文件。单线圈可自动导入 14.3，保存成功后自动清屏。</p>
           <p><b>清理：</b>“清屏”停止自动读取并清除显示；“删行”仅删除所选高度；“清空本组”清除本地采集数据，保留结构、定标库和仪器记录。</p>
-          <p><b>验证：</b>在 8.2 顶部选择样品或勾选卡片即可预览；取消选择即收起。点“反写设计”后运行同工况 2D/3D 仿真。对比 L、M、k，偏差 ±10% 仅作内部初筛。核对材料、几何和引线后，可保存本次验证。编辑后需重新验证。设为基准用于对比，锁定用于保护记录。</p>
+          <p><b>验证：</b>在结果栏「8.2 自建定标库」顶部选择样品或勾选卡片即可预览；取消选择即收起。点“反写设计”后运行同工况 2D/3D 仿真。对比 L、M、k，偏差 ±10% 仅作内部初筛。核对材料、几何和引线后，可保存本次验证。编辑后需重新验证。设为基准用于对比，锁定用于保护记录。</p>
         </div>
       </details>
       <div class="subhd"><i></i><span class="subico"><svg viewBox="0 0 24 24"><path d="M4 20l6-16 6 16M7 14h6"/></svg></span><span>设计基准</span></div>
@@ -2177,7 +2182,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       </details>
 <div id="calBody">
 
-      <div class="subLite" style="margin-top:8px"><i></i><span>a. 定标定义</span></div>
+      <div class="subLite" style="margin-top:8px"><i></i><span>a. 定标设置</span></div>
       <div class="seg" id="calModeSel" style="margin-bottom:6px">
         <button data-v="single" class="on">单线圈 TX/RX</button>
         <button data-v="pair">TX + RX 成对</button>
@@ -11071,7 +11076,7 @@ function syncCalInputUI(){
   const cap=$('calCapSection');
   if(cap) cap.classList.toggle('calModeOff',!measure);
   if($('calCapModeNote')) $('calCapModeNote').textContent=measure
-    ? '跟随 14.3 定标定义 · '+(pair?'TX + RX 成对':'单线圈（'+($('calSide').selectedOptions[0].textContent)+'）')
+    ? '跟随 14.3 定标设置 · '+(pair?'TX + RX 成对':'单线圈（'+($('calSide').selectedOptions[0].textContent)+'）')
     : '当前为手动输入模式；切换到上方“实测采集”后启用测量。';
   if($('calCapSingle')) $('calCapSingle').style.display=pair?'none':'';
   if($('calCapPair')) $('calCapPair').style.display=pair?'':'none';
@@ -11128,7 +11133,7 @@ function calRevision(r){return [r.id,r.savedAt,r.revision||0].join('|');}
 function syncCal(d={}){
   const act=calLoad(), base=act.locked?act:null;
   const tgn=$('calTagNote');
-  tgn.textContent=base?'当前基准 · '+(base.name||'未命名'):'未设基准 · 请在 8.2 勾选记录'; tgn.title=tgn.textContent;
+  tgn.textContent=base?'当前基准 · '+(base.name||'未命名'):'未设基准 · 请在结果栏「8.2 自建定标库」选择记录并点击“设为基准”'; tgn.title=tgn.textContent;
   $('calLockBtn').textContent=base?'取消基准':'设为当前基准';
   $('calLockBtn').style.display=base?'':'none';
   calLibRender();
@@ -11223,7 +11228,7 @@ function calCollect(){
   if(pair&&(o.gap==null||o.gap<0)) throw new Error('请填写有效的测试高度（mm）。');
   if(!o.ferOn){ o.ferShape=''; o.dfer=null; o.tf=null; }
   o.inputMode=calInputMode;
-  if(!(o.freqHz>0&&Number.isFinite(o.freqHz))) throw new Error('请在 a. 定标定义填写测量频率。');
+  if(!(o.freqHz>0&&Number.isFinite(o.freqHz))) throw new Error('请在 a. 定标设置填写测量频率。');
   if(o.levelV!=null&&o.levelV<0) throw new Error('测量电平不能为负。');
   if(o.shape==='sq'){o.rectWout=o.rectLout;o.rectWin=o.rectLin;}
   if(o.k!=null&&(o.k<0||o.k>1)) throw new Error('耦合系数 k 应在 0 至 1 之间。');

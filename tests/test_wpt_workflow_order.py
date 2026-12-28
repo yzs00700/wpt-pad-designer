@@ -61,6 +61,46 @@ class WorkflowTests(unittest.TestCase):
                 self.assertFalse(p.locator("#rxSplit").is_visible())
                 self.assertEqual(0, p.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"))
 
+    def test_sticky_headers_occlude_scrolling_text(self):
+        page = self.page
+        page.set_viewport_size(dict(width=1440, height=768))
+        page.set_default_timeout(5000)
+        for panel, selector in ((".side", "#calibToolSec > .sech"),
+                                (".res", ".rsec:has(#params) > .rsech")):
+            head = page.locator(selector)
+            head.click()
+            page.mouse.move(720, 400)
+            sub = head.locator("..").locator(".subhd").first
+            # Put an actual subheading directly behind the sticky heading.
+            sub.evaluate("""el => {
+              const pane = el.closest('aside');
+              pane.scrollTop += el.getBoundingClientRect().top - pane.getBoundingClientRect().top - 2;
+            }""")
+            box = head.bounding_box()
+            top = page.locator("aside" + panel).bounding_box()["y"]
+            self.assertAlmostEqual(box["y"], top, delta=1)
+            self.assertAlmostEqual(sub.bounding_box()["y"], top + 2, delta=1)
+            self.assertTrue(head.evaluate("e => e.classList.contains('active')"))
+            clip = dict(x=round(box["x"])+1, y=round(box["y"])+1,
+                        width=int(box["width"])-2, height=int(box["height"])-2)
+            for theme in ("light", "dark", "tech"):
+                page.locator(f'#themeSel [data-theme="{theme}"]').dispatch_event("click")
+                page.wait_for_function("!document.documentElement.classList.contains('theme-swap')")
+                for hover in (False, True):
+                    with self.subTest(panel=panel, theme=theme, hover=hover):
+                        if hover:
+                            page.mouse.move(box["x"]+50, box["y"]+15)
+                        else:
+                            page.mouse.move(720, 400)
+                        before = page.screenshot(clip=clip, animations="disabled")
+                        sub.evaluate("e => e.style.visibility='hidden'")
+                        try:
+                            after = page.screenshot(clip=clip, animations="disabled")
+                        finally:
+                            sub.evaluate("e => e.style.removeProperty('visibility')")
+                        self.assertTrue(before == after, "滚动内容透过了吸顶标题")
+
+
     def test_search_lock(self):
         p = self.page
         result = p.evaluate("""() => {
@@ -79,7 +119,7 @@ class WorkflowTests(unittest.TestCase):
     def test_calibration_order_and_binding(self):
         p = self.page
         self.assertEqual(p.locator("#calBody details.calSec > summary > span").all_text_contents(),
-                         ["a. 定标定义", "b. 线圈几何", "c. 绝缘材料", "d. 磁板屏蔽",
+                         ["a. 定标设置", "b. 线圈几何", "c. 绝缘材料", "d. 磁板屏蔽",
                           "e. 导热材料", "f. 背板 / 冷却", "g. 结构封装", "h. 实测电参数"])
         p.locator("#calibToolSec > .sech").click()
         for key, name, other in [("c", "Ins", "Fer"), ("d", "Fer", "Ins")]:
