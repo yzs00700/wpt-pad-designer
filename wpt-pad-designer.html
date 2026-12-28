@@ -1201,115 +1201,129 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <div class="grp"><label>最大持续线圈电流 A</label><input type="number" id="imaxCoil" min="1" max="500" step="1" value="15"></div>
         <div class="grp"><label>目标输出模式</label><select id="chargeMode"><option value="cc">恒流 CC</option><option value="cv">恒压 CV</option><option value="rated">额定点</option></select></div>
       </div>
-      <div class="note">本区只做系统级可行性解析，不进入 Maxwell 3D。裸线圈 / 线圈+磁板请以线圈级结果为准；未选择或未建模的系统项（效率、电压比、电流密度、铝板温度）不参与“不合格”判定。负载按理想全桥方波基波等效；真实整流波形、滤波器与控制环需电路联合仿真/样机验证。</div>
+      <div class="note">本小节只做系统级可行性解析，不进入 Maxwell 3D。裸线圈 / 线圈+磁板请以线圈级结果为准；未选择或未建模的系统项（效率、电压比、电流密度、铝板温度）不参与“不合格”判定。负载按理想全桥方波基波等效；真实整流波形、滤波器与控制环需电路联合仿真/样机验证。</div>
+
+      <div data-design-controls>
+        <div class="subhd"><i></i><span>线圈对象</span></div>
+        <div class="grp">
+          <label>显示对象</label>
+          <div class="seg" id="sideSel">
+            <button data-v="tx">单侧 TX</button>
+            <button data-v="rx">单侧 RX</button>
+            <button data-v="both" class="on">TX + RX 成对</button>
+            <button data-v="compare">TX/RX 对比</button>
+          </div>
+          <div class="note" style="margin-top:6px">单侧 / 配对叠放 / 并排对比</div>
+        </div>
+
+        <div class="subhd"><i></i><span>RX 参数设置</span></div>
+        <div class="grp">
+          <label class="chk"><input type="checkbox" id="rxSplit"> RX 使用独立参数（默认与 TX 联动）</label>
+          <div class="note" style="margin:4px 0 0">独立 RX 使用各自几何；Icepak 全模型分侧，半模型选 TX 或 RX。</div>
+        </div>
+        <div id="rxBody" style="display:none">
+          <div class="grid2">
+            <div class="grp"><label>RX 形状</label>
+              <select id="rxShape"><option value="circ">圆形</option><option value="sq">方形</option><option value="rect">矩形</option></select></div>
+            <div class="grp"><label>RX 匝数 N</label><input type="number" id="rxN" min="4" max="120" step="1"></div>
+          </div>
+          <div class="grid2">
+            <div class="grp"><label>RX 外径 OD mm</label><input type="number" id="rxOD" min="40" max="1200" step="1"></div>
+            <div class="grp"><label>RX 内径 ID mm</label><input type="number" id="rxID" min="2" max="1000" step="0.1"></div>
+          </div>
+          <div class="grid2">
+            <div class="grp"><label>RX 外长 Lout mm</label><input type="number" id="rxLout" min="90" max="1200" step="1"></div>
+            <div class="grp"><label>RX 外宽 Wout mm</label><input type="number" id="rxWout" min="90" max="900" step="1"></div>
+          </div>
+          <div id="rxWindow">
+            <label class="chk"><input type="checkbox" id="rxAutoInner"> RX 内窗随匝数和束径自动生成</label>
+            <div class="grid2">
+              <div class="grp"><label>RX 内长 mm</label><input id="rxLin" type="number" min="2" max="1100" step="0.1"></div>
+              <div class="grp"><label>RX 内宽 mm</label><input id="rxWin" type="number" min="2" max="800" step="0.1"></div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0">
+            <label class="chk"><input id="rxInsOn" type="checkbox">绝缘</label>
+            <label class="chk"><input id="rxFerOn" type="checkbox">磁板</label>
+            <label class="chk"><input id="rxTimOn" type="checkbox">导热</label>
+            <label class="chk"><input id="rxAluOn" type="checkbox">铝板</label>
+          </div>
+          <div class="grid2">
+            <div class="grp"><label>RX 磁板 短边/直径</label><input type="number" id="rxFerD" min="20" max="2000" step="1"></div>
+            <div class="grp"><label>RX 磁板 长边</label><input type="number" id="rxFerL" min="20" max="2000" step="1"></div>
+          </div>
+          <div class="grid2">
+            <div class="grp"><label>RX 磁板厚 mm</label><input type="number" id="rxTf" min="0.5" max="12" step="0.1"></div>
+            <div class="grp"><label>RX 板件形状</label>
+              <select id="rxFerShape"><option value="follow">跟随 RX 线圈</option><option value="round">圆形</option><option value="square">矩形 / 方形</option></select></div>
+          </div>
+          <button class="btn" id="rxCopyTx" type="button" style="width:100%;margin-top:6px">从 TX 复制</button>
+        </div>
+
+        <div class="subhd"><i></i><span>线圈结构</span></div>
+        <div class="grp">
+          <label>结构分类</label>
+          <div class="seg" id="structureSel">
+            <button data-v="single" class="on">单线圈</button>
+            <button data-v="array" disabled title="线性阵列 Phase 3 开放">线性阵列 <span class="pauseTag">后续</span></button>
+            <button data-v="coupling" disabled title="DD / DDQ Phase 2 / 4 开放">特定耦合 <span class="pauseTag">后续</span></button>
+          </div>
+          <div id="shapeWrap">
+            <label style="margin-top:8px">线圈形状</label>
+            <div class="seg" id="shape">
+              <button data-v="circ" class="on">圆形</button>
+              <button data-v="rect">矩形 / 方形</button>
+            </div>
+          </div>
+          <div class="seg" id="couplingSel" style="display:none;margin-top:8px">
+            <button data-v="dd" disabled>DD <span class="pauseTag">Phase 2</span></button>
+            <button data-v="ddq" disabled>DDQ <span class="pauseTag">Phase 4</span></button>
+          </div>
+          <div class="pauseNote" id="ddPauseNote">单线圈保持现有功能；线性阵列、DD、DDQ 按 Phase 3 / 2 / 4 依次开放。BP 已从新方案移除，历史工程只读。</div>
+        </div>
+
+        <div class="grp" id="ddWrap" style="display:none">
+          <label>DD 结构 <span class="ddBadge" id="ddBadge">DD</span></label>
+          <div class="seg" id="ddSel">
+            <button data-v="dd" class="on" disabled>DD</button>
+            <button data-v="ddq" disabled>DDQ</button>
+            <button data-v="bp" disabled>BP</button>
+          </div>
+          <div id="ddSizeWrap" style="margin-top:7px">
+            <label>DD 外形尺寸（长 × 宽） <span id="ddSizeVal" class="val" style="float:right">—</span></label>
+            <label class="chk" style="margin:5px 0 6px"><input type="checkbox" id="ddLock" checked> 锁定长宽比，改一边自动算另一边</label>
+            <label style="margin-top:5px">长边 L <span id="ddLv" class="val" style="float:right">—</span></label>
+            <input type="range" id="ddL" min="100" max="800" step="5" value="400">
+            <label style="margin-top:8px">短边 W <span id="ddWv" class="val" style="float:right">—</span></label>
+            <input type="range" id="ddW" min="60" max="500" step="5" value="220">
+            <div class="row" style="margin-top:6px">
+              <button class="btn mini" id="ddAuto" style="flex:1">恢复自动尺寸</button>
+              <span class="ddHint" style="margin:0">默认自动，拖动后转手动</span>
+            </div>
+          </div>
+          <div class="ddHint" id="ddHint">DD：双 D 并排，结构简单、中心耦合高；抗偏移一般。</div>
+
+        </div>
+
+        <div class="subhd"><i></i><span>补偿拓扑</span></div>
+        <div class="grp">
+          <label>补偿拓扑</label>
+          <div class="seg" id="topoSel">
+            <button data-v="ss" class="on">SS</button>
+            <button data-v="lcc">LCC-LCC</button>
+            <button data-v="slcc">S-LCC</button>
+          </div>
+          <div class="ddHint" id="topoHint">SS：元件少、成本低；抗偏移弱，适合固定间隙。</div>
+
+        </div>
+      </div>
     </section>
     </div>
 
-    <div class="sideGroup">
+    <div class="sideGroup" data-design-controls>
     <div class="groupHead">项目工作流 <span>DESIGN FLOW</span></div>
     <section class="sec" id="secGeom">
-      <div class="sech">线圈补偿</div>
-
-      <div class="subhd"><i></i><span>线圈对象</span></div>
-      <div class="grp">
-        <label>显示对象</label>
-        <div class="seg" id="sideSel">
-          <button data-v="tx">单侧 TX</button>
-          <button data-v="rx">单侧 RX</button>
-          <button data-v="both" class="on">TX + RX 成对</button>
-          <button data-v="compare">TX/RX 对比</button>
-        </div>
-        <div class="note" style="margin-top:6px">单侧 / 配对叠放 / 并排对比</div>
-      </div>
-
-      <div class="subhd"><i></i><span>TX / RX 分开设置</span></div>
-      <div class="grp">
-        <label class="chk"><input type="checkbox" id="rxSplit"> RX 使用独立参数（默认与 TX 联动）</label>
-        <div class="note" style="margin:4px 0 0">独立 RX 使用各自几何；Icepak 全模型分侧，半模型选 TX 或 RX。</div>
-      </div>
-      <div id="rxBody" style="display:none">
-        <div class="grid2">
-          <div class="grp"><label>RX 形状</label>
-            <select id="rxShape"><option value="circ">圆形</option><option value="sq">方形</option><option value="rect">矩形</option></select></div>
-          <div class="grp"><label>RX 匝数 N</label><input type="number" id="rxN" min="4" max="120" step="1"></div>
-        </div>
-        <div class="grid2">
-          <div class="grp"><label>RX 外径 OD mm</label><input type="number" id="rxOD" min="40" max="1200" step="1"></div>
-          <div class="grp"><label>RX 内径 ID mm</label><input type="number" id="rxID" min="2" max="1000" step="0.1"></div>
-        </div>
-        <div class="grid2">
-          <div class="grp"><label>RX 外长 Lout mm</label><input type="number" id="rxLout" min="90" max="1200" step="1"></div>
-          <div class="grp"><label>RX 外宽 Wout mm</label><input type="number" id="rxWout" min="90" max="900" step="1"></div>
-        </div>
-        <div id="rxWindow">
-          <label class="chk"><input type="checkbox" id="rxAutoInner"> RX 内窗随匝数和束径自动生成</label>
-          <div class="grid2">
-            <div class="grp"><label>RX 内长 mm</label><input id="rxLin" type="number" min="2" max="1100" step="0.1"></div>
-            <div class="grp"><label>RX 内宽 mm</label><input id="rxWin" type="number" min="2" max="800" step="0.1"></div>
-          </div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0">
-          <label class="chk"><input id="rxInsOn" type="checkbox">绝缘</label>
-          <label class="chk"><input id="rxFerOn" type="checkbox">磁板</label>
-          <label class="chk"><input id="rxTimOn" type="checkbox">导热</label>
-          <label class="chk"><input id="rxAluOn" type="checkbox">铝板</label>
-        </div>
-        <div class="grid2">
-          <div class="grp"><label>RX 磁板 短边/直径</label><input type="number" id="rxFerD" min="20" max="2000" step="1"></div>
-          <div class="grp"><label>RX 磁板 长边</label><input type="number" id="rxFerL" min="20" max="2000" step="1"></div>
-        </div>
-        <div class="grid2">
-          <div class="grp"><label>RX 磁板厚 mm</label><input type="number" id="rxTf" min="0.5" max="12" step="0.1"></div>
-          <div class="grp"><label>RX 板件形状</label>
-            <select id="rxFerShape"><option value="follow">跟随 RX 线圈</option><option value="round">圆形</option><option value="square">矩形 / 方形</option></select></div>
-        </div>
-        <button class="btn" id="rxCopyTx" type="button" style="width:100%;margin-top:6px">从 TX 复制</button>
-      </div>
-
-      <div class="subhd"><i></i><span>线圈结构</span></div>
-      <div class="grp">
-        <label>结构分类</label>
-        <div class="seg" id="structureSel">
-          <button data-v="single" class="on">单线圈</button>
-          <button data-v="array" disabled title="线性阵列 Phase 3 开放">线性阵列 <span class="pauseTag">后续</span></button>
-          <button data-v="coupling" disabled title="DD / DDQ Phase 2 / 4 开放">特定耦合 <span class="pauseTag">后续</span></button>
-        </div>
-        <div id="shapeWrap">
-          <label style="margin-top:8px">线圈形状</label>
-          <div class="seg" id="shape">
-            <button data-v="circ" class="on">圆形</button>
-            <button data-v="rect">矩形 / 方形</button>
-          </div>
-        </div>
-        <div class="seg" id="couplingSel" style="display:none;margin-top:8px">
-          <button data-v="dd" disabled>DD <span class="pauseTag">Phase 2</span></button>
-          <button data-v="ddq" disabled>DDQ <span class="pauseTag">Phase 4</span></button>
-        </div>
-        <div class="pauseNote" id="ddPauseNote">单线圈保持现有功能；线性阵列、DD、DDQ 按 Phase 3 / 2 / 4 依次开放。BP 已从新方案移除，历史工程只读。</div>
-      </div>
-
-      <div class="grp" id="ddWrap" style="display:none">
-        <label>DD 结构 <span class="ddBadge" id="ddBadge">DD</span></label>
-        <div class="seg" id="ddSel">
-          <button data-v="dd" class="on" disabled>DD</button>
-          <button data-v="ddq" disabled>DDQ</button>
-          <button data-v="bp" disabled>BP</button>
-        </div>
-        <div id="ddSizeWrap" style="margin-top:7px">
-          <label>DD 外形尺寸（长 × 宽） <span id="ddSizeVal" class="val" style="float:right">—</span></label>
-          <label class="chk" style="margin:5px 0 6px"><input type="checkbox" id="ddLock" checked> 锁定长宽比，改一边自动算另一边</label>
-          <label style="margin-top:5px">长边 L <span id="ddLv" class="val" style="float:right">—</span></label>
-          <input type="range" id="ddL" min="100" max="800" step="5" value="400">
-          <label style="margin-top:8px">短边 W <span id="ddWv" class="val" style="float:right">—</span></label>
-          <input type="range" id="ddW" min="60" max="500" step="5" value="220">
-          <div class="row" style="margin-top:6px">
-            <button class="btn mini" id="ddAuto" style="flex:1">恢复自动尺寸</button>
-            <span class="ddHint" style="margin:0">默认自动，拖动后转手动</span>
-          </div>
-        </div>
-        <div class="ddHint" id="ddHint">DD：双 D 并排，结构简单、中心耦合高；抗偏移一般。</div>
-        
-      </div>
+      <div class="sech">线圈几何</div>
 
       <div class="subhd" id="dims53Head"><i></i><span>线圈外形</span></div>
       <label class="chk" id="circLockRow"><input type="checkbox" id="circLock" checked> 锁定外径（取消则按功率/间隙自动放大）</label>
@@ -1330,17 +1344,6 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <div class="note">方形已并入矩形：勾选“正方形”时外长=外宽、内窗长=宽；矩形按当前长宽比缩放外形。自动内窗时内长/内宽为只读派生值；取消勾选可手动指定。Maxwell 2D 只支持圆形轴对称；圆形/矩形（含方形）/DD 可运行 Maxwell 3D，矩形不再用圆形结果冒充。</div>
       </div>
       <div class="note" id="geomLockNote" style="display:none;border-color:var(--blue);color:var(--tx)"></div>
-      <div class="subhd"><i></i><span>补偿拓扑</span></div>
-      <div class="grp">
-        <label>补偿拓扑</label>
-        <div class="seg" id="topoSel">
-          <button data-v="ss" class="on">SS</button>
-          <button data-v="lcc">LCC-LCC</button>
-          <button data-v="slcc">S-LCC</button>
-        </div>
-        <div class="ddHint" id="topoHint">SS：元件少、成本低；抗偏移弱，适合固定间隙。</div>
-        
-      </div>
 
       <div class="subhd"><i></i><span>匝数设置</span></div>
       <div class="grp" style="margin-bottom:8px">
@@ -1400,30 +1403,6 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       <div class="note noTag" id="leadNote">计入 3D 引线修正</div>
       <div class="note">按电流×裕量÷J 初选</div>
 
-    </section>
-
-    <section class="sec">
-      <div class="sech">结构封装<label class="secInstall" title="安装外壳"><input type="checkbox" id="shellOn"> 安装</label></div>
-
-      <div class="subhd"><i></i><span>表面材质</span></div>
-      <div class="grp">
-        <label>外壳表面材质</label>
-        <select id="shellMat">
-          <option value="fr4">G10/FR4 环氧板 · 默认</option>
-          <option value="pa66">PA66-GF30 尼龙加玻纤</option>
-          <option value="pps">PPS-GF40 聚苯硫醚</option>
-          <option value="pc">PC 阻燃聚碳酸酯</option>
-          <option value="abs">ABS+PC 阻燃合金</option>
-        </select>
-        <div class="note" id="shellMatTip" style="margin-top:6px">非金属；线圈面禁用金属板</div>
-      </div>
-
-      <div class="subhd"><i></i><span>厚度尺寸</span></div>
-      <div class="grp">
-        <label>外壳厚度 <span id="shellTv" class="val" style="float:right">3.0 mm</span></label>
-        <input type="range" id="shellT" min="1.5" max="8" step="0.5" value="3">
-        <div class="note" style="margin-top:6px">计入层序、总高与质量</div>
-      </div>
     </section>
 
     <section class="sec">
@@ -1607,6 +1586,29 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       </div>
     </section>
 
+    <section class="sec">
+      <div class="sech">结构封装<label class="secInstall" title="安装外壳"><input type="checkbox" id="shellOn"> 安装</label></div>
+
+      <div class="subhd"><i></i><span>表面材质</span></div>
+      <div class="grp">
+        <label>外壳表面材质</label>
+        <select id="shellMat">
+          <option value="fr4">G10/FR4 环氧板 · 默认</option>
+          <option value="pa66">PA66-GF30 尼龙加玻纤</option>
+          <option value="pps">PPS-GF40 聚苯硫醚</option>
+          <option value="pc">PC 阻燃聚碳酸酯</option>
+          <option value="abs">ABS+PC 阻燃合金</option>
+        </select>
+        <div class="note" id="shellMatTip" style="margin-top:6px">非金属；线圈面禁用金属板</div>
+      </div>
+
+      <div class="subhd"><i></i><span>厚度尺寸</span></div>
+      <div class="grp">
+        <label>外壳厚度 <span id="shellTv" class="val" style="float:right">3.0 mm</span></label>
+        <input type="range" id="shellT" min="1.5" max="8" step="0.5" value="3">
+        <div class="note" style="margin-top:6px">计入层序、总高与质量</div>
+      </div>
+    </section>
 
     </div>
 
@@ -1815,7 +1817,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
       <div class="note">设计基准：页面解析模型（Wheeler 自感 + 间隙拟合耦合）@85 kHz 做尺寸/匝数初选；Maxwell 2D 轴对称 FEM 同工况（D250 / 12 匝 / 30 mm / tf 3 mm）为 L 72.6 µH、M 51.3 µH、k 0.707，本页解析为 L 60.1 µH、M 40.2 µH、k 0.668（偏保守，最终以 FEM 为准）。<br>利兹线股数按市售标准规格取整（0.1 mm 单丝，50–1000 股）。</div>
       <div class="subhd"><i></i><span class="subico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><span>参数说明</span></div>
       <div class="note"><b>机械封装</b>：外壳厚度进入单板层序、总高、3D/2D 外形与质量估算，上下各一层；非金属外壳不进入电磁场，也不改变线圈 Z 向气隙；外壳不参与主热阻串联，k 仅作结构热说明。<br>
-<b>线圈补偿</b>：单侧只显示该侧线圈，组合显示上下 TX/RX 双板，对比并排；内径/内窗 = 外尺寸 − 2×匝数×(Litz 成品外径+匝间绝缘)，中间空心；Q=ωL/Rac 只计铜线交流电阻，是偏乐观上限。<br>
+<b>系统边界与线圈几何</b>：单侧只显示该侧线圈，组合显示上下 TX/RX 双板，对比并排；单层单根紧密排布时，内径/内窗 = 外尺寸 − 2×[匝数×成品束径 + (匝数−1)×线间净隙]，中间空心；Q=ωL/Rac 只计铜线交流电阻，是偏乐观上限。<br>
 <b>利兹线</b>：自动股数 = 系统电流 × 1.2 裕量 ÷ 目标电流密度；2.0 A/mm² 为自然冷却保守值，强制风冷/间歇常用 3.5–4.5 A/mm²；最终须 Maxwell Rac、窗口、温升与供应商样线校核。引线长度从线圈外缘到线头计，进入 3D 引线修正；3D 当前按径向侧出线建模，中心轴向出线待后续接入。<br>
 <b>绝缘</b>：默认 0.10 mm PI 膜，耐温 260 °C；厚度进入层序、3D 与热阻。<br>
 <b>磁板</b>：外形按线圈外廓+边距自动生成；矩形/方形板跟随线圈长宽，圆形板保持圆；2D 轴对称仅支持圆形线圈+圆形磁板，方形/矩形用 3D；拼块边长/拼缝只影响拼装等效 μr、损耗与拼缝显示，整装按材料 μr。<br>
@@ -2256,7 +2258,16 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
 
       </div>
 
-      <div class="subLite" style="margin-top:8px"><i></i><span>c. 磁板屏蔽</span><label class="secInstall calSecInstall" title="安装磁板"><input type="checkbox" id="calFerOn" checked> 安装</label></div>
+      <div class="subLite" style="margin-top:8px"><i></i><span>c. 绝缘材料</span><label class="secInstall calSecInstall" title="安装绝缘层"><input type="checkbox" id="calInsOn" checked> 安装</label></div>
+      <div id="calInsBody">
+        <div class="grid2" style="margin-top:4px">
+          <div class="grp"><label>绝缘层尺寸 mm</label><input type="text" id="calInsSize" placeholder="如 100×100"></div>
+          <div class="grp"><label>绝缘层厚度 mm</label><input type="number" id="calInsT" step="0.01" placeholder="如 0.1"></div>
+        </div>
+        <div class="grp"><label>绝缘材料</label><select id="calInsMat"></select></div>
+      </div>
+
+      <div class="subLite" style="margin-top:8px"><i></i><span>d. 磁板屏蔽</span><label class="secInstall calSecInstall" title="安装磁板"><input type="checkbox" id="calFerOn" checked> 安装</label></div>
       <div id="calFerBody">
       <div class="grid2" style="margin-top:4px">
         <div class="grp"><label>磁板形状</label>
@@ -2274,15 +2285,6 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
         <div class="grp"><label>单块边长 mm</label><input type="number" id="calTileSize" step="1" placeholder="如 50"></div>
         <div class="grp"><label>拼缝 mm</label><input type="number" id="calTileGap" step="0.01" placeholder="0.1"></div>
       </div>
-      </div>
-
-      <div class="subLite" style="margin-top:8px"><i></i><span>d. 绝缘材料</span><label class="secInstall calSecInstall" title="安装绝缘层"><input type="checkbox" id="calInsOn" checked> 安装</label></div>
-      <div id="calInsBody">
-        <div class="grid2" style="margin-top:4px">
-          <div class="grp"><label>绝缘层尺寸 mm</label><input type="text" id="calInsSize" placeholder="如 100×100"></div>
-          <div class="grp"><label>绝缘层厚度 mm</label><input type="number" id="calInsT" step="0.01" placeholder="如 0.1"></div>
-        </div>
-        <div class="grp"><label>绝缘材料</label><select id="calInsMat"></select></div>
       </div>
 
       <div class="subLite" style="margin-top:8px"><i></i><span>e. 导热材料</span><label class="secInstall calSecInstall" title="安装导热层"><input type="checkbox" id="calTimOn" checked> 安装</label></div>
@@ -13703,10 +13705,8 @@ $('optScope').addEventListener('change',applyScopeUI);
 
 function applySearchMode(){
   const on=$('searchMode').checked;
-  const grp=[...document.querySelectorAll('.sideGroup')].find(g=>{
-    const h=g.querySelector('.groupHead'); return h&&h.textContent.includes('项目工作流');
-  });
-  if(grp){
+  // 3.2–3.5 与项目工作流一起锁定，3.1 电源/负载仍可编辑。
+  document.querySelectorAll('[data-design-controls]').forEach(grp=>{
     grp.querySelectorAll('input,select,button').forEach(el=>{
       if(on){
         if(!el.disabled){ el.dataset.locked='1'; el.disabled=true; }
@@ -13714,10 +13714,10 @@ function applySearchMode(){
         delete el.dataset.locked; el.disabled=false;
       }
     });
-  }
+  });
   const h=$('searchModeHint');
   if(h) h.textContent=on
-    ? '方案搜索已启用：项目工作流已锁定，只在上方选择或输入参数。'
+    ? '方案搜索已启用：线圈对象、RX 参数、结构、拓扑及项目工作流已锁定。'
     : '方案搜索未启用：正常编辑项目工作流。';
   applyScopeUI();
 }
@@ -14231,7 +14231,7 @@ initTopbarMenus();
     '系统边界':'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9v6M17 9v6"/>',
     '机械封装':'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
     '结构封装':'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4"/>',
-    '线圈补偿':'<circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+    '线圈几何':'<circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
     '绝缘材料':'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h4"/>',
     '磁芯屏蔽':'<path d="M4 8h16M4 16h16M8 8v8M16 8v8"/>',
     '磁板屏蔽':'<path d="M4 8h16M4 16h16M8 8v8M16 8v8"/>',

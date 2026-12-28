@@ -261,19 +261,15 @@ class CalibrationUITests(unittest.TestCase):
         self.assertTrue(all(x["inSummary"] and not x["inBody"] for x in info))
         self.assertEqual([x["label"] for x in info], ["安装"] * 5)
         self.assertTrue(all(x["marginLeft"] == "auto" for x in info))
-        # 打开定标工具与 c. 磁板后点标题栏里的安装勾选框：只切换勾选，不折叠手风琴
+        # 打开定标工具与 d. 磁板后点标题栏里的安装勾选框：只切换勾选，不折叠手风琴
         self.page.locator("#calibToolSec > .sech").click()
         self.page.wait_for_timeout(120)
         self.ev("""() => {
             const fold = $('calFormFold'); fold.open = true;
-            const c = [...document.querySelectorAll('#calBody details.calSec')][2]; c.open = true;
+            $('calFerOn').closest('details.calSec').open = true;
         }""")
         self.page.wait_for_timeout(80)
         self.page.locator("#calFerOn").click()
-        self.ev("""() => {
-            const c = [...document.querySelectorAll('#calBody details.calSec')][2];
-            return c.open;
-        }""")
         self.assertFalse(self.ev("$('calFerOn').checked"))
         self.assertTrue(self.ev("$('calFerOn').closest('details').open"))
         self.assertFalse(self.visible("#calFerBody"))

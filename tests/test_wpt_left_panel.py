@@ -95,9 +95,10 @@ class LeftPanelLayoutTests(unittest.TestCase):
         self.assertNotEqual("0px", result["exportBorder"], result)
         self.assertIn("导出参数数据", result["exportText"])
         self.assertEqual([], result["dup"], result["dup"])
-        self.assertIn("线圈补偿", result["titles"])
-        self.assertIn("结构封装", result["titles"])
-        self.assertLess(result["titles"].index("线圈补偿"), result["titles"].index("结构封装"))
+        self.assertEqual(result["titles"][2:9], [
+            "系统边界", "线圈几何", "绝缘材料", "磁板屏蔽",
+            "导热材料", "背板 / 冷却", "结构封装",
+        ])
         self.assertTrue(all(w == 72 for w in result["valedit"]), result["valedit"])
         self.assertGreaterEqual(result["sectionIcons"], 8, result["sectionIcons"])
         self.assertEqual(0, result["overflow"])
