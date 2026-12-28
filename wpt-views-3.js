@@ -92,15 +92,19 @@
     var zTx = pair ? -gap / 2 : stack / 2;
     var zRx = pair ? gap / 2 : -stack / 2;
     var minX = Math.min(-pad, d.dx - pad), maxX = Math.max(pad, d.dx + pad);
-    /* 磁场椭圆最长半轴可能超过叠层高度，viewBox 必须把它包进去，否则上下会被裁掉。 */
-    var _fieldRIn = Math.max(4, WcoilIn / 2);
-    var _fieldROut = Math.max(_fieldRIn + 6, Wcoil / 2 + 8);
-    /* 椭圆长轴随间距增长：小间距时贴着间隙，间距增大长轴变长（外侧逐级略高） */
-    var _fieldHalfH = pair ? (gap / 2 + maxStack * 0.55 + 2) : (stack + 2);
-    var _fieldRyMax = _fieldHalfH * (1 + 0.045 * 4);
-    var cxMm = (minX + maxX) / 2, Wmm = maxX - minX + 18;
-    var Hmm = pair ? Math.max(2 * maxStack + gap + 10, 2 * _fieldRyMax + 8)
-                   : Math.max(stack + 10, 2 * _fieldRyMax + 8);
+    // 示意采用同轴截面的闭合回路。两侧内缘等距，外缘间隔逐圈放大。
+    var radius = Math.max(Wcoil, pair ? wR.coil : 0) / 2;
+    var bore = Math.min(WcoilIn, pair ? wR.coilIn : WcoilIn) / 2;
+    var loopCount = bore / radius < 0.16 ? 3 : 4;
+    var rise = pair ? gap / 2 + maxStack : maxStack / 2;
+    function loopSize(i) {
+      var extra = (Math.pow(1.32, i) - 1) / 0.32;
+      return {inner: bore * (0.78 - 0.6 * i / (loopCount - 1)),
+        outer: radius * (1.14 + 0.09 * extra), ry: rise + radius * (0.36 + 0.099 * extra)};
+    }
+    var largest = loopSize(loopCount - 1);
+    var cxMm = (minX + maxX) / 2, Wmm = Math.max(maxX - minX, 2 * largest.outer) + 18;
+    var Hmm = Math.max(2 * rise + 10, 2 * largest.ry + 6);
     var sc = Math.min((W - 118) / Wmm, (H - 54) / Hmm);
     var cx = W / 2, cy = H / 2 - 2;
     function X(x) { return cx + (x - cxMm) * sc; }
@@ -151,7 +155,7 @@
       var inHalf = sdRect ? w.coilIn / 2 : sd.ID / 2;
       var Nn = Math.max(1, Math.round(sd.N));
       var pitchAvail = Math.max(0.25, (outHalf - inHalf) / Nn);
-      var tight = (+sd.bundleOD > 0 ? +sd.bundleOD : pitchAvail * 0.7) + (+sd.turnIns > 0 ? +sd.turnIns : 0.2);
+      var tight = (+sd.bundleOD > 0 ? +sd.bundleOD : pitchAvail * 0.7) + (sd.turnIns == null ? 0.2 : +sd.turnIns);
       var pitch = Math.max(0.25, Math.min(tight, pitchAvail));
       var cw = Math.max(0.35, Math.min(+sd.bundleOD > 0 ? +sd.bundleOD : pitch * 0.7, pitch * 0.98));
       s += rect(-outHalf, -inHalf, y0, y1, P.fer, P.ferLine, 0.6);
@@ -193,7 +197,7 @@
         } else if (k === 'fer') {
           if (sd.ferOn === false) continue;
           s += rect(-w.fer / 2, w.fer / 2, y[0], y[1], P.fer, P.ferLine, 0.5, 0.95, 'hatchFer');
-          var nt = Math.max(1, Math.ceil(w.fer / Math.max(20, sd.tile || 100)));
+          var nt = sd.ferMode === 'mono' ? 1 : Math.max(1, sd.nTileX || Math.round(w.fer / Math.max(20, sd.tile || 100)));
           for (var j = 1; j < nt; j++) {
             var xx = -w.fer / 2 + j * w.fer / nt;
             s += line(xx, y[0] + 0.1, xx, y[1] - 0.1, '#0b1015', 0.8);
@@ -229,84 +233,29 @@
       out += '<g transform="' + pivot + '">' + drawPad('rx') + '</g>';
     }
 
-    /* 磁场示意（按 HANDOFF_FIELD_FX_20261211.md 定稿）：
-       每侧 5 个竖长椭圆：内侧边逐级内移 2 mm，外侧边按 1+0.04k+0.01k² 递增；
-       配对模式再画中心 6 根竖直流动线（中段 ±2/±6/±10 mm，端点外张到 WcoilIn/2），
-       单侧模式只画椭圆，不画中心线。 */
+    // 以一个瞬时相位示意方向，内侧同向、外侧回流。尺寸标记仍用圆点。
     if (window.WPT_FIELD !== false) {
-      var _fside = d.side || 'both';
-      var _pair = _fside === 'both' || _fside === 'compare';
-      var _light = document.body.dataset.theme === 'light';
-      /* 椭圆环、中心 6 线、箭头、亮点统一用同一个颜色，不再分色 */
-      var _fieldCol = _light ? '#0e7490' : '#22d3ee';
-      var _centerZm = _pair ? 0 : (_fside === 'rx' ? zRx : zTx);
-      var _cy = Y(_centerZm);
-      var _cx0 = X(0);
-      var _loops = [], _k, _sgn;
-      for (_k = 0; _k < 5; _k++) {
-        var _inner = Math.max(1, _fieldRIn - _k * 2);
-        var _outer = _fieldROut * (1 + 0.04 * _k + 0.01 * _k * _k);
-        var _rx = Math.max(1, (_outer - _inner) / 2);
-        var _cx = (_outer + _inner) / 2;
-        var _ry = _fieldHalfH * (1 + 0.045 * _k);
-        _loops.push({ rx: _rx, cx: _cx, ry: _ry, k: _k });
-      }
-      for (_sgn = -1; _sgn <= 1; _sgn += 2) {
-        for (_k = 0; _k < 5; _k++) {
-          var _L = _loops[_k];
-          out += '<ellipse class="fieldline' + (_sgn < 0 ? ' rev' : '') + '" cx="' +
-            (_cx0 + _sgn * _L.cx * sc).toFixed(1) + '" cy="' + _cy.toFixed(1) +
-            '" rx="' + (_L.rx * sc).toFixed(1) + '" ry="' + (_L.ry * sc).toFixed(1) +
-            '" fill="none" stroke="' + _fieldCol + '" stroke-width="1.2" stroke-dasharray="6 9" opacity="0.5"/>';
-        }
-      }
-      /* 单侧 TX/RX 与双侧 TX+RX 都画中心 6 线；单侧以本侧板中心为基准。 */
-      {
-        var _waist = 4;                       /* 正式值：中段等间距 4 mm */
-        var _end = Math.max(6, WcoilIn / 2);  /* 正式值：端点外张到线圈内缘 */
-        var _xs = _end * 0.65;
-        var _m1 = 0.5 * _waist, _m2 = 1.5 * _waist, _m3 = 2.5 * _waist;
-        var _specs = [
-          { x: -_end, arc: true, sag: _end - _m3 },
-          { x: -_xs, arc: true, sag: _xs - _m2 },
-          { x: -_m1, arc: false },
-          { x: _m1, arc: false },
-          { x: _xs, arc: true, sag: _xs - _m2 },
-          { x: _end, arc: true, sag: _end - _m3 }
-        ];
-        var _ryMax = pair ? (gap / 2 + Math.min(maxStack, 8) * 0.4) : (stack * 0.9 + 1);
-        for (var _i = 0; _i < _specs.length; _i++) {
-          var _sp = _specs[_i];
-          var _ctrl = _sp.arc ? _sp.x - 2 * (_sp.x < 0 ? -1 : 1) * _sp.sag : _sp.x;
-          var _pts = [];
-          var _ptAt = function (t) {
-            var z = _centerZm + (-_ryMax + 2 * _ryMax * t);
-            var x = _sp.arc
-              ? _sp.x * (1 - t) * (1 - t) + _ctrl * 2 * (1 - t) * t + _sp.x * t * t
-              : _sp.x;
-            return [x, z];
-          };
-          for (var _q = 0; _q <= 60; _q++) {
-            var _p = _ptAt(_q / 60);
-            _pts.push((_q ? 'L' : 'M') + X(_p[0]).toFixed(1) + ' ' + Y(_p[1]).toFixed(1));
-          }
-          var _top = _ptAt(1), _prev = _ptAt(0.96);
-          var _dx = X(_top[0]) - X(_prev[0]);
-          var _dy = Y(_top[1]) - Y(_prev[1]);
-          var _deg = (Math.atan2(_dy, _dx) + Math.PI / 2) * 180 / Math.PI;
-          out += '<path id="cf' + _i + '" class="cfline" fill="none" d="' + _pts.join(' ') +
-            '" stroke="' + _fieldCol + '"/>';
-          /* 方向标记统一为小圆点（不再用三角箭头） */
-          out += '<circle class="cfdot" cx="' + X(_top[0]).toFixed(1) + '" cy="' + Y(_top[1]).toFixed(1) +
-            '" r="2.2" fill="' + _fieldCol + '"/>';
-          for (var _m = 0; _m < 5; _m++) {
-            var _begin = _m === 4 ? '0s' : (-0.72 * (_m + 1)).toFixed(2) + 's';
-            out += '<circle class="cfdot" r="1.8" fill="' + _fieldCol + '">' +
-              '<animateMotion dur="3.6s" begin="' + _begin + '" repeatCount="indefinite">' +
-              '<mpath href="#cf' + _i + '"/></animateMotion></circle>';
+      var ink = document.body.dataset.theme === 'light' ? '#007892' : '#3cd8e9';
+      var axis = X(pair ? (d.dx || 0) / 2 : 0), mid = Y(0);
+      out += '<g class="sectionFlux" aria-label="磁场方向示意，非求解场值">';
+      for (var sign = -1; sign <= 1; sign += 2) {
+        for (var k = 0; k < loopCount; k++) {
+          var loop = loopSize(k), id = 'flux' + (sign < 0 ? 'L' : 'R') + k;
+          var xi = axis + sign * loop.inner * sc, xo = axis + sign * loop.outer * sc;
+          var h = 4 * loop.ry * sc / 3;
+          var path = ['M', xi, mid, 'C', xi, mid-h, xo, mid-h, xo, mid,
+                      'C', xo, mid+h, xi, mid+h, xi, mid, 'Z'].join(' ');
+          out += '<path id="' + id + '" class="fieldline" d="' + path + '" fill="none" stroke="' + ink + '" stroke-width="1.15" opacity="0.74"/>';
+          var duration = 3.6 + 0.48 * k;
+          for (var j = 0; j < 2; j++) {
+            var begin = -duration * (0.11 + 0.5 * j + 0.09 * k);
+            out += '<path class="fluxArrow" d="M-4 -3 L3 0 L-4 3 L-2 0Z" fill="' + ink + '">' +
+              '<animateMotion rotate="auto" dur="' + duration + 's" begin="' + begin + 's" repeatCount="indefinite">' +
+              '<mpath href="#' + id + '"/></animateMotion></path>';
           }
         }
       }
+      out += '</g>';
     }
 
     if (VIEW.dims && pair) {
@@ -558,7 +507,7 @@
         var inH2 = nonRound ? (+d.geomWin || d.ID) : d.ID;
         var Nn = Math.max(1, Math.round(d.N));
         var pitchAvail = nonRound ? Math.min((nonRoundW - inW2) / 2 / Nn, (nonRoundH - inH2) / 2 / Nn) : (d.OD - d.ID) / 2 / Nn;
-        var tightP = (+d.bundleOD > 0 ? +d.bundleOD : Math.max(0.8, pitchAvail * 0.7)) + (+d.turnIns > 0 ? +d.turnIns : 0.2);
+        var tightP = (+d.bundleOD > 0 ? +d.bundleOD : Math.max(0.8, pitchAvail * 0.7)) + (d.turnIns == null ? 0.2 : +d.turnIns);
         var pitchP = Math.max(0.2, Math.min(tightP, Math.max(0.2, pitchAvail)));
         var cwMm = Math.max(0.2, Math.min(+d.bundleOD > 0 ? +d.bundleOD : pitchP * 0.7, pitchP * 0.98));
         var swPx = Math.max(0.5, Math.min(3.2, cwMm * sc));

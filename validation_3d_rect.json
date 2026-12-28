@@ -2,12 +2,13 @@
   "case": "3D Maxwell · 矩形 · TX+RX · 平面螺旋 12 匝矩形绕组 · 85 kHz",
   "side": "both",
   "audit": {
-    "case_id": "3d_rect_104054",
+    "case_id": "3d_rect_103803",
     "base_url": "",
     "artifacts": {},
     "errors": [
       "3D 图像导出需要 AEDT 图形模式；本次已回退到非图形求解，L/M/k 仍有效"
-    ]
+    ],
+    "project_saved": true
   },
   "model_objects": [
     {
@@ -104,7 +105,7 @@
     "max_passes": 4,
     "status": "Normal Completion",
     "converged": true,
-    "elapsed_s": 448.0
+    "elapsed_s": 469.0
   },
   "bmax": {
     "bmax_T": 0.001420011,
@@ -112,10 +113,17 @@
     "tile": "fer_rx",
     "tiles": 2
   },
-  "desktop": "reused",
+  "desktop": "new-nogui",
   "params": {
     "shape": "rect",
+    "freq": 85000.0,
+    "lead_requested_mm": 0.0,
+    "lead_mm": 82.0,
     "geomLout": 400.0,
+    "ferOn": true,
+    "aluOn": true,
+    "timOn": true,
+    "insOn": true,
     "geomWout": 300.0,
     "geomLin": 240.0,
     "geomWin": 160.0,
@@ -159,9 +167,8 @@
   "M": 210.34,
   "k": 0.8742,
   "alu_loss": 0.0,
-  "seconds": 597.8,
+  "seconds": 675.1,
   "note": "3D 矩形平面螺旋模型：TX+RX，12 匝连续圆线（等效铜径 4.00 mm），两端径向引线；L 矩阵 nH→µH；外部引线按 N² 修正；磁板按整块，拼缝未建模。",
-  "code_sha256": "b5cf2872a257705bc15f628e0b98cd157ded2b4773fe8e9893ef68052e87db36",
-  "input_sha256": "d6df0180cc3b9e4278db9eee63075b3904e9e2ee02936f00db1e7f24cba9bbd2",
-  "code_change_note": "V1.4 round 6: circular path refactored for optional TX/RX split RX geometry; circular linked baseline rerun with AEDT on this code hash (L 69.54 / M 49.59 / k 0.7132 unchanged). dd/sq/rect branches only gained an early rx guard (no effect without rx); baseline values retained, AEDT not rerun for this case."
+  "code_sha256": "0f4eb091749509a0fddc2a1bbf7bd65a20fc0b579d6ab6ba9a2bd9951b04f1d7",
+  "input_sha256": "d6df0180cc3b9e4278db9eee63075b3904e9e2ee02936f00db1e7f24cba9bbd2"
 }

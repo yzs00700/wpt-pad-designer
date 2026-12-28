@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""WPT 3D Maxwell 桥接内核（圆形 / DD 双 D）.
+"""WPT 3D Maxwell 桥接内核（圆形、方形、矩形与历史模型）.
 
 真实 3D 几何：实体线圈 + PI 绝缘 + 磁板 + 导热层 + 铝板；
 外部端子 + 矩阵 + 85 kHz 涡流场。
@@ -7,7 +7,7 @@
 注意：
   * 已支持 circ、dd（DD/DDQ）与 BP 矩形；DDQ 走独立模块
     wpt_bridge_3d_ddq.py，不能把 2D 结果冒充 3D。
-  * 线圈为“等效 N 匝实体绕组”，不是逐匝螺旋。
+  * 单线圈采用连续螺旋，矩形/方形使用超椭圆近似。
   * 外部引线会引入电感，返回 raw 与近似修正后的 coil 值。
 """
 import math
@@ -132,7 +132,7 @@ def _solve_quality(m, setup_name="Setup1", max_passes=4):
         st = str(status or "").lower()
         converged = None
         if passes is not None:
-            if "normal" in st or "complet" in st:
+            if st.strip() == "normal completion" and passes > 0:
                 # 未到最大 Passes 才可认定自适应收敛；到上限时 ΔE 未回传，按需复核
                 converged = True if passes < max_passes else None
             elif st:
@@ -376,11 +376,252 @@ def _tile_cut(mdl, plate, xlen, ylen, z0, th, tile, gap):
                 pass
 
 
+def _winding_3d(spec, shape, wire_in, coil_h):
+    """每侧独立计算中心线半轴；引线沿 -Y，故 r_out/r_in 取 Y 半轴。"""
+    n = int(float(spec["N"]))
+    wire = float(wire_in)
+    if not 0.8 <= wire <= 20.0:
+        raise ValueError("3D 等效线径 %g mm 超出模型支持范围 0.8–20 mm" % wire)
+    if n < 1 or n != float(spec["N"]):
+        raise ValueError("3D 匝数必须为正整数")
+    if shape == "circ":
+        lo = wo = float(spec["OD"])
+        li = wi = float(spec["ID"])
+    else:
+        lo, wo, li, wi = (float(spec[k]) for k in ("geomLout", "geomWout", "geomLin", "geomWin"))
+    span = min(lo - li, wo - wi) / 2.0
+    # 连续螺旋的两端位于同一方位，中心线跨 N 个节距。1.02 是建模余量，不是成品匝隙。
+    required = wire + n * wire * 1.02
+    if span + 1e-9 < required:
+        raise ValueError("3D 连续螺旋窗口不足：%d 匝、等效线径 %.4f mm 需 %.4f mm，可用 %.4f mm；未缩小线径" %
+                         (n, wire, required, span))
+    if min(li, wi) < 1.2 * wire - 1e-9:
+        raise ValueError("3D 连续螺旋内窗过小，无法按指定线径建立内端子")
+    def radii(outer, inner):
+        return (outer - wire) / 2.0, (inner + wire) / 2.0
+    ao, ai = radii(lo, li)
+    bo, bi = radii(wo, wi)
+    return dict(shape=shape, od=math.sqrt(lo * wo), id=math.sqrt(li * wi), n=n,
+                geomLout=lo, geomWout=wo, geomLin=li, geomWin=wi,
+                a_out=ao, a_in=ai, r_out=bo, r_in=bi, wire_d=wire,
+                coil_h=coil_h, coil_h3=max(coil_h, wire + 0.2))
+
+
+def _spiral_points(spec, z):
+    """与原方矩形模型使用相同的超椭圆近似；两端落在 -Y 轴。"""
+    turns = spec["n"]
+    steps = max(180, turns * 56)
+    pts = []
+    for i in range(steps + 1):
+        t = i / float(steps)
+        angle = -math.pi / 2 + 2 * math.pi * turns * t
+        x, y = math.cos(angle), math.sin(angle)
+        if spec["shape"] != "circ":
+            x = math.copysign(abs(x) ** 0.38, x)
+            y = math.copysign(abs(y) ** 0.38, y)
+        a = spec["a_out"] - (spec["a_out"] - spec["a_in"]) * t
+        b = spec["r_out"] - (spec["r_out"] - spec["r_in"]) * t
+        pts.append([a * x, b * y, z])
+    pts[0][0] = pts[-1][0] = 0.0
+    return pts
+
+
+def _layer_flags(spec, defaults=None):
+    defaults = defaults or {}
+    return {key: str(spec.get(key, defaults.get(key, True))).lower() not in ("0", "false", "no")
+            for key in ("insOn", "ferOn", "timOn", "aluOn")}
+
+# ---------------------------------------------------------------------------
+# 3D 引线 / 端子可追溯证据（第五阶段 A，独立命名结构，仅新增）
+#
+# 以当前代码为准（文档仅作资料）：
+#   * 请求 lead_mm 是每根外端子沿 -Y 从线圈外缘向外的径向长度；它只是
+#     RB = max(层包络/2 + 10, r_out + lead_mm) 的一个候选。
+#     实际建模外延 = RB - r_out，可被叠层包络放大（请求 0 时也非零）。
+#   * 设计端子平面取 y = -RB（faces 按 center_y ≈ -RB、容差 0.6 mm 过滤）；
+#     另记录实际识别到的 f1/f2 面中心 y，二者分列，不把设计平面当作实测端子。
+#     外端子引线盒从 y=-RB 到 y=-r_out，故“外部端子延伸” = RB - r_out；
+#     引线盒全长 = RB - r_out + wire_d，外延不是引线盒全长。
+#     这个外延只是建模外伸长度，不是实测引线总长（实测总长的定义/组成另需样品证据）。
+#   * 外部引线电感修正现行写法：0.4*(ln(sep/req)+0.25)*lead_len(µH/匝) * N²，
+#     其中 lead_len = max(0, RB - r_out) 以米计（×1e-3）。
+#     隔离存档只证明它随 lead_len 线性、按各侧 N² 缩放，没有物理论证。
+#     故这里只记录方法/适用性未知标志，不把修正当作端子已核准。
+# ---------------------------------------------------------------------------
+
+_LEAD_CORR_METHOD = (
+    "lead_corr = 0.4*(ln(sep/req)+0.25)*lead_len_m * N^2 (uH); "
+    "lead_len_m = max(0, RB - r_out)*1e-3 (metres); sep = max(wire_d, 1.0); "
+    "req = sqrt(3*max(wire_d, 0.8)*coil_h3/pi)")
+_LEAD_CORR_ASSUMPTIONS = [
+    "两条平行直引线（每端子一根）按两线回路电感近似，未做端子端口/闭合回路建模",
+    "引线电感按 N^2 缩放，仓库内无物理论证，未由独立求解或实测验证",
+    "lead_mm 是请求的外伸长度，不是实测引线总长；实测总长另需样品证据",
+    "实际建模外延 = RB - r_out（米制 lead_len = 该值*1e-3），可被叠层包络放大，不等于请求 lead_mm",
+    "外延 RB - r_out 不是引线盒全长（盒长 = RB - r_out + wire_d）",
+    "设计端子平面 y = -RB 与建模识别到的 f1/f2 面中心 y 分列，均未与实物端子位置核对",
+]
+
+
+def _lead_corr_per_turn(wire_d, coil_h3, r_out, rb):
+    """现行外部引线电感修正（µH / 匝）。仅复用原公式，不改数值。"""
+    sep = max(wire_d, 1.0)
+    req = math.sqrt(3.0 * max(wire_d, 0.8) * coil_h3 / math.pi)
+    lead_len = max(0.0, rb - r_out) * 1e-3
+    return 0.4 * (math.log(sep / req) + 0.25) * lead_len
+
+
+def _terminal_evidence(*, side, rx_split, tx, rx, l1=None, l2=None, mm_signed=None,
+                       lead_L=None, rx_lead_L=None,
+                       tx_face_centers=None, rx_face_centers=None):
+    """独立命名的引线/端子证据结构（只新增，不改旧 L/L2/M/k 字段含义）。
+
+    tx/rx 是 _winding_3d 的 spec 加 'lead'（请求值）与 'rb'（共享 RB）。
+    只把真实提取到的矩阵项写入 raw_matrix；缺项一律 null，绝不把均值当逐侧值。
+    非有限（NaN/Inf）的矩阵项按缺项处理（记 null 并标 missing），保留 M=0 与符号。
+    tx_face_centers/rx_face_centers 是实际识别到的 f1/f2 面中心 y（来自 faces）。
+    """
+    def _finite(v):
+        if v is None:
+            return None
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return None
+        return f if math.isfinite(f) else None
+
+    l1 = _finite(l1)
+    l2 = _finite(l2)
+    mm_signed = _finite(mm_signed)
+    lead_L = _finite(lead_L)
+    rx_lead_L = _finite(rx_lead_L)
+
+    side = str(side or "both").lower()
+    active_tx = side in ("tx", "both")
+    active_rx = side in ("rx", "both")
+    if side == "both":
+        topology = "split_independent_both" if rx_split else "linked_same_spec"
+    elif side == "rx":
+        topology = "split_independent_rx_only" if rx_split else "single_rx"
+    else:
+        topology = "single_tx"
+
+    def _blank():
+        return {"active": False, "n_turns": None, "n2_factor": None,
+                "wire_d_mm": None, "coil_h3_mm": None,
+                "requested_lead_mm": None, "modeled_lead_mm": None,
+                "modeled_lead_source": None, "terminal_plane_y_mm": None,
+                "terminal_plane_kind": None,
+                "face_center_y_mm": None, "face_center_y_present": False,
+                "coil_outer_edge_y_mm": None, "envelope_expanded": None,
+                "lead_L_per_turn_uH": None, "lead_correction_uH": None,
+                "raw_self_uH": None}
+
+    def _face_y(vals):
+        out = []
+        for v in (vals or []):
+            f = _finite(v)
+            if f is not None:
+                out.append(round(f, 3))
+        return out or None
+
+    def _side(spec, active, lead_l, ldiag, face_centers=None):
+        if not active:
+            return _blank()
+        n = int(spec["n"])
+        req = float(spec.get("lead") or 0.0)
+        rb = float(spec.get("rb") or 0.0)
+        r_out = float(spec["r_out"])
+        modeled = max(0.0, rb - r_out)
+        corr = None if lead_l is None else n * n * float(lead_l)
+        return {
+            "active": True,
+            "n_turns": n,
+            "n2_factor": n * n,
+            "wire_d_mm": round(float(spec["wire_d"]), 4),
+            "coil_h3_mm": round(float(spec["coil_h3"]), 3),
+            "requested_lead_mm": round(req, 1),
+            "modeled_lead_mm": round(modeled, 1),
+            "modeled_lead_source": "RB - r_out",
+            "terminal_plane_y_mm": round(-rb, 2),
+            "terminal_plane_kind": "design (y=-RB); not a measured terminal",
+            "face_center_y_mm": _face_y(face_centers),
+            "face_center_y_present": bool(_face_y(face_centers)),
+            "coil_outer_edge_y_mm": round(-r_out, 2),
+            "envelope_expanded": bool(modeled > req + 0.05),
+            "lead_L_per_turn_uH": None if lead_l is None else round(float(lead_l), 4),
+            "lead_correction_uH": None if corr is None else round(corr, 2),
+            "raw_self_uH": None if ldiag is None else round(float(ldiag), 4),
+        }
+
+    tx_row = _side(tx, active_tx, lead_L, l1, tx_face_centers)
+    rx_row = _side(rx, active_rx, rx_lead_L, l2, rx_face_centers)
+
+    missing = []
+    if active_tx and l1 is None:
+        missing.append("L1_raw")
+    if active_rx and l2 is None:
+        missing.append("L2_raw")
+    if side == "both" and mm_signed is None:
+        missing.append("M_signed")
+
+    same_spec = bool(side == "both" and not rx_split)
+    independent = bool(rx_split and side == "both")
+    mean_l = None
+    if same_spec and l1 is not None and l2 is not None:
+        mean_l = round((float(l1) + float(l2)) / 2.0, 4)
+
+    boundary = {
+        "linked_same_spec": "同规格联动：TX/RX 同几何；旧 L_raw 为 (L1+L2)/2 的同规格均值、旧 k_raw=M_raw/L_mean（非 √(L1·L2)），不是独立 RX 证据；不把均值复制为缺项。",
+        "split_independent_both": "独立两侧：L1=TX 自感、L2=RX 自感、M_signed=矩阵互感；k=M/sqrt(L1*L2)。",
+        "split_independent_rx_only": "RX 单侧（独立几何）：仅 RX 矩阵项，TX 无项记 null，不虚构 TX。",
+        "single_rx": "RX 单侧（同规格几何）：仅 RX 矩阵项，TX 无项记 null，不虚构 TX。",
+        "single_tx": "TX 单侧：仅 TX 矩阵项，RX 无项记 null，不虚构 RX。",
+    }[topology]
+
+    return {
+        "schema": "wpt.terminal_evidence.v1",
+        "topology": topology,
+        "side": side,
+        "rx_split": bool(rx_split),
+        "same_spec_linked": same_spec,
+        "independent_sides": independent,
+        "single_side": side in ("tx", "rx"),
+        "raw_matrix": {
+            "L1_uH": None if l1 is None else round(float(l1), 4),
+            "L2_uH": None if l2 is None else round(float(l2), 4),
+            "M_signed_uH": None if mm_signed is None else round(float(mm_signed), 4),
+            "M_abs_uH": None if mm_signed is None else round(abs(float(mm_signed)), 4),
+        },
+        "mean_L_raw_uH": mean_l,
+        "sides": {"tx": tx_row, "rx": rx_row},
+        "raw_matrix_complete": not missing,
+        "all_sides_raw_present": bool(l1 is not None and l2 is not None),
+        "missing_raw": missing,
+        "boundary": boundary,
+        "method": _LEAD_CORR_METHOD,
+        "assumptions": list(_LEAD_CORR_ASSUMPTIONS),
+        "m_sign_basis": "solver Lmatrix.L(W_tx,W_rx) 实部，符号约定未独立核对",
+        "applicability_unknown": True,
+        "terminal_verified": False,
+        "terminal_verification": "NOT_VERIFIED",
+        "note": "只记录模型实际几何与矩阵原始项；本轮未做端子实测。缺任何原始证据不得据此宣称端子已核准。",
+    }
+
+
+
+
 def build_and_solve_3d(q):
     t0 = time.time()
-    shape = str(q.get("shape", "circ"))
-    if isinstance(q.get("rx"), dict) and shape != "circ":
-        raise ValueError("3D 分侧 RX 目前仅支持圆形线圈（TX 必须为 circ）；方形/矩形/DD 请保持 TX/RX 同几何")
+    from wpt_structure import structure_shape
+    shape = structure_shape(q) or str(q.get("shape", "circ"))
+    RX_SPEC = q.get("rx")
+    RX_SPLIT = RX_SPEC is not None
+    if RX_SPLIT:
+        from wpt_contract import validate_3d_payload
+        errors = validate_3d_payload(q)
+        if errors:
+            raise ValueError("; ".join(errors))
     if shape == "dd":
         _ddt = str(q.get("ddType") or "").lower()
         if _ddt == "bp":
@@ -389,9 +630,9 @@ def build_and_solve_3d(q):
             from wpt_bridge_3d_ddq import build_and_solve_ddq_3d
             return build_and_solve_ddq_3d(q)
         return build_and_solve_dd_3d(q)
-    if shape in ("sq", "rect"):
-        return build_and_solve_rect_3d(q)
-    if shape != "circ":
+    if shape in ("sq", "rect") and not RX_SPLIT:
+        return build_and_solve_rect_3d(dict(q, shape=shape))
+    if shape not in ("circ", "sq", "rect"):
         raise ValueError("3D Maxwell 支持圆形、方形、矩形、DD、DDQ 与 BP；其他结构暂无 3D 模型")
 
     SIDE = str(q.get("side", "both") or "both").lower()
@@ -401,9 +642,8 @@ def build_and_solve_3d(q):
         SIDE = "both"
     PAIR = SIDE == "both"
 
-    OD = float(q["OD"])
-    ID = float(q.get("ID") or OD * 0.48)
-    N = int(round(float(q.get("N", 12))))
+    TX = _winding_3d(q, shape, q.get("copperEqD") or q.get("bundleOD") or 4.0, float(q.get("coilH", 4)))
+    OD, ID, N = TX["od"], TX["id"], TX["n"]
     GAP = float(q.get("gap", 30))
     FREQ = float(q.get("freq", 85000))
     TF = float(q.get("tf", 3))
@@ -414,12 +654,9 @@ def build_and_solve_3d(q):
     DALUL = float(q.get("DaluL") or DALU)
     TIMD = max(2.0, float(q.get("timD") or DALU))
     TIMDL = max(2.0, float(q.get("timL") or TIMD))
-    FER_SHAPE = str(q.get("ferShape", "round")).lower()
+    FER_SHAPE = str(q.get("ferShape") or ("round" if shape == "circ" else "square")).lower()
     FER_MODE = str(q.get("ferMode", "tiled")).lower()
-    FER_ON = str(q.get("ferOn", "1")).lower() not in ("0", "false", "no")
-    ALU_ON = str(q.get("aluOn", "1")).lower() not in ("0", "false", "no")
-    TIM_ON = str(q.get("timOn", "1")).lower() not in ("0", "false", "no")
-    INS_ON = str(q.get("insOn", "1")).lower() not in ("0", "false", "no")
+    TX.update(_layer_flags(q), fer_mode=FER_MODE)
     REGION_ACC = str(q.get("regionMode") or "fast").lower() in ("accurate", "precision", "precise")
     FER_R = float(q.get("ferR") or 0.0)
     LEAD = float(q.get("lead_mm") or 0.0)
@@ -428,12 +665,6 @@ def build_and_solve_3d(q):
     FER_MU = float(q.get("ferMu", 3300))
     ALU_SIG = float(q.get("aluSig", 3.55e7))
     COIL_H = float(q.get("coilH", 4))
-    RMEAN = (OD + ID) / 4.0
-
-    RX_SPEC = q.get("rx") if isinstance(q.get("rx"), dict) else None
-    RX_SPLIT = bool(RX_SPEC)
-    if RX_SPLIT and str(RX_SPEC.get("shape") or "circ").lower() != "circ":
-        raise ValueError("3D 分侧 RX 目前仅支持圆形线圈；RX 为方/矩形时请先改为圆形，或保持 TX/RX 同几何")
 
     def _rxv(key, fallback):
         if not RX_SPLIT:
@@ -444,30 +675,17 @@ def build_and_solve_3d(q):
     def _fer_label(v):
         return "".join(ch if ch.isalnum() else "_" for ch in str(v or "").strip()).strip("_")
 
-    def _side_geom(od, id_, n, coil_h, wire_in):
-        # 真实平面螺旋绕组：等效铜线直径，按实际节距限制避免匝间穿模
-        wire_d = max(0.8, min(20.0, float(wire_in or 4.0)))
-        r_out = max(wire_d, od / 2.0 - wire_d / 2.0)
-        r_in = max(wire_d * 1.1, id_ / 2.0 + wire_d / 2.0)
-        pitch = (r_out - r_in) / max(n, 1)
-        if pitch < wire_d * 1.02:
-            wire_d = max(0.8, pitch * 0.94)
-            r_out = max(wire_d, od / 2.0 - wire_d / 2.0)
-            r_in = min(max(wire_d * 1.1, id_ / 2.0 + wire_d / 2.0), r_out - wire_d * 1.1)
-        # 圆线直径可能大于线圈标称高度：3D 绕组高度取两者较大值，保证线体不穿入 PI 层
-        coil_h3 = max(coil_h, wire_d + 0.2)
-        return {"od": od, "id": id_, "n": n, "wire_d": wire_d, "r_out": r_out,
-                "r_in": r_in, "pitch": pitch, "coil_h": coil_h, "coil_h3": coil_h3}
-
-    TX = _side_geom(OD, ID, N, COIL_H, q.get("copperEqD") or q.get("bundleOD") or 4.0)
     TX.update(tf=TF, ta=TA, dfer=DFER, dalu=DALU, dferl=DFERL, dalul=DALUL,
               timd=TIMD, timdl=TIMDL, fer_shape=FER_SHAPE, fer_mu=FER_MU,
               fer_label=_fer_label(q.get("ferName")), tile=q.get("tile"),
               gap_tile=q.get("gapTile"), fer_r=FER_R, ins=INS, tim=TIM, lead=LEAD)
     if RX_SPLIT:
-        RX_OD = float(_rxv("OD", OD))
-        RX_ID = float(RX_SPEC.get("ID") or RX_OD * 0.48)
-        RX_N = int(round(float(_rxv("N", N))))
+        rx_shape = str(RX_SPEC.get("shape") or "circ").strip().lower()
+        RX_COIL_H = float(_rxv("coilH", COIL_H))
+        RX_WIRE_IN = _rxv("copperEqD", None) or _rxv("bundleOD", None) or q.get("copperEqD") or q.get("bundleOD") or 4.0
+        RX = _winding_3d(RX_SPEC, rx_shape, RX_WIRE_IN, RX_COIL_H)
+        RX.update(_layer_flags(RX_SPEC, TX), fer_mode=str(_rxv("ferMode", FER_MODE)).lower())
+        RX_OD = RX["od"]
         RX_TF = float(_rxv("tf", TF))
         RX_TA = float(_rxv("ta", TA))
         RX_DFER = float(_rxv("Dfer", RX_OD + 50))
@@ -476,17 +694,14 @@ def build_and_solve_3d(q):
         RX_DALUL = float(_rxv("DaluL", RX_DALU))
         RX_TIMD = max(2.0, float(_rxv("timD", RX_DALU)))
         RX_TIMDL = max(2.0, float(_rxv("timL", RX_TIMD)))
-        RX_FER_SHAPE = str(_rxv("ferShape", "round")).lower()
+        RX_FER_SHAPE = str(_rxv("ferShape", "round" if rx_shape == "circ" else "square")).lower()
         RX_FER_MU = float(_rxv("ferMu", FER_MU))
         RX_ALU_SIG = float(_rxv("aluSig", ALU_SIG))
         RX_FER_LABEL = _fer_label(_rxv("ferName", q.get("ferName") or ""))
-        RX_COIL_H = float(_rxv("coilH", COIL_H))
-        RX_WIRE_IN = _rxv("copperEqD", None) or _rxv("bundleOD", None) or q.get("copperEqD") or q.get("bundleOD") or 4.0
         RX_LEAD = float(_rxv("lead_mm", LEAD))
         RX_INS = float(_rxv("ins", INS))
         RX_TIM = float(_rxv("tim", TIM))
         RX_FER_R = float(_rxv("ferR", FER_R))
-        RX = _side_geom(RX_OD, RX_ID, RX_N, RX_COIL_H, RX_WIRE_IN)
         RX.update(tf=RX_TF, ta=RX_TA, dfer=RX_DFER, dalu=RX_DALU, dferl=RX_DFERL, dalul=RX_DALUL,
                   timd=RX_TIMD, timdl=RX_TIMDL, fer_shape=RX_FER_SHAPE, fer_mu=RX_FER_MU,
                   alu_sig=RX_ALU_SIG, fer_label=RX_FER_LABEL, tile=_rxv("tile", q.get("tile")),
@@ -497,16 +712,12 @@ def build_and_solve_3d(q):
 
     # 引线/求解域包络：只计入实际安装的层，避免未安装的磁板/铝板把模型撑大
     def _lat_ref_of(s):
-        lat = s["od"] / 2.0
-        if INS_ON:
-            lat = max(lat, s["dferl"] / 2.0)
-        if FER_ON:
-            lat = max(lat, s["dferl"] / 2.0)
-        if TIM_ON:
-            lat = max(lat, s["timd"] / 2.0)
-        if ALU_ON:
-            lat = max(lat, s["dalul"] / 2.0)
-        return lat
+        lat = max(s["geomLout"], s["geomWout"])
+        for on, width, length in (("insOn", "dfer", "dferl"), ("ferOn", "dfer", "dferl"),
+                                  ("timOn", "timd", "timdl"), ("aluOn", "dalu", "dalul")):
+            if s[on]:
+                lat = max(lat, s[width], s[length] if s["fer_shape"] == "square" else 0)
+        return lat / 2.0
 
     _lat_candidates = []
     if SIDE in ("tx", "both"):
@@ -514,7 +725,6 @@ def build_and_solve_3d(q):
     if SIDE in ("rx", "both"):
         _lat_candidates += [_lat_ref_of(RX) + 10.0, RX["r_out"] + RX["lead"]]
     RB = max(_lat_candidates)
-    _lat_ref = _lat_ref_of(TX)
     Z_RX = (GAP + TX["coil_h3"]) if PAIR else 0.0
 
     tag = time.strftime("%H%M%S")
@@ -527,16 +737,14 @@ def build_and_solve_3d(q):
                          solution_type="EddyCurrent", project=proj, design="ui3d")
 
     try:
-        m = make(export_images)
-        desktop = "new-gui" if export_images else "reused"
+        m = make(True)
+        desktop = "new-gui" if export_images else "new-nogui"
     except Exception:
-        try:
-            m = make(True)
-            desktop = "new"
-        except Exception:
-            export_images = False
-            m = make(True, gui=False)
-            desktop = "new-nogui"
+        if not export_images:
+            raise
+        export_images = False
+        m = make(True, gui=False)
+        desktop = "new-nogui"
     mdl = m.modeler
     mdl.model_units = "mm"
 
@@ -590,70 +798,35 @@ def build_and_solve_3d(q):
             return mdl.create_cylinder(orientation="Z", origin=[0, 0, z0], radius=r,
                                         height=h, name=name, material=material)
 
-        def plate(name, xlen, ylen, z0, h, material):
-            return mdl.create_box(origin=[-xlen / 2.0, -ylen / 2.0, z0],
-                                  sizes=[xlen, ylen, h], name=name, material=material)
+        def stack(tag, spec, start, direction, ferrite, aluminium):
+            z = start
+            alu = None
+            for key, height, width, length, material in (
+                ("pi", "ins", "dfer", "dferl", pi_name), ("fer", "tf", "dfer", "dferl", ferrite),
+                ("tim", "tim", "timd", "timdl", tim_name), ("alu", "ta", "dalu", "dalul", aluminium)
+            ):
+                if not spec[("ins" if key == "pi" else key) + "On"]:
+                    continue
+                name = key + "_" + tag
+                h = spec[height]
+                z0 = z if direction > 0 else z - h
+                if spec["fer_shape"] == "square":
+                    body = _rounded_plate(mdl, name, spec[length], spec[width], z0, h, material, spec["fer_r"])
+                    if key == "fer" and spec["fer_mode"] == "tiled":
+                        _tile_cut(mdl, body, spec[length], spec[width], z0, h, spec["tile"], spec["gap_tile"])
+                else:
+                    body = cyl(name, spec[width] / 2, z0, h, material)
+                if key == "alu":
+                    alu = body
+                z += direction * h
+            return alu, abs(z - start)
 
         alu_tx = alu_rx = None
-        # TX 背面叠层：按安装开关逐层构建（PI / 磁板 / TIM / 铝板），z 链只在层存在时推进
+        _below_tx = _below_rx = 0.0
         if SIDE in ("tx", "both"):
-            sq = TX["fer_shape"] == "square"
-            z = 0.0
-            if INS_ON:
-                if sq:
-                    _rounded_plate(mdl, "pi_tx", TX["dferl"], TX["dfer"], z - TX["ins"], TX["ins"], pi_name, TX["fer_r"])
-                else:
-                    cyl("pi_tx", TX["dfer"] / 2, z - TX["ins"], TX["ins"], pi_name)
-                z -= TX["ins"]
-            if FER_ON:
-                if sq:
-                    _fer_tx = _rounded_plate(mdl, "fer_tx", TX["dferl"], TX["dfer"], z - TX["tf"], TX["tf"], fer_name, TX["fer_r"])
-                    _tile_cut(mdl, _fer_tx, TX["dferl"], TX["dfer"], z - TX["tf"], TX["tf"], TX["tile"], TX["gap_tile"])
-                else:
-                    cyl("fer_tx", TX["dfer"] / 2, z - TX["tf"], TX["tf"], fer_name)
-                z -= TX["tf"]
-            if TIM_ON:
-                if sq:
-                    _rounded_plate(mdl, "tim_tx", TX["timdl"], TX["timd"], z - TX["tim"], TX["tim"], tim_name, TX["fer_r"])
-                else:
-                    cyl("tim_tx", TX["timd"] / 2, z - TX["tim"], TX["tim"], tim_name)
-                z -= TX["tim"]
-            if ALU_ON:
-                if sq:
-                    alu_tx = _rounded_plate(mdl, "alu_tx", TX["dalul"], TX["dalu"], z - TX["ta"], TX["ta"], alu_name, TX["fer_r"])
-                else:
-                    alu_tx = cyl("alu_tx", TX["dalu"] / 2, z - TX["ta"], TX["ta"], alu_name)
-                z -= TX["ta"]
-        # RX mirrored above gap（留 0.05 mm 间隙，避免与线圈顶面重合被判相交）
+            alu_tx, _below_tx = stack("tx", TX, 0.0, -1, fer_name, alu_name)
         if SIDE in ("rx", "both"):
-            sq = RX["fer_shape"] == "square"
-            zpi = (Z_RX + RX["coil_h3"] + 0.05) if PAIR else (RX["coil_h3"] + 0.05)
-            z = zpi
-            if INS_ON:
-                if sq:
-                    _rounded_plate(mdl, "pi_rx", RX["dferl"], RX["dfer"], z, RX["ins"], pi_name, RX["fer_r"])
-                else:
-                    cyl("pi_rx", RX["dfer"] / 2, z, RX["ins"], pi_name)
-                z += RX["ins"]
-            if FER_ON:
-                if sq:
-                    _fer_rx = _rounded_plate(mdl, "fer_rx", RX["dferl"], RX["dfer"], z, RX["tf"], rx_fer_name, RX["fer_r"])
-                    _tile_cut(mdl, _fer_rx, RX["dferl"], RX["dfer"], z, RX["tf"], RX["tile"], RX["gap_tile"])
-                else:
-                    cyl("fer_rx", RX["dfer"] / 2, z, RX["tf"], rx_fer_name)
-                z += RX["tf"]
-            if TIM_ON:
-                if sq:
-                    _rounded_plate(mdl, "tim_rx", RX["timdl"], RX["timd"], z, RX["tim"], tim_name, RX["fer_r"])
-                else:
-                    cyl("tim_rx", RX["timd"] / 2, z, RX["tim"], tim_name)
-                z += RX["tim"]
-            if ALU_ON:
-                if sq:
-                    alu_rx = _rounded_plate(mdl, "alu_rx", RX["dalul"], RX["dalu"], z, RX["ta"], rx_alu_name, RX["fer_r"])
-                else:
-                    alu_rx = cyl("alu_rx", RX["dalu"] / 2, z, RX["ta"], rx_alu_name)
-                z += RX["ta"]
+            alu_rx, _below_rx = stack("rx", RX, Z_RX + RX["coil_h3"] + 0.05, 1, rx_fer_name, rx_alu_name)
 
         # 视觉区分：绝缘层淡蓝、TIM 淡黄（材质已独立，再用颜色强化，不影响求解）
         for _nm, _rgb in (("pi_tx", (120, 175, 235)), ("pi_rx", (120, 175, 235)),
@@ -667,17 +840,9 @@ def build_and_solve_3d(q):
         def make_coil(tagc, spec, z, up=True):
             """连续平面螺旋（外→内），圆截面铜线；两端径向引线做端子。
             TX 的内端子从上方越过线圈，RX 从下方（气隙侧）绕出，避免穿 PI/磁板。"""
-            turns = max(1, spec["n"])
             r_out, r_in = spec["r_out"], spec["r_in"]
             wire_d, coil_h3 = spec["wire_d"], spec["coil_h3"]
-            steps = max(180, int(turns * 56))
-            a0 = -math.pi / 2.0
-            pts = []
-            for i in range(steps + 1):
-                t = i / float(steps)
-                ang = a0 + 2.0 * math.pi * turns * t
-                r = r_out - (r_out - r_in) * t
-                pts.append([r * math.cos(ang), r * math.sin(ang), z])
+            pts = _spiral_points(spec, z)
             arc = mdl.create_polyline(pts, xsection_type="Circle",
                                       xsection_width="%gmm" % wire_d,
                                       xsection_num_seg=8, name=tagc + "_spiral",
@@ -744,22 +909,15 @@ def build_and_solve_3d(q):
             matrix_name="Lmatrix"))
 
         try:
-            eddy_targets = []
-            if SIDE in ("tx", "both"):
-                eddy_targets.append("alu_tx")
-            if SIDE in ("rx", "both"):
-                eddy_targets.append("alu_rx")
-            m.eddy_effects_on(assignment=eddy_targets)
+            eddy_targets = [name for name, body in (("alu_tx", alu_tx), ("alu_rx", alu_rx)) if body is not None]
+            if eddy_targets:
+                m.eddy_effects_on(assignment=eddy_targets)
         except Exception:
             pass
 
         # 求解域：横向到引线末端 + 余量；z 按 TX/RX 各自实际叠层高度
         _pad = (max(180.0, 0.90 * RB) if REGION_ACC else max(120.0, 0.80 * RB))
         _reg = RB
-        _below_tx = ((TX["ins"] if INS_ON else 0.0) + (TX["tf"] if FER_ON else 0.0)
-                     + (TX["tim"] if TIM_ON else 0.0) + (TX["ta"] if ALU_ON else 0.0))
-        _below_rx = ((RX["ins"] if INS_ON else 0.0) + (RX["tf"] if FER_ON else 0.0)
-                     + (RX["tim"] if TIM_ON else 0.0) + (RX["ta"] if ALU_ON else 0.0))
         _z0 = -_below_tx - _pad
         if PAIR:
             _z1 = Z_RX + RX["coil_h3"] + _below_rx + _pad
@@ -820,11 +978,8 @@ def build_and_solve_3d(q):
 
         # 外部引线电感修正（两条平行圆线，长度 RB - 各侧 R_OUT）
         def _lead_corr_of(spec):
-            wire_d = spec["wire_d"]
-            sep = max(wire_d, 1.0)
-            req = math.sqrt(3.0 * max(wire_d, 0.8) * spec["coil_h3"] / math.pi)
-            lead_len = max(0.0, RB - spec["r_out"]) * 1e-3
-            return 0.4 * (math.log(sep / req) + 0.25) * lead_len  # µH / turn
+            # 与 _lead_corr_per_turn 同一公式（数值不变），供证据结构共享。
+            return _lead_corr_per_turn(spec["wire_d"], spec["coil_h3"], spec["r_out"], RB)
 
         lead_L = _lead_corr_of(TX)
         lead_corr = N * N * lead_L
@@ -847,10 +1002,22 @@ def build_and_solve_3d(q):
             Lc_rx = (L2 - lead_corr) if L2 else None
             kc = (Mraw / Lc) if (Mraw and Lc) else None
 
+        # 第五阶段 A：独立命名结构记录引线/端子可追溯证据（不改旧字段含义）
+        _tev_tx = dict(TX, lead=LEAD, rb=RB)
+        _tev_rx = dict(RX, lead=(RX_LEAD if RX_SPLIT else LEAD), rb=RB)
+        # 实际识别到的 f1/f2 面中心 y（来自 make_coil 的 faces）；与设计平面 y=-RB 分列。
+        _tx_fy = [cc[1] for _fid, cc, _nn in f1] if SIDE in ("tx", "both") else None
+        _rx_fy = [cc[1] for _fid, cc, _nn in f2] if SIDE in ("rx", "both") else None
+        terminal_evidence = _terminal_evidence(
+            side=SIDE, rx_split=RX_SPLIT, tx=_tev_tx, rx=_tev_rx,
+            l1=L1, l2=L2, mm_signed=(MM if PAIR else None),
+            lead_L=lead_L, rx_lead_L=rx_lead_L,
+            tx_face_centers=_tx_fy, rx_face_centers=_rx_fy)
+
         alu_loss = None
-        if ALU_ON and (alu_tx is not None or alu_rx is not None):
+        if alu_tx is not None or alu_rx is not None:
             try:
-                ctx_alu = "alu_tx" if SIDE in ("tx", "both") else "alu_rx"
+                ctx_alu = "alu_tx" if alu_tx is not None else "alu_rx"
                 ld = m.post.get_solution_data(expressions=["SolidLoss"], report_category="Loss",
                                               context=ctx_alu, setup_sweep_name=sweep)
                 if ld and ld.expressions:
@@ -858,7 +1025,7 @@ def build_and_solve_3d(q):
             except Exception:
                 pass
 
-        case_id = "3d_circ_%s" % tag
+        case_id = "3d_%s_%s" % (shape + ("_" + RX["shape"] if RX_SPLIT else ""), tag)
         active = []
         if o1 is not None:
             active.append(o1.name)
@@ -866,23 +1033,26 @@ def build_and_solve_3d(q):
             active.append(o2.name)
         fer_objs = []
         if SIDE in ("tx", "both"):
-            if FER_ON:
+            if TX["ferOn"]:
                 active.append("fer_tx"); fer_objs.append("fer_tx")
-            if ALU_ON and alu_tx is not None:
+            if alu_tx is not None:
                 active.append("alu_tx")
         if SIDE in ("rx", "both"):
-            if FER_ON:
+            if RX["ferOn"]:
                 active.append("fer_rx"); fer_objs.append("fer_rx")
-            if ALU_ON and alu_rx is not None:
+            if alu_rx is not None:
                 active.append("alu_rx")
         model_objects = _model_manifest(m)
         audit = (_export_3d_audit(m, case_id, active, fer_objs, sweep, FREQ) if export_images else
             {"case_id": case_id, "base_url": "", "artifacts": {},
              "errors": ["3D 图像导出需要 AEDT 图形模式；本次已回退到非图形求解，L/M/k 仍有效"]})
         try:
-            m.save_project()
-        except Exception:
-            pass
+            audit["project_saved"] = bool(m.save_project())
+        except Exception as exc:
+            audit["project_saved"] = False
+            audit.setdefault("errors", []).append(str(exc)[:180])
+        if not audit["project_saved"]:
+            audit.setdefault("errors", []).append("AEDT 工程未确认保存，不能作为完整归档")
         # gRPC 的 field calculator 在 2025 R2 会报 CalcStack；释放桌面后用 IronPython 扫 Bmax
         _bmax_design = m.design_name
         _bmax_proj = getattr(m, "project_file", None) or (proj + ".aedt")
@@ -894,31 +1064,46 @@ def build_and_solve_3d(q):
         bmax = _bmax_ironpython(_bmax_proj, _bmax_design, fer_objs, FREQ)
 
         side_cn = {"tx": "TX 单侧", "rx": "RX 单侧", "both": "TX+RX"}[SIDE]
-        params = {"OD": OD, "ID": ID, "N": N, "gap": GAP, "tf": TF, "ta": TA,
+        params = {"OD": OD, "ID": ID, "N": N, "gap": GAP, "freq": FREQ,
+                  "lead_requested_mm": LEAD, "aluOn": TX["aluOn"], "insOn": TX["insOn"], "timOn": TX["timOn"], "tf": TF, "ta": TA,
                   "Dfer": DFER, "DferL": DFERL, "Dalu": DALU, "DaluL": DALUL, "timD": TIMD, "timL": TIMDL,
-                  "ferShape": FER_SHAPE, "ferMode": FER_MODE, "ferOn": FER_ON, "ferR": FER_R,
+                  "ferShape": FER_SHAPE, "ferMode": FER_MODE, "ferOn": TX["ferOn"], "ferR": FER_R,
                   "ins": INS, "tim": TIM,
                   "ferMu": FER_MU, "aluSig": ALU_SIG, "shape": shape, "side": SIDE,
-                  "wireD": round(TX["wire_d"], 2), "coilH3D": round(TX["coil_h3"], 2), "RB": RB,
+                  "wireD": TX["wire_d"], "coilH3D": round(TX["coil_h3"], 2), "RB": RB,
                   "lead_mm": round(max(0.0, RB - TX["r_out"]), 1), "rxSplit": RX_SPLIT}
         if RX_SPLIT:
             params["rx"] = {
-                "OD": RX["od"], "ID": round(RX["id"], 1), "N": RX["n"], "tf": RX["tf"], "ta": RX["ta"],
+                "OD": RX["od"], "ID": RX["id"], "lead_requested_mm": RX["lead"], "N": RX["n"], "tf": RX["tf"], "ta": RX["ta"],
                 "Dfer": RX["dfer"], "DferL": RX["dferl"], "Dalu": RX["dalu"], "DaluL": RX["dalul"],
                 "timD": RX["timd"], "timL": RX["timdl"], "ferShape": RX["fer_shape"],
                 "ferMu": RX["fer_mu"], "aluSig": RX.get("alu_sig", ALU_SIG),
-                "coilH": RX["coil_h"], "wireD": round(RX["wire_d"], 2),
+                "coilH": RX["coil_h"], "wireD": RX["wire_d"],
                 "coilH3D": round(RX["coil_h3"], 2), "lead_mm": round(max(0.0, RB - RX["r_out"]), 1)}
+        labels = {"circ": "圆形", "sq": "方形", "rect": "矩形"}
+        case_shape, case_turns = labels[shape], str(N)
         if RX_SPLIT:
-            _note = ("3D 圆形平面螺旋模型：%s，TX/RX 分侧独立几何——TX %d 匝（Ø%.1f/Ø%.1f，等效铜径 %.2f mm）→ RX %d 匝（Ø%.1f/Ø%.1f，等效铜径 %.2f mm）；"
-                     "RX 磁板/铝板/叠层按 RX 参数独立建模；L 矩阵按 nH→µH 归一；外部引线按各自 N² 修正；L=TX 自感，L2=RX 自感，k=M/√(L1·L2)。"
-                     % (side_cn, N, OD, ID, TX["wire_d"], RX["n"], RX["od"], RX["id"], RX["wire_d"]))
+            names = []
+            for tagc, spec, dest in (("tx", TX, params), ("rx", RX, params["rx"])):
+                dest.update({k: spec[k] for k in ("shape", "geomLout", "geomWout", "geomLin", "geomWin",
+                                                  "ferOn", "aluOn", "insOn", "timOn")})
+                dest.update(ferMode=spec["fer_mode"], ferR=spec["fer_r"], ins=spec["ins"], tim=spec["tim"])
+                if SIDE in (tagc, "both"):
+                    dims = ("Ø%(geomLout).1f/Ø%(geomLin).1f" if spec["shape"] == "circ" else
+                            "%(geomLout).1f×%(geomWout).1f / %(geomLin).1f×%(geomWin).1f") % spec
+                    names.append("%s %s %d 匝（%s mm，等效铜径 %.2f mm）" %
+                                 (tagc.upper(), labels[spec["shape"]], spec["n"], dims, spec["wire_d"]))
+            case_shape = " / ".join(labels[x["shape"]] for x in ([TX, RX] if PAIR else [RX if SIDE == "rx" else TX]))
+            case_turns = "%d/%d" % (N, RX["n"]) if PAIR else str(RX["n"] if SIDE == "rx" else N)
+            _note = "3D 分侧独立几何：" + " → ".join(names) + "；外部引线按各自 N² 修正。"
+            if PAIR:
+                _note += "L=TX 自感，L2=RX 自感，k=M/√(L1·L2)。"
         else:
             _note = ("3D 圆形平面螺旋模型：%s，%d 匝连续圆线（等效铜径 %.2f mm），两端径向引线；L 矩阵按 nH→µH 归一；外部引线按 N² 修正；磁板按整块%s，拼缝见 2D。"
                      % (side_cn, N, TX["wire_d"], "方板" if FER_SHAPE == "square" else "圆柱"))
         return {
-            "case": "3D Maxwell · 圆形 · %s · 平面螺旋 %s 匝绕组 · %.0f kHz" % (
-                side_cn, ("%d/%d" % (N, RX["n"])) if RX_SPLIT else str(N), FREQ / 1000.0),
+            "case": "3D Maxwell · %s · %s · 平面螺旋 %s 匝绕组 · %.0f kHz" % (
+                case_shape, side_cn, case_turns, FREQ / 1000.0),
             "side": SIDE,
             "audit": audit,
             "model_objects": model_objects,
@@ -940,6 +1125,7 @@ def build_and_solve_3d(q):
             "alu_loss": round(alu_loss, 2) if alu_loss is not None else None,
             "seconds": round(time.time() - t0, 1),
             "note": _note,
+            "terminal_evidence": terminal_evidence,
         }
     finally:
         try:
@@ -954,7 +1140,7 @@ def build_and_solve_3d(q):
 def build_and_solve_rect_3d(q):
     t0 = time.time()
     shape = str(q.get("shape", "rect")).lower()
-    BP = str(q.get("ddType") or "").lower() == "bp"
+    BP = shape == "dd" and str(q.get("ddType") or "").lower() == "bp"
     if shape not in ("sq", "rect", "dd"):
         raise ValueError("rect 3D 只接受 shape='sq'/'rect'（或 dd+bp）")
     if shape == "dd" and not BP:
@@ -985,10 +1171,8 @@ def build_and_solve_rect_3d(q):
     if shape == "sq":
         WOUT = LOUT
         WIN = LIN
-    if LOUT < WOUT:
-        LOUT, WOUT = WOUT, LOUT
-    LIN = min(LIN, LOUT - 4.0)
-    WIN = min(WIN, WOUT - 4.0)
+    if LIN >= LOUT or WIN >= WOUT:
+        raise ValueError("矩形内窗必须小于对应外边长")
     if LIN < 2.0 or WIN < 2.0:
         raise ValueError("矩形内边长必须大于 2 mm")
 
@@ -1018,20 +1202,15 @@ def build_and_solve_rect_3d(q):
     COIL_H = float(q.get("coilH", 4))
     LEAD_R = float(q.get("lead_mm") or 0.0)
 
-    WIRE_D = max(0.8, min(20.0, float(q.get("copperEqD") or q.get("bundleOD") or 4.0)))
-    A_OUT = max(WIRE_D, (LOUT - WIRE_D) / 2.0)
-    B_OUT = max(WIRE_D, (WOUT - WIRE_D) / 2.0)
-    A_IN = max(WIRE_D * 1.1, (LIN + WIRE_D) / 2.0)
-    B_IN = max(WIRE_D * 1.1, (WIN + WIRE_D) / 2.0)
-    pitch = min((A_OUT - A_IN) / max(N, 1), (B_OUT - B_IN) / max(N, 1))
-    if pitch < WIRE_D * 1.02:
-        WIRE_D = max(0.8, pitch * 0.94)
-        A_OUT = max(WIRE_D, (LOUT - WIRE_D) / 2.0)
-        B_OUT = max(WIRE_D, (WOUT - WIRE_D) / 2.0)
-        A_IN = min(max(WIRE_D * 1.1, (LIN + WIRE_D) / 2.0), A_OUT - WIRE_D * 1.1)
-        B_IN = min(max(WIRE_D * 1.1, (WIN + WIRE_D) / 2.0), B_OUT - WIRE_D * 1.1)
-    if A_IN >= A_OUT - WIRE_D or B_IN >= B_OUT - WIRE_D:
-        raise ValueError("矩形绕组窗口/边宽过小，无法建立螺旋绕组")
+    WIRE_D = float(q.get("copperEqD") or q.get("bundleOD") or 4.0)
+    if not BP:
+        winding = _winding_3d(dict(N=N, geomLout=LOUT, geomWout=WOUT, geomLin=LIN, geomWin=WIN),
+                              shape, WIRE_D, COIL_H)
+        A_OUT, A_IN = winding["a_out"], winding["a_in"]
+        B_OUT, B_IN = winding["r_out"], winding["r_in"]
+    else:
+        A_OUT, B_OUT = (LOUT - WIRE_D) / 2, (WOUT - WIRE_D) / 2
+        A_IN, B_IN = (LIN + WIRE_D) / 2, (WIN + WIRE_D) / 2
     COIL_H3 = max(COIL_H, WIRE_D + 0.2)
     rb = max(max(LOUT, WOUT) / 2.0 + 10.0,
              (DFERL / 2.0) if FER_ON else 0.0,
@@ -1043,7 +1222,7 @@ def build_and_solve_rect_3d(q):
     # BP 双极：等节距嵌套双矩形螺旋（反向电流）。节距由成品束径 + 匝间绝缘决定，
     # 中心窗由 2×NT 匝自然得到，不再用固定比例强行拉成方窗（否则长短边节距不同）。
     NT = max(1, int(round(N / 2.0)))
-    BP_TURN = float(q.get("turnIns") or 0.2)
+    BP_TURN = 0.2 if q.get("turnIns") is None else float(q["turnIns"])
     BP_PITCH = max(WIRE_D * 1.02, float(q.get("bundleOD") or WIRE_D) + BP_TURN)
     NT = max(1, min(NT, int(((WOUT - 2.0 * WIRE_D - 2.0) / (2.0 * BP_PITCH) + 1.0) / 2.0)))
     AO_OUT = LOUT / 2.0 - WIRE_D / 2.0
@@ -1068,16 +1247,14 @@ def build_and_solve_rect_3d(q):
                          solution_type="EddyCurrent", project=proj, design="ui3d_rect")
 
     try:
-        m = make(export_images)
-        desktop = "new-gui" if export_images else "reused"
+        m = make(True)
+        desktop = "new-gui" if export_images else "new-nogui"
     except Exception:
-        try:
-            m = make(True)
-            desktop = "new"
-        except Exception:
-            export_images = False
-            m = make(True, gui=False)
-            desktop = "new-nogui"
+        if not export_images:
+            raise
+        export_images = False
+        m = make(True, gui=False)
+        desktop = "new-nogui"
     mdl = m.modeler
     mdl.model_units = "mm"
 
@@ -1442,9 +1619,12 @@ def build_and_solve_rect_3d(q):
             {"case_id": case_id, "base_url": "", "artifacts": {},
              "errors": ["3D 图像导出需要 AEDT 图形模式；本次已回退到非图形求解，L/M/k 仍有效"]})
         try:
-            m.save_project()
-        except Exception:
-            pass
+            audit["project_saved"] = bool(m.save_project())
+        except Exception as exc:
+            audit["project_saved"] = False
+            audit.setdefault("errors", []).append(str(exc)[:180])
+        if not audit["project_saved"]:
+            audit.setdefault("errors", []).append("AEDT 工程未确认保存，不能作为完整归档")
         _bmax_design = m.design_name
         _bmax_proj = getattr(m, "project_file", None) or (proj + ".aedt")
         try:
@@ -1466,13 +1646,15 @@ def build_and_solve_rect_3d(q):
             "solve_quality": quality,
             "bmax": bmax,
             "desktop": desktop,
-            "params": {"shape": shape, "geomLout": LOUT, "geomWout": WOUT,
+            "params": {"shape": shape, "freq": FREQ, "lead_requested_mm": LEAD_R,
+                       "lead_mm": round(rb - B_OUT, 1), "geomLout": LOUT,
+                       "ferOn": FER_ON, "aluOn": ALU_ON, "timOn": TIM_ON, "insOn": INS_ON, "geomWout": WOUT,
                        "geomLin": LIN, "geomWin": WIN, "N": N, "gap": GAP,
                        "tf": TF, "ta": TA, "Dfer": DFER, "DferL": DFERL,
                        "Dalu": DALU, "DaluL": DALUL, "timD": TIMD, "timL": TIMDL, "ferShape": FER_SHAPE, "ferMode": FER_MODE, "ferR": FER_R,
                        "ins": INS, "tim": TIM,
                        "ferMu": FER_MU, "aluSig": ALU_SIG, "coilH": COIL_H,
-                       "RB": rb, "wireD": round(WIRE_D, 2), "side": SIDE,
+                       "RB": rb, "wireD": WIRE_D, "side": SIDE,
                        "bp": BP, "turnsPerCoil": NT if BP else None,
                        "bpPitch": round(BP_PITCH, 3) if BP else None,
                        "bpCenterL": round(BP_HOLE_L, 2) if BP else None,
@@ -1554,6 +1736,42 @@ def _rrect_loop(cx, cy, w, d, r, gy, side):
     return _dedupe(p)
 
 
+def _dd_profile_quality(quality, project, design, setups, started_ns, limit):
+    """Only the fresh, single-setup DD job's solver footnote can confirm convergence."""
+    import hashlib
+    from pathlib import Path
+    result = dict(quality, max_passes=limit, converged=None, convergence_source="unverified")
+    try:
+        if design != "ui3d_dd" or list(setups) != ["Setup1"]:
+            return result
+        folder = Path(project).with_suffix(".aedtresults") / (design + ".results")
+        files = list(folder.glob("*.profile"))
+        if len(files) != 1 or files[0].stat().st_mtime_ns < started_ns:
+            return result
+        path = files[0]
+        data = path.read_bytes()
+        body = data.decode("utf8", errors="replace").replace("\\'", "'")
+        passes = [int(n) for n in re.findall(r"(?m)^\s*Name='Pass (\d+)'\s*$", body)]
+        count = quality.get("passes")
+        if (type(count) is not int or not 0 < count <= limit or
+                passes != list(range(1, count + 1)) or not body.rstrip().endswith("$end 'Profile'")):
+            return result
+        notes = [s.strip() for s in body.splitlines() if s.strip().startswith("ProfileFootnote(")]
+        stops = [s for s in notes if "'Stop Time'" in s]
+        flags = [s for s in notes if "'Adaptive Passes " in s]
+        if len(stops) != 1 or len(flags) != 1:
+            return result
+        yes = "'Adaptive Passes converged'" in flags[0]
+        no = "'Adaptive Passes did not converge'" in flags[0]
+        if yes == no or quality.get("status") != "Normal Completion" or "'Status', 'Normal Completion'" not in stops[0]:
+            return result
+        result.update(converged=yes, convergence_source="Maxwell profile",
+                      profile_sha256=hashlib.sha256(data).hexdigest(), profile_file=path.name)
+    except (OSError, TypeError, ValueError) as exc:
+        result["profile_error"] = type(exc).__name__
+    return result
+
+
 def build_and_solve_dd_3d(q):
     t0 = time.time()
     dd_type = str(q.get("ddType", "dd")).lower()
@@ -1622,6 +1840,10 @@ def build_and_solve_dd_3d(q):
 
     tag = time.strftime("%H%M%S")
     proj = os.path.join(OUT, "ui3d_dd_%s" % tag)
+    if os.path.exists(proj + ".aedt") or os.path.exists(proj + ".aedtresults"):
+        import uuid
+        tag += "_" + uuid.uuid4().hex[:10]
+        proj = os.path.join(OUT, "ui3d_dd_%s" % tag)
     export_images = str(q.get("exportImages", "1")).lower() not in ("0", "false", "no")
 
     def make(new, gui=True):
@@ -1629,16 +1851,14 @@ def build_and_solve_dd_3d(q):
                          solution_type="EddyCurrent", project=proj, design="ui3d_dd")
 
     try:
-        m = make(export_images)
-        desktop = "new-gui" if export_images else "reused"
+        m = make(True)
+        desktop = "new-gui" if export_images else "new-nogui"
     except Exception:
-        try:
-            m = make(True)
-            desktop = "new"
-        except Exception:
-            export_images = False
-            m = make(True, gui=False)
-            desktop = "new-nogui"
+        if not export_images:
+            raise
+        export_images = False
+        m = make(True, gui=False)
+        desktop = "new-nogui"
     mdl = m.modeler
     mdl.model_units = "mm"
 
@@ -1858,11 +2078,15 @@ def build_and_solve_dd_3d(q):
 
         setup = m.create_setup("Setup1")
         setup.props["Frequency"] = "%gHz" % FREQ
-        setup.props["MaximumPasses"] = 4
+        # A fresh DD mesh can require more than six adaptive passes.
+        limit = 8
+        setup.props["MaximumPasses"] = limit
         setup.props["PercentError"] = 8
-        setup.update()
+        if not setup.update():
+            raise RuntimeError("DD 求解设置更新失败")
+        started_ns = time.time_ns()
         ok = m.analyze_setup("Setup1", cores=8, blocking=True)
-        quality = _solve_quality(m)
+        quality = _solve_quality(m, max_passes=limit)
         if not ok:
             try:
                 msgs = list(m.odesktop.GetMessages(m.project_name, m.design_name, 2))
@@ -1931,12 +2155,21 @@ def build_and_solve_dd_3d(q):
             {"case_id": case_id, "base_url": "", "artifacts": {},
              "errors": ["3D 图像导出需要 AEDT 图形模式；本次已回退到非图形求解，L/M/k 仍有效"]})
         try:
-            m.save_project()
-        except Exception:
-            pass
+            audit["project_saved"] = bool(m.save_project())
+        except Exception as exc:
+            audit["project_saved"] = False
+            audit.setdefault("errors", []).append(str(exc)[:180])
+        if not audit["project_saved"]:
+            audit.setdefault("errors", []).append("AEDT 工程未确认保存，不能作为完整归档")
         # gRPC 的 field calculator 在 2025 R2 会报 CalcStack；释放桌面后用 IronPython 扫 Bmax
         _bmax_design = m.design_name
         _bmax_proj = getattr(m, "project_file", None) or (proj + ".aedt")
+        quality.update(converged=None, convergence_source="unverified")
+        try:
+            if os.path.normcase(os.path.abspath(_bmax_proj)) == os.path.normcase(os.path.abspath(proj + ".aedt")):
+                quality = _dd_profile_quality(quality, _bmax_proj, _bmax_design, m.setup_names, started_ns, limit)
+        except Exception as exc:
+            quality["profile_error"] = type(exc).__name__
         try:
             m.release_desktop(close_projects=True)
         except Exception:

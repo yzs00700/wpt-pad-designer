@@ -23,7 +23,7 @@ _3D_NUMERIC_KEYS = (
     "OD", "ID", "N", "gap", "freq", "tf", "ta", "Dfer", "DferL", "Dalu",
     "DaluL", "timD", "timL", "ins", "tim", "ferMu", "aluSig", "coilH",
     "tile", "gapTile", "copperEqD", "bundleOD", "lead_mm",
-    "geomLout", "geomWout",
+    "geomLout", "geomWout", "geomLin", "geomWin", "ferR",
 )
 
 
@@ -68,59 +68,51 @@ def validate_3d_payload(q: Mapping) -> list[str]:
     if side not in SIDES:
         errors.append("side 必须是 tx/rx/both/compare")
 
-    for key in _3D_NUMERIC_KEYS:
-        if _present(q, key) and _finite_number(q, key) is None:
-            errors.append("%s 必须是有限数值" % key)
+    for key, unit in (("gap", "mm"), ("freq", "Hz")):
+        if (_finite_number(q, key) or 0) <= 0:
+            errors.append("%s 必须 > 0 %s" % (key, unit))
 
-    n = _finite_number(q, "N")
-    gap = _finite_number(q, "gap")
-    freq = _finite_number(q, "freq")
-    if n is None or n < 1 or abs(n - round(n)) > 1e-9:
-        errors.append("N 必须是正整数")
-    if gap is None or gap <= 0:
-        errors.append("gap 必须 > 0 mm")
-    if freq is None or freq <= 0:
-        errors.append("freq 必须 > 0 Hz")
+    def check_side(spec, kind, prefix):
+        for key in _3D_NUMERIC_KEYS:
+            if _present(spec, key) and _finite_number(spec, key) is None:
+                errors.append("%s%s 必须是有限数值" % (prefix, key))
+        n = _finite_number(spec, "N")
+        if n is None or n < 1 or not n.is_integer():
+            errors.append(prefix + "N 必须是正整数")
+        if kind == "circ":
+            od, inner = (_finite_number(spec, k) for k in ("OD", "ID"))
+            if od is None or od <= 0:
+                errors.append(prefix + "OD 必须 > 0")
+            if inner is None or inner < 0 or (od is not None and inner >= od):
+                errors.append(prefix + "ID 必须 >= 0 且 < OD")
+        elif kind in ("sq", "rect"):
+            for axis in ("L", "W"):
+                outer_key, inner_key = "geom" + axis + "out", "geom" + axis + "in"
+                outer, inner = (_finite_number(spec, k) for k in (outer_key, inner_key))
+                if outer is None or outer <= 0:
+                    errors.append(prefix + outer_key + " 必须 > 0")
+                # 旧版同几何请求允许同时省略内窗，沿用外尺寸的 60%。
+                if q.get("rx") is None and not any(_present(spec, k) for k in ("geomLin", "geomWin")):
+                    continue
+                if inner is None or inner < 2 or (outer is not None and inner >= outer):
+                    errors.append(prefix + inner_key + " 必须 ≥ 2 mm 且小于 " + outer_key)
+            if kind == "sq":
+                for a, b in (("geomLout", "geomWout"), ("geomLin", "geomWin")):
+                    x, y = (_finite_number(spec, k) for k in (a, b))
+                    if x is not None and y is not None and abs(x - y) > 1e-6:
+                        errors.append(prefix + "方形要求 " + a + " == " + b)
 
-    if shape == "circ":
-        od = _finite_number(q, "OD")
-        id_ = _finite_number(q, "ID")
-        if od is None or od <= 0:
-            errors.append("圆形 OD 必须 > 0")
-        if id_ is None or id_ < 0 or (od is not None and id_ >= od):
-            errors.append("圆形 ID 必须 >= 0 且 < OD")
-    elif shape in ("sq", "rect"):
-        lo = _finite_number(q, "geomLout")
-        wo = _finite_number(q, "geomWout")
-        if lo is None or lo <= 0 or wo is None or wo <= 0:
-            errors.append("矩形/方形 geomLout/geomWout 必须 > 0")
-        if shape == "sq" and lo is not None and wo is not None and abs(lo - wo) > 1e-6:
-            errors.append("方形要求 geomLout == geomWout")
-
+    check_side(q, shape, "")
     rx = q.get("rx")
     if rx is not None:
         if not isinstance(rx, Mapping):
             errors.append("rx 必须是对象或 null")
         else:
             rx_shape = str(rx.get("shape") or "circ").strip().lower()
-            if rx_shape != "circ":
-                errors.append("3D 分侧 RX 目前仅支持圆形（shape=circ）")
-            if shape and shape != "circ":
-                errors.append("3D 分侧目前仅支持圆形 TX+RX（TX shape 必须为 circ）")
-            for key in ("OD", "ID", "N", "tf", "ta", "Dfer", "DferL", "Dalu", "DaluL",
-                        "timD", "timL", "ins", "tim", "ferMu", "aluSig", "coilH", "tile",
-                        "gapTile", "copperEqD", "bundleOD", "lead_mm"):
-                if _present(rx, key) and _finite_number(rx, key) is None:
-                    errors.append("rx.%s 必须是有限数值" % key)
-            rn = _finite_number(rx, "N")
-            if rn is not None and (rn < 1 or abs(rn - round(rn)) > 1e-9):
-                errors.append("rx.N 必须是正整数")
-            rod = _finite_number(rx, "OD")
-            rid = _finite_number(rx, "ID")
-            if rod is not None and rod <= 0:
-                errors.append("rx.OD 必须 > 0")
-            if rid is not None and rod is not None and (rid < 0 or rid >= rod):
-                errors.append("rx.ID 必须 >= 0 且 < rx.OD")
+            if rx_shape not in ("circ", "sq", "rect"):
+                errors.append("rx.shape 必须是 circ/sq/rect")
+            errors.extend("rx." + err for err in validate_structure(dict(rx, shape=rx_shape)))
+            check_side(rx, rx_shape, "rx.")
 
     return list(dict.fromkeys(errors))
 

@@ -102,6 +102,41 @@ class SolvePayloadCoolingTests(unittest.TestCase):
 
 
 class SolvePayloadGeometryTests(unittest.TestCase):
+    def test_split_stack_extent_gap_material_and_zero_watts(self):
+        q = payload(fullModel=1, gap=43, shape="circ", OD=200, ID=96, coilH=4,
+                    rx=dict(shape="circ", OD=150, ID=70, coilH=3, ferShape="square",
+                            DferL=180, Dfer=164, tf=2, fer_k=4.5, aluOn=False, gap=12),
+                    loss_coil_rx=0, loss_fer_rx=0, loss_alu_rx=0.2)
+        with mock.patch.object(thermal, "solve_case_full", return_value={}) as solve:
+            result = thermal.solve_payload(q)
+        tx = solve.call_args.args[1]
+        rx = tx["rx"]
+        self.assertEqual(tx["losses"]["coil_rx_W"], 0)
+        self.assertEqual(rx["losses"]["core_both_range_W"], [0, 0])
+        self.assertEqual(rx["losses"]["aluminum_both_W"], 0)
+        self.assertEqual(result["sides"]["rx"]["materials"]["fer"]["k_W_mK"], 4.5)
+        self.assertEqual(rx["geometry"]["gap"], 43)
+        self.assertEqual(result["sides"]["tx"]["geometry"]["OD"], 200)
+        def solid(mdl, name, *args):
+            return types.SimpleNamespace(name=name)
+        with mock.patch.object(thermal, "_coil", side_effect=solid), \
+             mock.patch.object(thermal, "_plate", side_effect=solid), \
+             mock.patch.object(thermal, "add_material"):
+            ipk = mock.Mock()
+            _, a, end = thermal._build_stack(ipk, tx, "TX", 0, "wire")
+            objects, b, _ = thermal._build_stack(ipk, rx, "RX", end + 43, "wire")
+        self.assertEqual(a[-1]["size_mm"], [200, 200, 4])
+        self.assertEqual(b[0]["size_mm"], [150, 150, 3])
+        self.assertEqual(b[0]["z_mm"][0] - a[-1]["z_mm"][1], 43)
+        self.assertEqual(b[2]["size_mm"], [180, 164, 2])
+        self.assertNotIn("alu", objects)
+
+    def test_reject_incomplete_split_before_icepak(self):
+        for rx in ({}, {"shape":"circ", "OD":100, "ID":110, "coilH":2},
+                   {"shape":"rect","coilH":2}):
+            with self.assertRaisesRegex(ValueError, "rx"):
+                thermal.solve_payload(payload(fullModel=1, rx=rx))
+
     def test_square_coil_uses_rectangular_ring_and_reports_note(self):
         with mock.patch.object(thermal, "solve_case", return_value={"hottest_C": 30.0}):
             r = thermal.solve_payload(payload(

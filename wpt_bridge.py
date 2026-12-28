@@ -351,6 +351,59 @@ def _zip_dir(src_dir, zip_path):
 
 
 # ---------------------------------------------------------------- 求解内核
+def _bundle_2d(spec, count, strand_d, fill, default_gap, label):
+    copper = math.sqrt(count) * strand_d
+    bundle = copper / math.sqrt(fill) if spec.get("bundleOD") is None else float(spec["bundleOD"])
+    gap = default_gap if spec.get("turnIns") is None else float(spec["turnIns"])
+    if not math.isfinite(bundle) or bundle < copper - 1e-9:
+        raise ValueError("%s 成品束径 %.5g mm 小于等效铜径 %.5g mm 或无效" % (label, bundle, copper))
+    if not math.isfinite(gap) or gap < 0:
+        raise ValueError(label + " 额外匝隙必须为非负有限数值")
+    return bundle, gap
+
+
+def _radii_2d(od, inner, turns, label):
+    if not (0 < inner < od and math.isfinite(od) and turns >= 1 and float(turns).is_integer()):
+        raise ValueError(label + " 2D 要求 0 < 内径 < 外径且匝数为正整数")
+    return inner / 2.0, od / 2.0
+
+
+def _excitation_2d(q):
+    # 页面与 P=I_rms²R 用有效值；Maxwell AC Magnetic 的 Current 幅值用正弦峰值。
+    # 只在激励边界转换一次，损耗为周期平均功率，无须再做倍乘。
+    tx, rx = float(q.get("I_tx", 1.0)), float(q.get("I_rx", 0.0))
+    ptx, prx = float(q.get("phase_tx", 0.0)), float(q.get("phase_rx", 0.0))
+    peaks = tx * math.sqrt(2.0), rx * math.sqrt(2.0)
+    if not (tx > 0 and rx >= 0 and all(math.isfinite(x) for x in (*peaks, ptx, prx))):
+        raise ValueError("2D 要求 TX 有效值 > 0 A，RX 有效值 ≥ 0 A，峰值和相位必须有限")
+    return {"I_tx_rms": tx, "I_rx_rms": rx, "phase_tx_deg": ptx, "phase_rx_deg": prx,
+            "I_tx_peak": peaks[0], "I_rx_peak": peaks[1], "basis": "rms_to_peak_v1"}
+
+
+def _ferrite_phases_2d(post, sweep, freq, objects):
+    # PyAEDT 1.9.0 的 is_vector=True 分支会执行 EnterScalar(0), AtPhase，
+    # 覆盖实际相位。Mag_B 使用求解器 Phase 变量；同一相位必须覆盖所有磁板。
+    rows, errors = [], []
+    if not objects:
+        return rows, errors
+    for phase in (0, 45, 90, 135):
+        samples = {}
+        for obj in objects:
+            try:
+                value = post.get_scalar_field_value(
+                    quantity="Mag_B", scalar_function="Maximum", solution=sweep, is_vector=False,
+                    intrinsics={"Freq": "%gHz" % freq, "Phase": "%gdeg" % phase},
+                    object_name=obj, object_type="surface")
+                if value is None or isinstance(value, bool) or not math.isfinite(float(value)) or float(value) < 0:
+                    raise ValueError("missing or invalid Mag_B")
+                samples[obj] = float(value)
+            except Exception as exc:
+                errors.append("%s@%ddeg:%s:%s" % (obj, phase, type(exc).__name__, str(exc)[:80]))
+        peak = max(samples.values()) if len(samples) == len(objects) else None
+        rows.append({"phase_deg": phase, "max_T": peak, "objects_T": samples})
+    return rows, errors
+
+
 def build_and_solve(q):
     t0 = time.time()
     from ansys.aedt.core import Maxwell2d
@@ -359,7 +412,7 @@ def build_and_solve(q):
     )
 
     OD = float(q["OD"])
-    ID = float(q.get("ID") or OD * 0.48)
+    ID = float(q.get("ID", OD * 0.48))
     N = int(round(float(q.get("N", 12))))
     GAP = float(q.get("gap", 30))
     FREQ = float(q.get("freq", 85000))
@@ -391,19 +444,16 @@ def build_and_solve(q):
     LITZ_N = max(1, int(round(float(q.get("litzN") or 400))))
     LITZ_D = max(0.02, float(q.get("litzD") or 0.10))
     LITZ_TWIST = max(1.0, float(q.get("litzTwist") or 1.05))
-    I_TX = max(0.001, float(q.get("I_tx") or 1.0))
-    I_RX = max(0.0, float(q.get("I_rx") or 0.0))
-    PHASE_TX = float(q.get("phase_tx") or 0.0)
-    PHASE_RX = float(q.get("phase_rx") or 0.0)
+    excitation = _excitation_2d(q)
+    I_TX, I_RX = excitation["I_tx_rms"], excitation["I_rx_rms"]
+    PHASE_TX, PHASE_RX = excitation["phase_tx_deg"], excitation["phase_rx_deg"]
     AUDIT_MODE = bool(q.get("auditMode", False))
     CASE_NAME = _safe_name(q.get("projectName") or ("WPT_%gW_%s" % (float(q.get("P") or 0), time.strftime("%Y%m%d_%H%M%S"))))
     EXPLICIT_TURNS = bool(q.get("explicitTurns", False))
     LITZ_FILL = min(0.80, max(0.35, float(q.get("litzFill") or 0.55)))
-    TURN_INS = max(0.0, float(q.get("turnIns") or 0.20))
-    STRAND_AREA = math.pi * (LITZ_D / 2.0) ** 2
-    COPPER_AREA = LITZ_N * STRAND_AREA
-    BUNDLE_D = math.sqrt(4.0 * COPPER_AREA / (math.pi * LITZ_FILL))
-
+    BUNDLE_D, TURN_INS = _bundle_2d(q, LITZ_N, LITZ_D, LITZ_FILL, 0.20, "TX")
+    if SHAPE != "circ":
+        raise ValueError("2D 轴对称仅支持圆形线圈")
     RX_SPEC = q.get("rx") if isinstance(q.get("rx"), dict) else None
     RX_SPLIT = bool(RX_SPEC)
 
@@ -418,7 +468,7 @@ def build_and_solve(q):
         if RX_SHAPE != "circ":
             raise ValueError("RX 为方/矩形线圈：2D 轴对称仅支持圆形；请改用 TX/RX 相同外形，或等待 3D 分侧模型")
         RX_OD = float(_rxv("OD", OD))
-        RX_ID = float(RX_SPEC.get("ID") or RX_OD * 0.48)
+        RX_ID = float(_rxv("ID", RX_OD * 0.48))
         RX_N = int(round(float(_rxv("N", N))))
         RX_TF = float(_rxv("tf", TF))
         RX_TA = float(_rxv("ta", TA))
@@ -442,13 +492,10 @@ def build_and_solve(q):
         RX_LITZ_D = max(0.02, float(_rxv("litzD", LITZ_D)))
         RX_LITZ_TWIST = max(1.0, float(_rxv("litzTwist", LITZ_TWIST)))
         RX_LITZ_FILL = min(0.80, max(0.35, float(_rxv("litzFill", LITZ_FILL))))
-        RX_TURN_INS = max(0.0, float(_rxv("turnIns", TURN_INS)))
         RX_EXPLICIT_TURNS = bool(_rxv("explicitTurns", False))
         RX_FER_MU = float(_rxv("ferMu", FER_MU))
         RX_FER_NAME = str(_rxv("ferName", q.get("ferName") or ""))
-        RX_STRAND_AREA = math.pi * (RX_LITZ_D / 2.0) ** 2
-        RX_COPPER_AREA = RX_LITZ_N * RX_STRAND_AREA
-        RX_BUNDLE_D = math.sqrt(4.0 * RX_COPPER_AREA / (math.pi * RX_LITZ_FILL))
+        RX_BUNDLE_D, RX_TURN_INS = _bundle_2d(RX_SPEC, RX_LITZ_N, RX_LITZ_D, RX_LITZ_FILL, TURN_INS, "RX")
     else:
         RX_SHAPE = SHAPE
         RX_OD, RX_ID, RX_N = OD, ID, N
@@ -464,14 +511,21 @@ def build_and_solve(q):
         RX_FER_NAME = str(q.get("ferName") or "")
         RX_BUNDLE_D = BUNDLE_D
 
-    R_IN = max(ID / 2.0, 5.0)
-    R_OUT = max(OD / 2.0, R_IN + 5.0)
-    RX_R_IN = max(RX_ID / 2.0, 5.0)
-    RX_R_OUT = max(RX_OD / 2.0, RX_R_IN + 5.0)
-    FER_R = DFER / 2.0
-    ALU_R = min(DALU / 2.0, FER_R)          # 铝板不得外露于磁板之外
-    RX_FER_R = RX_DFER / 2.0
-    RX_ALU_R = min(RX_DALU / 2.0, RX_FER_R)
+    R_IN, R_OUT = _radii_2d(OD, ID, float(q.get("N", 12)), "TX")
+    RX_R_IN, RX_R_OUT = _radii_2d(RX_OD, RX_ID, float(_rxv("N", N)), "RX")
+    FER_R, ALU_R = DFER / 2.0, DALU / 2.0
+    RX_FER_R, RX_ALU_R = RX_DFER / 2.0, RX_DALU / 2.0
+    FER_ON, ALU_ON = q.get("ferOn", True), q.get("aluOn", True)
+    RX_FER_ON, RX_ALU_ON = _rxv("ferOn", FER_ON), _rxv("aluOn", ALU_ON)
+    if not FER_ON: TF = 0.0
+    if not ALU_ON: TA = 0.0
+    if not RX_FER_ON: RX_TF = 0.0
+    if not RX_ALU_ON: RX_TA = 0.0
+    RX_ALU_SIG = float(_rxv("aluSig", ALU_SIG))
+    def spacers(spec):
+        return tuple(float(spec.get(key, 0)) if spec.get(key + "On", False) else 0.0 for key in ("ins", "tim"))
+    INS, TIM = spacers(q)
+    RX_INS, RX_TIM = spacers(RX_SPEC or q)
     TX_ACTUAL_H = BUNDLE_D if EXPLICIT_TURNS else COIL_H
     RX_ACTUAL_H = RX_BUNDLE_D if RX_EXPLICIT_TURNS else RX_COIL_H
     Y_RX = GAP + TX_ACTUAL_H
@@ -481,7 +535,7 @@ def build_and_solve(q):
         "case": "2D 轴对称 · %s 等效 · %d 匝 · %.0f kHz%s"
                 % ({"circ": "圆形", "sq": "方形", "dd": "DD"}.get(SHAPE, SHAPE),
                    N, FREQ / 1000.0, (" · TX/RX 分侧" if RX_SPLIT else "")),
-        "params": {"OD": OD, "ID": round(ID, 1), "N": N, "gap": GAP,
+        "params": {"OD": OD, "ID": ID, "shape": SHAPE, "ferOn": FER_ON, "aluOn": ALU_ON, "ins": INS, "tim": TIM, "N": N, "gap": GAP,
                    "freq": FREQ, "tf": TF, "ta": TA, "Dfer": round(DFER, 1),
                    "Dalu": round(ALU_R * 2, 1), "ferMu": FER_MU,
                    "aluSig": ALU_SIG, "coilH": COIL_H,
@@ -496,7 +550,7 @@ def build_and_solve(q):
     }
     if RX_SPLIT:
         res["params"]["rx"] = {
-            "OD": RX_OD, "ID": round(RX_ID, 1), "N": RX_N, "tf": RX_TF, "ta": RX_TA,
+            "OD": RX_OD, "ID": RX_ID, "shape": RX_SHAPE, "ferOn": RX_FER_ON, "aluOn": RX_ALU_ON, "ins": RX_INS, "tim": RX_TIM, "aluSig": RX_ALU_SIG, "N": RX_N, "tf": RX_TF, "ta": RX_TA,
             "Dfer": round(RX_DFER, 1), "Dalu": round(RX_ALU_R * 2, 1), "ferMu": RX_FER_MU,
             "ferShape": RX_FER_SHAPE, "ferEq": RX_FER_EQ,
             "tile": RX_TILE, "gapTile": RX_GAPT, "coilH": RX_COIL_H,
@@ -549,11 +603,13 @@ def build_and_solve(q):
 
         fer_name = ensure_fer(FER_MU)
         rx_fer_name = ensure_fer(RX_FER_MU)
-        alu_name = "alu_%d" % round(ALU_SIG / 1e5)
-        if not m.materials.exists_material(alu_name):
-            am = m.materials.add_material(alu_name)
-            am.conductivity = ALU_SIG
-            am.permeability = 1.00000037
+        def ensure_alu(sig):
+            nm = "alu_%s" % str(sig).replace(".", "_")
+            if not m.materials.exists_material(nm):
+                am = m.materials.add_material(nm)
+                am.conductivity = sig
+                am.permeability = 1.00000037
+            return nm
 
         def ensure_litz(n, d, tw):
             nm = "litz_%dx%.3f_tw%.3f" % (n, d, tw)
@@ -602,10 +658,10 @@ def build_and_solve(q):
             if required_window > radial_window + 1e-9:
                 raise ValueError("%s逐匝几何不可布置：束线 %.2f mm × %d匝 + 匝间绝缘 %.2f mm × %d = %.2f mm > %.2f mm窗口" %
                                  (label, bundle_d, n, turn_ins, max(n - 1, 0), required_window, radial_window))
-            turn_gap = (radial_window - n * bundle_d) / max(n - 1, 1)
+            turn_gap = max(0.0, (radial_window - n * bundle_d) / (n - 1)) if n > 1 else 0.0
             out = []
             for i in range(n):
-                x0 = r_in + i * (bundle_d + turn_gap)
+                x0 = r_in + i * (bundle_d + turn_gap) if n > 1 else (r_in + r_out - bundle_d) / 2
                 out.append(rect("%s_turn_%02d" % (prefix, i + 1), x0, x0 + bundle_d,
                                 z0_base, z0_base + bundle_d, mat))
             return out, turn_gap
@@ -630,14 +686,21 @@ def build_and_solve(q):
                 tg["rx"] = {"mode": "equivalent", "turns": RX_N}
         res["turn_geometry"] = tg
 
-        n_tx = fer_layer("ferrite_tx", -TF, 0, FER_R, TILE, GAPT, fer_name)
-        rect("alu_tx", 0, ALU_R, -TF - TA, -TF, alu_name)
-        rx_base = RX_BASE
-        n_rx = fer_layer("ferrite_rx", rx_base, rx_base + RX_TF, RX_FER_R, RX_TILE, RX_GAPT, rx_fer_name)
-        rect("alu_rx", 0, RX_ALU_R, rx_base + RX_TF, rx_base + RX_TF + RX_TA, alu_name)
-
-        ferrite_objects = (["ferrite_tx_%d" % i for i in range(n_tx)] if n_tx else ["ferrite_tx"]) + \
-                          (["ferrite_rx_%d" % i for i in range(n_rx)] if n_rx else ["ferrite_rx"])
+        # PI 和 TIM 仅保留非导磁间距。关闭层不创建占位实体。
+        n_tx = fer_layer("ferrite_tx", -INS - TF, -INS, FER_R, TILE, GAPT, fer_name) if FER_ON else 0
+        rx_base = RX_BASE + RX_INS
+        n_rx = fer_layer("ferrite_rx", rx_base, rx_base + RX_TF, RX_FER_R, RX_TILE, RX_GAPT, rx_fer_name) if RX_FER_ON else 0
+        aluminum_objects, ferrite_objects = [], []
+        if ALU_ON:
+            z = -INS - TF - TIM
+            aluminum_objects.append(rect("alu_tx", 0, ALU_R, z - TA, z, ensure_alu(ALU_SIG)).name)
+        if RX_ALU_ON:
+            z = rx_base + RX_TF + RX_TIM
+            aluminum_objects.append(rect("alu_rx", 0, RX_ALU_R, z, z + RX_TA, ensure_alu(RX_ALU_SIG)).name)
+        for prefix, count, enabled in (("ferrite_tx", n_tx, FER_ON), ("ferrite_rx", n_rx, RX_FER_ON)):
+            if enabled:
+                ferrite_objects.extend(["%s_%d" % (prefix, i) for i in range(count)] or [prefix])
+        res["model_objects"] = [o.name for o in tx_turns + rx_turns] + ferrite_objects + aluminum_objects
         if n_tx:
             res["params"]["tiled"] = n_tx
             res["params"]["tile"] = TILE
@@ -650,8 +713,8 @@ def build_and_solve(q):
             res["params"]["rx"]["tiled"] = n_rx
 
         # 求解域
-        z_bot = -(TF + TA) - 180.0
-        z_top = RX_BASE + RX_TF + RX_TA + 180.0
+        z_bot = -(INS + TF + TIM + TA) - 180.0
+        z_top = rx_base + RX_TF + RX_TIM + RX_TA + 180.0
         r_max = max(FER_R, ALU_R, R_OUT, RX_FER_R, RX_ALU_R, RX_R_OUT) + 180.0
         region = mdl.create_rectangle(cs_plane="XZ", origin=[0, 0, z_bot],
                                       sizes=[z_top - z_bot, r_max], name="Region")
@@ -660,8 +723,7 @@ def build_and_solve(q):
                                  vector_value=0)
 
         try:
-            m.eddy_effects_on(assignment=["alu_tx", "alu_rx"])
-            res["eddy_effects"] = True
+            res["eddy_effects"] = bool(aluminum_objects and m.eddy_effects_on(assignment=aluminum_objects))
         except Exception as e:
             res["eddy_note"] = "%s: %s" % (type(e).__name__, str(e)[:120])
 
@@ -678,21 +740,22 @@ def build_and_solve(q):
                 m.assign_coil(assignment=[obj.name], conductors_number=1 if RX_EXPLICIT_TURNS else RX_N, name=name)
                 rx_coils.append(name)
             m.assign_winding(assignment=None, winding_type="Current", is_solid=False,
-                             current=I_TX, phase=PHASE_TX, name="W_tx")
+                             current=excitation["I_tx_peak"], phase=PHASE_TX, name="W_tx")
             m.add_winding_coils("W_tx", tx_coils)
             m.assign_winding(assignment=None, winding_type="Current", is_solid=False,
-                             current=I_RX, phase=PHASE_RX, name="W_rx")
+                             current=excitation["I_rx_peak"], phase=PHASE_RX, name="W_rx")
             m.add_winding_coils("W_rx", rx_coils)
         except Exception:
             mode = "winding_fallback"
             m.assign_winding(assignment=[o.name for o in tx_turns], winding_type="Current",
-                             is_solid=False, current=I_TX, phase=PHASE_TX, name="W_tx")
+                             is_solid=False, current=excitation["I_tx_peak"], phase=PHASE_TX, name="W_tx")
             m.assign_winding(assignment=[o.name for o in rx_turns], winding_type="Current",
-                             is_solid=False, current=I_RX, phase=PHASE_RX, name="W_rx")
+                             is_solid=False, current=excitation["I_rx_peak"], phase=PHASE_RX, name="W_rx")
         res["coil_mode"] = mode
-        res["excitation"] = {"I_tx_rms": I_TX, "I_rx_rms": I_RX, "phase_tx_deg": PHASE_TX, "phase_rx_deg": PHASE_RX}
-        res["loss_basis"] = "Native AEDT Litz Wire material; TX actual RMS current, RX current as provided"
-        res["loss_operating_valid"] = bool(I_TX > 0 and I_RX > 0)
+        res["excitation"] = excitation
+        res["loss_basis"] = "AEDT AC Magnetic: sinusoidal peak = sqrt(2) * RMS; time-average loss in W, Rac = P / Irms^2"
+        res["loss_operating_valid"] = bool(I_TX > 0 and I_RX > 0 and mode == "coil" and
+                                           (not aluminum_objects or res.get("eddy_effects")))
 
         m.assign_matrix(MatrixACMagnetic(
             signal_sources=[SourceACMagnetic(name="W_tx"),
@@ -703,9 +766,11 @@ def build_and_solve(q):
             coil_names = [o.name for o in tx_turns + rx_turns]
             m.mesh.assign_length_mesh(coil_names, inside_selection=True, maximum_length=0.75,
                                       maximum_elements=20000, name="Strict_Coil_0p75mm")
-            m.mesh.assign_length_mesh(ferrite_objects, inside_selection=True, maximum_length=3.0,
+            if ferrite_objects:
+                m.mesh.assign_length_mesh(ferrite_objects, inside_selection=True, maximum_length=3.0,
                                       maximum_elements=20000, name="Strict_Ferrite_3mm")
-            m.mesh.assign_length_mesh(["alu_tx", "alu_rx"], inside_selection=True, maximum_length=0.5,
+            if aluminum_objects:
+                m.mesh.assign_length_mesh(aluminum_objects, inside_selection=True, maximum_length=0.5,
                                       maximum_elements=30000, name="Strict_Al_0p5mm")
         setup = m.create_setup("Setup1")
         setup.props["Frequency"] = "%gHz" % FREQ
@@ -720,6 +785,8 @@ def build_and_solve(q):
         if not ok:
             raise RuntimeError("AEDT 求解未收敛（analyze_setup 返回 False）")
 
+        from wpt_bridge_3d import _solve_quality
+        res["solve_quality"] = _solve_quality(m, max_passes=15 if AUDIT_MODE else 10)
         sweep = "Setup1 : LastAdaptive"
         d = m.post.get_solution_data(
             expressions=["Lmatrix.L(W_tx,W_tx)", "Lmatrix.L(W_rx,W_rx)",
@@ -732,8 +799,8 @@ def build_and_solve(q):
 
         res["L"] = round(L1, 2) if L1 else None
         res["L2"] = round(L2, 2) if L2 else None
-        res["M"] = round(abs(MM), 2) if MM else None
-        if L1 and L2 and MM:
+        res["M"] = round(abs(MM), 2) if MM is not None else None
+        if L1 and L2 and MM is not None:
             res["k"] = round(abs(MM) / (abs(L1) * abs(L2)) ** 0.5, 4)
 
         # AEDT 原生利兹线交流损耗。TX 单线圈校准时 I_RX=0；整机工作点需传入 RX 电流和相位。
@@ -778,32 +845,24 @@ def build_and_solve(q):
         res["loss_unit_note"] = "SolidLoss total normalized to W; ferrite conductivity=0 and Litz loss separated, so value represents both aluminum plates"
 
         # 铁氧体峰值磁密：对交流相量在多个相位取最大值，避免用气隙公式代替磁板内部场。
-        b_values = []
-        b_errors = []
-        for phase in (0, 45, 90, 135):
-            phase_vals = []
-            for obj_name in ferrite_objects:
-                try:
-                    bv = m.post.get_scalar_field_value(
-                        quantity="B", scalar_function="Maximum", solution=sweep,
-                        is_vector=True, intrinsics={"Freq": "%gHz" % FREQ, "Phase": "%gdeg" % phase},
-                        object_name=obj_name, object_type="surface")
-                    if bv is not None:
-                        phase_vals.append(float(bv))
-                except Exception as e:
-                    b_errors.append("%s@%ddeg:%s:%s" % (obj_name, phase, type(e).__name__, str(e)[:80]))
-            if phase_vals:
-                b_values.append(max(phase_vals))
-        res["ferrite_bmax_T"] = round(max(b_values), 7) if b_values else None
-        res["ferrite_bmax_mT"] = round(max(b_values) * 1000.0, 4) if b_values else None
-        res["ferrite_b_phases_T"] = [round(x, 7) for x in b_values]
+        b_rows, b_errors = _ferrite_phases_2d(m.post, sweep, FREQ, ferrite_objects)
+        b_values = [row["max_T"] for row in b_rows]
+        res["ferrite_b_method"] = "Mag_B_phase_v1"
+        res["ferrite_b_samples"] = b_rows
+        res["ferrite_b_phases_T"] = [round(x, 7) if x is not None else None for x in b_values]
+        complete = len(b_values) == 4 and not b_errors and None not in b_values
+        res["ferrite_bmax_T"] = round(max(b_values), 7) if complete else None
+        res["ferrite_bmax_mT"] = round(max(b_values) * 1000.0, 4) if complete else None
         if b_errors:
             res["ferrite_b_note"] = " | ".join(b_errors)
 
         # PC95厂家曲线锚点范围估算（不是Maxwell B-P材料损耗主值）：
         # TDK图中50mT附近：50kHz约3~5 kW/m3、100kHz约8~15 kW/m3。
         # 对频率做对数插值，并以B指数2.0~2.7从50mT修正到当前Bmax。
-        if b_values and ("PC95" in str(q.get("ferName") or "").upper() or "PC95" in RX_FER_NAME.upper()):
+        # 不能把未安装侧的牌号借给另一块磁板，也不对混合材料套用同一条曲线。
+        active_ferrites = [name for on, name in ((FER_ON, q.get("ferName")), (RX_FER_ON, RX_FER_NAME)) if on]
+        if (complete and active_ferrites and
+                all("PC95" in str(name).upper() for name in active_ferrites)):
             bm_mt = max(b_values) * 1000.0
             f_ratio = max(FREQ, 1.0) / 50000.0
             x_lo = math.log(8.0 / 3.0, 2.0)
@@ -816,6 +875,7 @@ def build_and_solve(q):
                     v_total += math.pi / 4.0 * (_vd * 1e-3) ** 2 * (_vh * 1e-3)
                 else:
                     v_total += (_vd * 1e-3) ** 2 * (_vh * 1e-3)
+            pv_lo, pv_hi = sorted((pv_lo, pv_hi))
             res["core_loss_density_range_kW_m3"] = [round(pv_lo, 3), round(pv_hi, 3)]
             res["core_loss_total_range_W"] = [round(pv_lo * 1000.0 * v_total, 4),
                                                  round(pv_hi * 1000.0 * v_total, 4)]
@@ -824,7 +884,7 @@ def build_and_solve(q):
         if AUDIT_MODE:
             exports = os.path.join(audit_dir, "exports")
             os.makedirs(exports, exist_ok=True)
-            active_objects = [o.name for o in tx_turns + rx_turns] + ferrite_objects + ["alu_tx", "alu_rx"]
+            active_objects = [o.name for o in tx_turns + rx_turns] + ferrite_objects + aluminum_objects
             try:
                 m.save_project(proj, overwrite=True)
             except Exception:
@@ -853,6 +913,8 @@ def build_and_solve(q):
             for name, assignment, phase in (("B_ferrite_0deg", ferrite_objects, "0deg"),
                                              ("B_ferrite_90deg", ferrite_objects, "90deg"),
                                              ("B_all_0deg", active_objects, "0deg")):
+                if not assignment:
+                    continue
                 try:
                     m.post.create_fieldplot_surface(assignment=assignment, quantity="Mag_B", setup=sweep,
                         intrinsics={"Freq": "%gHz" % FREQ, "Phase": phase}, plot_name=name,
@@ -870,9 +932,10 @@ def build_and_solve(q):
             bcsv = os.path.join(exports, "ferrite_Bmax_by_phase.csv")
             with open(bcsv, "w", newline="", encoding="utf-8-sig") as f:
                 wcsv = csv.writer(f)
-                wcsv.writerow(["phase_index", "Bmax_T"])
-                for i, val in enumerate(b_values):
-                    wcsv.writerow([i, val])
+                wcsv.writerow(["phase_index", "Bmax_T", "phase_deg", *ferrite_objects])
+                for i, row in enumerate(b_rows):
+                    wcsv.writerow([i, row["max_T"], row["phase_deg"],
+                                   *(row["objects_T"].get(obj) for obj in ferrite_objects)])
             artifacts["bmax_csv"] = os.path.relpath(bcsv, audit_dir).replace("\\", "/")
             try:
                 mesh_obj = m.post.export_mesh_obj(setup=sweep,
@@ -1356,7 +1419,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(_calib_proxy("/api/records?limit=" + lim, timeout=6.0))
         if path == "/health":
             return self._json({"ok": True, "busy": LOCK.locked() or JOB_ACTIVE,
-                               "job_active": JOB_ACTIVE, "api_version": 3,
+                               "job_active": JOB_ACTIVE, "api_version": 5,
                                "app_dir": HERE,
                                "t": time.strftime("%H:%M:%S")})
         if path == "/solve3d/status":
@@ -1382,14 +1445,16 @@ class Handler(BaseHTTPRequestHandler):
                 info["pyaedt"] = False
             info["outdir"] = OUT
             return self._json(info)
-        if path in ("/", "/index.html", "/wpt-pad-designer.html"):
-            f = os.path.join(HERE, "wpt-pad-designer.html")
-            if not os.path.exists(f):
-                return self._json({"error": "wpt-pad-designer.html 不在 %s" % HERE}, 404)
-            with open(f, "rb") as fh:
-                body = fh.read()
+        if path in ("/", "/index.html", "/wpt-pad-designer.html", "/vendor/docx.umd.js"):
+            script = path == "/vendor/docx.umd.js"
+            name = "vendor/docx.umd.js" if script else "wpt-pad-designer.html"
+            try:
+                with open(os.path.join(HERE, name), "rb") as fh:
+                    body = fh.read()
+            except OSError:
+                return self._json({"error": name + " missing"}, 404)
             self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Type", ("application/javascript" if script else "text/html") + "; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self._cors()
             self.end_headers()

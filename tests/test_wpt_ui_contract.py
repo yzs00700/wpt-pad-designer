@@ -55,7 +55,7 @@ class SimPanelContractTests(unittest.TestCase):
         start = HTML.index("function calApplyToDesign(")
         end = HTML.index("function calLibRender(", start)
         block = HTML[start:end]
-        for token in ("rectLout", "rectWout", "rectLin", "rectWin", "rectSquare", 'data-v="rect"', 'data-v="circ"'):
+        for token in ("rectLout", "rectWout", "rectLin", "rectWin", "rectSquare", "rect?'rect':'circ'", "applyInput(o)"):
             self.assertIn(token, block, token)
 
     def test_guide_only_fixes_do_not_change_parameters(self):

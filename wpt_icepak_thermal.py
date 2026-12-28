@@ -2,17 +2,21 @@
 """WPT pad Icepak steady-state thermal screening model.
 
 实验性脚本（未纳入工程签核）：默认 TX+RX 双侧全模型，也保留单侧半模型。
-铜损可分侧映射，铝/铁损按两侧对称分摊；外部 HTC 可叠加显式外表面辐射，
+全模型独立建立两侧叠层与损耗，只有总损耗时由调用方分配；外部 HTC 可叠加显式外表面辐射，
 接触热阻按 HTC 串联等效折算。输出温度只用于趋势与边界合理性检查，
 不能作为设计结论或对外报告的签核值。
 
 This is a solid-conduction + external HTC/radiation model, not a full CFD
 fan/room model. It consumes Maxwell loss results and solves the requested case.
 """
+import copy
 import json
 import math
 import os
+import re
 import time
+from pathlib import Path
+from uuid import uuid4
 
 from ansys.aedt.core import Icepak
 
@@ -90,10 +94,10 @@ HTC_CONV = BASE_HTC * AREA_FACTOR
 HTC = HTC_CONV        # effective HTC after contact resistance
 
 
-def _wall_htc(ipk, face_id, name):
+def _wall_htc(ipk, face_id, name, htc=None):
     """Assign external HTC; optionally add explicit external surface radiation."""
     kwargs = {
-        "htc": "%gw_per_m2kel" % HTC,
+        "htc": "%gw_per_m2kel" % (HTC if htc is None else htc),
         "ref_temperature": "%gcel" % AMBIENT_C,
     }
     if RADIATION:
@@ -130,7 +134,7 @@ def _layer_on(name):
 def _plate(mdl, name, xlen, ylen, z0, h, material, shape="round", r=0.0):
     """Create a round or square/rounded-square plate in Icepak."""
     if shape != "square":
-        return mdl.create_cylinder("Z", [0, 0, z0], xlen / 2.0, h,
+        return mdl.create_cylinder("Z", [0, 0, z0], ylen / 2.0, h,
                                    name=name, material=material)
     obj = mdl.create_box(origin=[-xlen / 2.0, -ylen / 2.0, z0],
                          sizes=[xlen, ylen, h], name=name, material=material)
@@ -141,7 +145,7 @@ def _plate(mdl, name, xlen, ylen, z0, h, material, shape="round", r=0.0):
     if r <= 0.01:
         return obj
     half = min(xlen, ylen) / 2.0
-    if r >= half * 0.90:
+    if r >= half and abs(xlen - ylen) < 1e-6:
         try:
             obj.delete()
         except Exception:
@@ -161,19 +165,20 @@ def _plate(mdl, name, xlen, ylen, z0, h, material, shape="round", r=0.0):
             pass
     if edges:
         try:
-            obj.fillet(edges=edges, radius=r)
+            obj.fillet(edges=edges, radius=min(r, half - 0.001))
         except Exception:
             pass
     return obj
 
-def _coil(mdl, name, z, h, material):
+def _coil(mdl, name, z, h, material, geom=None):
     """Build the coil envelope: round annulus or rectangular ring."""
-    shape = str(GEOM.get("coil_shape") or GEOM.get("raw_shape") or "circ").lower()
+    geom = GEOM if geom is None else geom
+    shape = str(geom.get("coil_shape") or geom.get("raw_shape") or "circ").lower()
     if shape in ("sq", "rect", "square"):
-        lout = float(GEOM.get("coil_lout") or GEOM["OD"])
-        wout = float(GEOM.get("coil_wout") or lout)
-        lin = float(GEOM.get("coil_lin") or 0.0)
-        win = float(GEOM.get("coil_win") or 0.0)
+        lout = float(geom.get("coil_lout") or geom["OD"])
+        wout = float(geom.get("coil_wout") or lout)
+        lin = float(geom.get("coil_lin") or 0.0)
+        win = float(geom.get("coil_win") or 0.0)
         outer = mdl.create_box([-lout / 2.0, -wout / 2.0, z], [lout, wout, h],
                                name=name, material=material)
         if lin > 0 and win > 0:
@@ -181,12 +186,108 @@ def _coil(mdl, name, z, h, material):
                                   name=name + "_hole", material="air")
             mdl.subtract(outer, hole, keep_originals=False)
         return mdl[name]
-    outer = mdl.create_cylinder("Z", [0, 0, z], GEOM["OD"] / 2.0, h,
+    outer = mdl.create_cylinder("Z", [0, 0, z], geom["OD"] / 2.0, h,
                                 name=name, material=material)
-    hole = mdl.create_cylinder("Z", [0, 0, z], GEOM["ID"] / 2.0, h,
+    if geom["ID"] == 0:
+        return outer
+    hole = mdl.create_cylinder("Z", [0, 0, z], geom["ID"] / 2.0, h,
                                name=name + "_hole", material="air")
     mdl.subtract(outer, hole, keep_originals=False)
     return mdl[name]
+
+
+def _apply_mesh(ipk):
+    # A requested mesh type is not evidence that Icepak applied it.
+    if ipk.globalMeshSettings(int(MESH_TYPE)) is not True:
+        raise RuntimeError("Icepak 未确认网格设置，停止求解")
+
+
+def _configure_design(ipk):
+    # The Icepak wrapper defaults to EntityCheckLevel=None even if intersection
+    # checks are enabled. Request both explicitly on full and half designs.
+    if ipk.edit_design_settings(
+        gravity_dir=2, ambient_temperature=AMBIENT_C, radiation_temperature=AMBIENT_C,
+        default_fluid="air", default_solid="Al-Extruded", check_level="Strict",
+        skip_intersection_checks=False, ignore_unclassified_objects=False,
+    ) is not True:
+        raise RuntimeError("Icepak 未确认实体与相交检查设置")
+
+
+def _validate_design(ipk, project):
+    # ValidateDesign can return True and write warnings ONLY to the specified
+    # file. Never accidentally consume an earlier job's log on a reused path.
+    path = Path(project).with_suffix("." + uuid4().hex + ".validation.log")
+    rc = ipk.validate_simple(str(path))
+    if type(rc) not in (bool, int) or rc != 1:
+        raise RuntimeError("Icepak validation failed: %s" % rc)
+    try:
+        raw = path.read_bytes()
+        encoding = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+        log = raw.decode(encoding)
+        status = "OBSERVED" if log.strip() else "EMPTY"
+    except FileNotFoundError:
+        log, status = "", "MISSING"
+    except UnicodeDecodeError:
+        # Retain recognizable ASCII warnings even for a local 8-bit log.
+        log, status = raw.decode("utf-8", errors="replace"), "INVALID"
+    except OSError:
+        log, status = "", "ERROR"
+    if re.search(r"\[error\]|script macro error|skipped (?:entity|intersection)", log, re.I):
+        raise RuntimeError("Icepak 校验报错或跳过检查：" + path.name)
+    return {"file": path.name, "status": status, "lines": log.splitlines()}
+
+
+def _mesh_evidence(ipk, result, validation=None):
+    """Keep a solve with mesh warnings available for diagnosis, never signoff."""
+    messages = []
+    try:
+        rows = ipk.odesktop.GetMessages(ipk.project_name, ipk.design_name, 1)
+        if isinstance(rows, str):
+            rows = [rows]
+        if isinstance(rows, (dict, bytes)) or rows is None:
+            raise TypeError("unexpected message collection")
+        malformed = False
+        for row in rows:
+            if not isinstance(row, str):
+                malformed = True
+            elif row.strip():
+                messages.extend(row.splitlines())
+        read_status = "INVALID" if malformed else ("OBSERVED" if messages else "EMPTY")
+    except Exception:
+        # Keep any warnings already yielded by a partially failing iterator.
+        read_status = "ERROR"
+    validation = validation or {"file": None, "status": "NOT_REQUESTED", "lines": []}
+    messages.extend(validation["lines"])
+    macro_error = any("script macro error" in s.lower() for s in messages)
+    missing = [s for s in messages if "object does not have mesh" in s.lower()]
+    names = sorted({obj for obj in result["objects"] if any("'" + obj + "'" in s for s in missing)})
+    overlap = any("boundary" in s.lower() and "overlap" in s.lower() for s in messages)
+    pairs = sorted({tuple(sorted(pair)) for s in messages for pair in
+                    re.findall(r"Boundary '([^']+)' and Boundary '([^']+)' overlap", s, re.I)})
+    result["mesh_evidence"] = {
+        "settings_accepted": True, "messages_observed": bool(messages),
+        "message_read_status": read_status, "macro_error": macro_error,
+        "validation_log_status": validation["status"], "validation_log": validation["file"],
+        "boundary_overlap_pairs": [list(pair) for pair in pairs],
+        "unmeshed_objects": names, "missing_mesh_warning": bool(missing),
+        "boundary_overlap_warning": overlap, "coverage": "FAIL" if missing else "NOT_VERIFIED",
+    }
+    result["signoff_status"] = "NOT_VERIFIED"
+    if missing:
+        note = "存在无网格对象" + ("：" + "、".join(names) if names else "")
+    else:
+        note = "网格覆盖未核实"
+    if overlap:
+        note += "；边界重叠待核"
+        if pairs:
+            note += "（识别到 %d 组）" % len(pairs)
+    if validation["status"] in ("MISSING", "ERROR", "INVALID", "EMPTY"):
+        note += "；校验日志为空或读取不完整"
+    if read_status in ("ERROR", "INVALID"):
+        note += "；求解器消息读取异常"
+    if macro_error:
+        note += "；存在脚本宏错误"
+    result["thermal_note"] += "；" + note + "，不得用于热签核"
 
 
 def solve_case(label, core_total_w):
@@ -197,10 +298,7 @@ def solve_case(label, core_total_w):
     try:
         ipk.modeler.model_units = "mm"
         ipk.problem_type = "TemperatureOnly"
-        ipk.edit_design_settings(gravity_dir=2, ambient_temperature=AMBIENT_C,
-                                 radiation_temperature=AMBIENT_C,
-                                 default_fluid="air", default_solid="Al-Extruded",
-                                 skip_intersection_checks=True)
+        _configure_design(ipk)
 
         alu_mat = add_material(ipk, "WPT_Aluminum", ALU_K, ALU_RHO, ALU_CP)
         fer_mat = add_material(ipk, FER_MATERIAL_NAME, FER_K, FER_RHO, FER_CP)
@@ -269,16 +367,11 @@ def solve_case(label, core_total_w):
             raise RuntimeError("未找到机柜底面，无法施加外部 HTC")
         _wall_htc(ipk, cabinet_bottom.id, "CabinetBottomHTC")
 
-        try:
-            ipk.globalMeshSettings(int(MESH_TYPE))
-        except Exception:
-            pass
+        _apply_mesh(ipk)
         setup = ipk.create_setup("SteadyState", setup_type=12)  # SteadyTemperatureOnly
         setup.props["Convergence Criteria - Max Iterations"] = 40
         setup.update()
-        validation = ipk.validate_simple()
-        if validation != 1:
-            raise RuntimeError("Icepak validation failed: %s" % validation)
+        validation = _validate_design(ipk, project)
         ok = ipk.analyze_setup("SteadyState", cores=4, blocking=True)
         if not ok:
             try:
@@ -315,6 +408,7 @@ def solve_case(label, core_total_w):
                                   result["aluminum_max_C"]) if v is not None)
         result["hottest_C"] = hottest
         result["objects"] = [o.name for o in (alu, tim, ferrite, pi, coil) if o is not None]
+        _mesh_evidence(ipk, result, validation)
         result["plausible"] = bool(AMBIENT_C - 5 <= hottest <= 200)
         if not result["plausible"]:
             result["warning"] = "温度超出合理筛查范围，HTC/边界仍未生效，不得作为热结论"
@@ -332,8 +426,42 @@ def solve_case(label, core_total_w):
         except Exception:
             pass
 
-def solve_case_full(label, core_total_w):
-    """TX+RX 双侧全模型（分侧铜损；铝/铁损对称分摊）。"""
+def _build_stack(ipk, spec, side, z, litz_mat):
+    """Build from the TX back plate up to the RX back plate, skipping absent layers."""
+    g, layers = spec["geometry"], spec["layers"]
+    mdl = ipk.modeler
+    names = {"alu": "AluminumPlate", "tim": "TIM", "fer": "Ferrite", "ins": "PI", "coil": "Coil"}
+    size = {"alu": ("DaluL", "Dalu"), "tim": ("timL", "timD"),
+            "fer": ("DferL", "Dfer"), "ins": ("DferL", "Dfer")}
+    objects, stack = {}, []
+    order = ("alu", "tim", "fer", "ins", "coil")
+    for key in (order if side == "TX" else reversed(order)):
+        name = names[key] + "_" + side
+        if key == "coil":
+            height = g["coil_h"]
+            obj = _coil(mdl, name, z, height, litz_mat, g)
+            length, width = g["coil_lout"], g["coil_wout"]
+        else:
+            if not layers[key]["on"]:
+                continue
+            height = layers[key]["model_thickness_mm"]
+            mat = spec[key + "_thermal"]
+            material = add_material(ipk, "WPT_" + name, mat["k_W_mK"],
+                                    mat["rho_kg_m3"], mat["cp_J_kgK"])
+            length, width = (g[k] for k in size[key])
+            if g["ferShape"] == "round":
+                length = width
+            obj = _plate(mdl, name, length, width, z, height, material, g["ferShape"], g["ferR"])
+        if not obj:
+            raise RuntimeError("Icepak 建模失败：" + name)
+        objects[key] = obj
+        stack.append({"name": obj.name, "size_mm": [length, width, height], "z_mm": [z, z + height]})
+        z += height
+    return objects, stack, z
+
+
+def solve_case_full(label, spec):
+    """Full TX/RX enclosure, with separate material and boundary assignments."""
     tag = time.strftime("%H%M%S")
     project = os.path.join(OUT, "wpt_thermal_full_%s_%s.aedt" % (label, tag))
     ipk = Icepak(version="2025.2", non_graphical=True, new_desktop=True,
@@ -341,74 +469,40 @@ def solve_case_full(label, core_total_w):
     try:
         ipk.modeler.model_units = "mm"
         ipk.problem_type = "TemperatureOnly"
-        ipk.edit_design_settings(gravity_dir=2, ambient_temperature=AMBIENT_C,
-                                 radiation_temperature=AMBIENT_C,
-                                 default_fluid="air", default_solid="Al-Extruded",
-                                 skip_intersection_checks=True)
-        alu_mat = add_material(ipk, "WPT_Aluminum", ALU_K, ALU_RHO, ALU_CP)
-        fer_mat = add_material(ipk, FER_MATERIAL_NAME, FER_K, FER_RHO, FER_CP)
-        tim_mat = add_material(ipk, "WPT_TIM_%g" % TIM_K, TIM_K, TIM_RHO, TIM_CP)
-        pi_mat = add_material(ipk, "WPT_Insulation", INS_K, INS_RHO, INS_CP)
+        _configure_design(ipk)
+        other = spec.get("rx", spec)
         litz_mat = add_material(ipk, "WPT_Litz_effective", 40.0, 3200.0, 600.0)
-        mdl = ipk.modeler
-        shape = str(GEOM.get("ferShape", "round")).lower()
-        ferr = float(GEOM.get("ferR", 0) or 0)
-        alu_t, tim_t, fer_t, pi_t = GEOM["alu_t"], GEOM["tim_t"], GEOM["fer_t"], GEOM["pi_t"]
-        coil_h, gap = GEOM["coil_h"], GEOM.get("gap", 30.0)
-
-        def coil(name, z):
-            return _coil(mdl, name, z, coil_h, litz_mat)
-
-        z = 0.0
-        alu_tx = _plate(mdl, "AluminumPlate_TX", GEOM["DaluL"], GEOM["Dalu"], z, alu_t, alu_mat, shape, ferr) if _layer_on("alu") else None
-        if alu_tx is not None:
-            z += alu_t
-        tim_tx = _plate(mdl, "TIM_TX", GEOM["timL"], GEOM["timD"], z, tim_t, tim_mat, shape, ferr) if _layer_on("tim") else None
-        if tim_tx is not None:
-            z += tim_t
-        fer_tx = _plate(mdl, "Ferrite_TX", GEOM["DferL"], GEOM["Dfer"], z, fer_t, fer_mat, shape, ferr) if _layer_on("fer") else None
-        if fer_tx is not None:
-            z += fer_t
-        pi_tx = _plate(mdl, "PI_TX", GEOM["DferL"], GEOM["Dfer"], z, pi_t, pi_mat, shape, ferr) if _layer_on("ins") else None
-        if pi_tx is not None:
-            z += pi_t
-        coil_tx = coil("Coil_TX", z)
-        z += coil_h + gap
-        coil_rx = coil("Coil_RX", z)
-        z += coil_h
-        pi_rx = _plate(mdl, "PI_RX", GEOM["DferL"], GEOM["Dfer"], z, pi_t, pi_mat, shape, ferr) if _layer_on("ins") else None
-        if pi_rx is not None:
-            z += pi_t
-        fer_rx = _plate(mdl, "Ferrite_RX", GEOM["DferL"], GEOM["Dfer"], z, fer_t, fer_mat, shape, ferr) if _layer_on("fer") else None
-        if fer_rx is not None:
-            z += fer_t
-        tim_rx = _plate(mdl, "TIM_RX", GEOM["timL"], GEOM["timD"], z, tim_t, tim_mat, shape, ferr) if _layer_on("tim") else None
-        if tim_rx is not None:
-            z += tim_t
-        alu_rx = _plate(mdl, "AluminumPlate_RX", GEOM["DaluL"], GEOM["Dalu"], z, alu_t, alu_mat, shape, ferr) if _layer_on("alu") else None
+        tx, tx_stack, tx_end = _build_stack(ipk, spec, "TX", 0.0, litz_mat)
+        rx, rx_stack, _ = _build_stack(ipk, other, "RX", tx_end + spec["geometry"]["gap"], litz_mat)
+        coil_tx, coil_rx = tx["coil"], rx["coil"]
+        fer_tx, fer_rx = tx.get("fer"), rx.get("fer")
+        alu_tx, alu_rx = tx.get("alu"), rx.get("alu")
 
         ipk.modeler.change_region_padding(
             ["50mm", "50mm", "50mm", "50mm", "2mm", "2mm"],
             ["Absolute Offset"] * 6,
             direction=["+X", "-X", "+Y", "-Y", "+Z", "-Z"])
 
-        coil_tx_w = float(LOSSES.get("coil_tx_W") or 0.0)
-        coil_rx_w = float(LOSSES.get("coil_rx_W") or coil_tx_w or 0.0)
-        alu_each = float(LOSSES.get("aluminum_both_W") or 0.0) / 2.0
-        fer_each = core_total_w / 2.0
-        ipk.assign_solid_block(coil_tx.name, "%gW" % coil_tx_w, boundary_name="CoilTxLoss")
-        ipk.assign_solid_block(coil_rx.name, "%gW" % coil_rx_w, boundary_name="CoilRxLoss")
-        if fer_tx is not None:
-            ipk.assign_solid_block(fer_tx.name, "%gW" % fer_each, boundary_name="FerriteTxLoss")
-        if fer_rx is not None:
-            ipk.assign_solid_block(fer_rx.name, "%gW" % fer_each, boundary_name="FerriteRxLoss")
-        if alu_tx is not None:
-            ipk.assign_solid_block(alu_tx.name, "%gW" % alu_each, boundary_name="AluTxLoss")
-        if alu_rx is not None:
-            ipk.assign_solid_block(alu_rx.name, "%gW" % alu_each, boundary_name="AluRxLoss")
-        for obj in (tim_tx, tim_rx, pi_tx, pi_rx):
-            if obj is not None:
-                ipk.assign_solid_block(obj.name, "0W", boundary_name="Passive_" + obj.name)
+        losses = {}
+        for suffix, objects, model in (("tx", tx, spec), ("rx", rx, other)):
+            watts = model["losses"]
+            # Per-side, per-part watts come from that side's own single-plate
+            # fields.  The legacy aggregate (core_both_range_W/aluminum_both_W)
+            # is only a both-sides total and must not be split in half here.
+            # RX copper keeps its own loss_coil_rx (coil_rx_W); a legacy payload
+            # with only a numeric loss_coil_rx must not be overwritten by TX.
+            coil_w = watts["coil_W"] if suffix == "tx" else watts.get("coil_rx_W", watts["coil_W"])
+            values = {"coil": coil_w,
+                      "fer": watts["fer_W"],
+                      "alu": watts["alu_W"]}
+            for key, title in (("coil", "coil"), ("fer", "ferrite"), ("alu", "aluminum")):
+                losses[title + "_" + suffix] = values[key]
+                if suffix == "tx":
+                    losses[title] = values[key]  # legacy reports
+            for key, obj in objects.items():
+                if not ipk.assign_solid_block(obj.name, "%gW" % values.get(key, 0.0),
+                                              boundary_name="Loss_" + obj.name):
+                    raise RuntimeError("Icepak 热源设置失败：" + obj.name)
 
         region = ipk.modeler["Region"]
         bb = list(region.bounding_box)
@@ -424,18 +518,15 @@ def solve_case_full(label, core_total_w):
                 pass
         if bottom is None or top is None:
             raise RuntimeError("未找到机柜上/下表面，无法施加双侧 HTC")
-        for f, nm in ((bottom, "CabinetBottomHTC"), (top, "CabinetTopHTC")):
-            _wall_htc(ipk, f.id, nm)
+        for f, nm, model in ((bottom, "CabinetBottomHTC", spec), (top, "CabinetTopHTC", other)):
+            if not _wall_htc(ipk, f.id, nm, model["effective_htc_W_m2K"]):
+                raise RuntimeError("Icepak 边界设置失败：" + nm)
 
-        try:
-            ipk.globalMeshSettings(int(MESH_TYPE))
-        except Exception:
-            pass
+        _apply_mesh(ipk)
         setup = ipk.create_setup("SteadyState", setup_type=12)
         setup.props["Convergence Criteria - Max Iterations"] = 40
         setup.update()
-        if ipk.validate_simple() != 1:
-            raise RuntimeError("Icepak full-model validation failed")
+        validation = _validate_design(ipk, project)
         ok = ipk.analyze_setup("SteadyState", cores=4, blocking=True)
         if not ok:
             raise RuntimeError("Icepak full-model solve returned False")
@@ -464,16 +555,16 @@ def solve_case_full(label, core_total_w):
             "ferrite_max_C": _max_optional(ft, fr),
             "aluminum_tx_max_C": at, "aluminum_rx_max_C": ar,
             "aluminum_max_C": _max_optional(at, ar),
-            "losses_W": {"coil": coil_tx_w, "coil_tx": coil_tx_w, "coil_rx": coil_rx_w,
-                         "ferrite": fer_each, "aluminum": alu_each},
+            "losses_W": losses,
             "project": project,
-            "objects": [o.name for o in (alu_tx, tim_tx, fer_tx, pi_tx, coil_tx,
-                                          coil_rx, pi_rx, fer_rx, tim_rx, alu_rx)
-                        if o is not None],
-            "thermal_note": "TX+RX 双侧全模型（分侧铜损，铝/铁对称分摊）；%s%s" % (
+            "objects": [o.name for o in (*tx.values(), *rx.values())],
+            "stack_mm": {"tx": tx_stack, "rx": rx_stack},
+            "thermal_note": "TX+RX 双侧全模型（%s）；%s%s" % (
+                "分侧几何" if spec["rx_split"] else "联动几何",
                 "显式外表面辐射" if RADIATION else "HTC 等效对流+辐射，未显式辐射",
                 "；接触热阻已折算" if CONTACT_R > 0 else ""),
         }
+        _mesh_evidence(ipk, result, validation)
         result["hottest_C"] = _max_optional(
             result["coil_max_C"], result["ferrite_max_C"], result["aluminum_max_C"])
         result["plausible"] = bool(AMBIENT_C - 5 <= result["hottest_C"] <= 200)
@@ -491,6 +582,25 @@ def solve_case_full(label, core_total_w):
             ipk.release_desktop(close_projects=False)
         except Exception:
             pass
+
+
+def _legacy_rx_sources(spec):
+    """Where the legacy-symmetric RX side's watts actually come from.
+
+    Old full-model payloads only had a numeric ``loss_coil_rx`` (or nothing):
+    the RX coil then carries that explicit value while RX ferrite/aluminium
+    reuse the TX numbers (``legacy-symmetric``).  A layer that is off is
+    ``not-installed`` and contributes 0 W.  Mirrors solve_case_full order.
+    """
+    snap = spec.get("input_snapshot") or {}
+    raw = snap.get("loss_coil_rx")
+    coil_supplied = raw is not None and not (isinstance(raw, str) and not raw.strip())
+    layers = spec.get("layers") or {}
+    out = {"coil": "explicit" if coil_supplied else "legacy-symmetric"}
+    for part in ("fer", "alu"):
+        on = bool((layers.get(part) or {}).get("on"))
+        out[part] = "legacy-symmetric" if on else "not-installed"
+    return out
 
 
 def solve_payload(q):
@@ -538,9 +648,46 @@ def solve_payload(q):
     core_total_w = float(spec["losses"]["core_both_range_W"][1])
     label = spec["label"]
     if spec["full_model"]:
-        r = solve_case_full(label, core_total_w)
+        r = solve_case_full(label, spec)
     else:
         r = solve_case(label, core_total_w)
+    r["rx_split"] = spec["rx_split"]
+    r["rx_heat_split"] = spec.get("rx_heat_split", False)
+    r["loss_mode"] = spec.get("loss_mode")
+    r["loss_provenance"] = spec.get("loss_provenance")
+    r["model_side"] = spec["model_side"]
+    if spec["full_model"]:
+        legacy = spec.get("loss_mode") == "legacy-symmetric"
+        r["sides"] = {}
+        for side, model in (("tx", spec), ("rx", spec.get("rx", spec))):
+            r["sides"][side] = {k: model[k] for k in ("geometry", "geometry_build", "layers", "htc")}
+            r["sides"][side]["materials"] = {k: model[k + "_thermal"] for k in ("fer", "alu", "ins", "tim")}
+            # Per-side losses only: the three single-plate watts actually
+            # assigned to this side plus where they came from.  The internal
+            # spec's *_both_* aggregates are NOT per-side values and are never
+            # serialized here, so this block always matches losses_W.
+            watts = model["losses"]
+            coil_w = watts["coil_W"] if side == "tx" else watts.get("coil_rx_W", watts["coil_W"])
+            if side == "rx" and legacy:
+                sources = _legacy_rx_sources(spec)
+            else:
+                sources = dict(watts["sources"])
+            r["sides"][side]["losses"] = {
+                "coil_W": coil_w,
+                "fer_W": watts["fer_W"],
+                "alu_W": watts["alu_W"],
+                "sources": sources,
+            }
+        if legacy:
+            # Keep the top-level provenance in step with the actual per-side
+            # labels (an explicit numeric loss_coil_rx is not a symmetric copy).
+            prov = copy.deepcopy(spec.get("loss_provenance"))
+            if isinstance(prov, dict) and "rx" in prov:
+                prov["rx"] = dict(r["sides"]["rx"]["losses"]["sources"])
+                r["loss_provenance"] = prov
+    else:
+        for part in ("coil", "ferrite", "aluminum"):
+            r[part + "_" + spec["model_side"] + "_max_C"] = r.get(part + "_max_C")
     r["loss_src"] = q.get("loss_src") or {}
     r["alu_type"] = spec["alu_type"]
     r["tim_size_mm"] = round(geometry["timD"], 2)

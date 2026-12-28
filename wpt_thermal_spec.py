@@ -90,7 +90,177 @@ def _layer(requested_on, thickness):
     }
 
 
+_RX_HEAT_KEYS = ("loss_coil_rx", "loss_fer_rx", "loss_alu_rx")
+
+
+def _rx_heat_contract(q) -> str:
+    """Classify the RX heat contract of a linked-geometry full model.
+
+    ``per-side`` means the caller speaks the modern per-side heat contract:
+    any ferrite/aluminium RX key is present at all (even an explicit null), or
+    ``loss_coil_rx`` is present but blank.  In that mode a missing installed
+    layer is a hard error before a solver starts, and an explicit null is
+    missing - it never falls back to the TX numbers.  ``legacy`` means only a
+    numeric ``loss_coil_rx`` (or no RX heat field at all): old payloads that
+    predate per-side heat keep their previous symmetric mapping.
+    """
+    if "loss_fer_rx" in q or "loss_alu_rx" in q:
+        return "per-side"
+    if "loss_coil_rx" in q and not _supplied(q, "loss_coil_rx"):
+        return "per-side"
+    return "legacy"
+
+
+def _missing_heat(q, layers, coil_keys, part_suffix):
+    """Installed-layer heat keys absent from a modern per-side contract.
+
+    ``part_suffix`` is ``""`` for the TX fields (``loss_fer`` ...) and
+    ``"_rx"`` for the RX fields (``loss_fer_rx`` ...).  An explicit 0 W is a
+    value and is never missing; a layer that is off needs no heat field.
+    """
+    missing = []
+    if not any(_supplied(q, key) for key in coil_keys):
+        missing.append(coil_keys[0])
+    for part in ("fer", "alu"):
+        if layers[part]["on"] and not _supplied(q, "loss_%s%s" % (part, part_suffix)):
+            missing.append("loss_%s%s" % (part, part_suffix))
+    return missing
+
+
+def _validate_rx_heat_values(q):
+    """Reject non-finite / negative per-side RX heat before any solver."""
+    for key in _RX_HEAT_KEYS:
+        if _supplied(q, key):
+            _number(q, key, nonnegative=True)
+
+
+def _apply_side_totals(tx, other):
+    """Roll both sides' single-plate losses into the top-level aggregate.
+
+    ``aluminum_both_W``/``core_both_range_W`` stay "both sides total".  With a
+    real per-side split this is tx + rx; the legacy symmetric mode keeps 2xTX.
+    """
+    tx_loss, rx_loss = tx["losses"], other["losses"]
+    tx_loss["aluminum_both_W"] = tx_loss["alu_W"] + rx_loss["alu_W"]
+    total_fer = tx_loss["fer_W"] + rx_loss["fer_W"]
+    tx_loss["core_both_range_W"] = [total_fer, total_fer]
+    tx_loss["coil_rx_W"] = rx_loss["coil_W"]
+    tx["loss_provenance"] = {"tx": dict(tx_loss["sources"]), "rx": dict(rx_loss["sources"])}
+
+
+def _linked_heat_split(q, tx):
+    """Full model with linked geometry: RX heat is per side only when declared.
+
+    Geometry linkage is not heat linkage.  With the modern per-side contract
+    the RX side gets its own values; a missing installed-layer field is an
+    error before any solver runs (an explicit null is missing, never a silent
+    reuse of TX).  Old full-model payloads with only a numeric ``loss_coil_rx``
+    or no RX heat field at all keep the symmetric mapping (both sides reuse
+    the TX values) and are labelled ``legacy-symmetric``.
+    """
+    if _rx_heat_contract(q) == "legacy":
+        tx["rx_heat_split"] = False
+        tx["loss_mode"] = "legacy-symmetric"
+        tx["loss_provenance"] = {
+            "tx": dict(tx["losses"]["sources"]),
+            "rx": {"coil": "legacy-symmetric", "fer": "legacy-symmetric",
+                   "alu": "legacy-symmetric"},
+        }
+        return tx
+    _validate_rx_heat_values(q)
+    missing = _missing_heat(q, tx["layers"], ("loss_coil", "loss_coil_W"), "")
+    missing += _missing_heat(q, tx["layers"], ("loss_coil_rx",), "_rx")
+    if missing:
+        raise ValueError("分侧热模型缺少已装层热源：%s（允许显式 0 W）" % ", ".join(missing))
+    rq = copy.deepcopy(dict(q))
+    for key in ("rx", "loss_coil", "loss_coil_W", "loss_fer", "loss_alu",
+                "loss_coil_rx", "loss_fer_rx", "loss_alu_rx"):
+        rq.pop(key, None)
+    rq["loss_coil"] = _number(q, "loss_coil_rx", nonnegative=True)
+    if _supplied(q, "loss_fer_rx"):
+        rq["loss_fer"] = _number(q, "loss_fer_rx", nonnegative=True)
+    if _supplied(q, "loss_alu_rx"):
+        rq["loss_alu"] = _number(q, "loss_alu_rx", nonnegative=True)
+    rq["fullModel"] = 1
+    try:
+        other = _side_spec(rq)
+    except (ValueError, TypeError) as exc:
+        raise ValueError("rx: %s" % exc) from exc
+    tx["rx"] = other
+    tx["rx_heat_split"] = True
+    tx["loss_mode"] = "linked-geometry-per-side-heat"
+    _apply_side_totals(tx, other)
+    return tx
+
+
 def build_thermal_spec(q) -> dict:
+    """Normalize the payload; geometry linkage and heat linkage stay separate.
+
+    ``rx_split`` keeps its original meaning: whether RX carries its own thermal
+    geometry.  Heat sources may be split per side even when the geometry is
+    linked (``rx_heat_split``).
+    """
+    tx = _side_spec(q)
+    rx = q.get("rx")
+    tx["rx_split"] = rx is not None
+    tx["model_side"] = "both" if tx["full_model"] else q.get("modelSide", "tx")
+    if tx["model_side"] not in ("both", "tx", "rx") or (not tx["full_model"] and tx["model_side"] == "both"):
+        raise ValueError("半模型 modelSide 必须是 tx/rx")
+    if rx is None:
+        if not tx["full_model"]:
+            tx["rx_heat_split"] = False
+            tx["loss_mode"] = "half-model"
+            tx["loss_provenance"] = {tx["model_side"]: dict(tx["losses"]["sources"])}
+            return tx
+        return _linked_heat_split(q, tx)
+    if not tx["full_model"]:
+        raise ValueError("独立 rx 需要 fullModel；半模型请直接提交所选侧几何")
+    if not isinstance(rx, Mapping) or not rx or "rx" in rx:
+        raise ValueError("rx 必须是独立的热几何对象")
+    if not _supplied(q, "loss_coil_rx"):
+        raise ValueError("分侧热模型必须给出 loss_coil_rx（允许 0 W）")
+    # 只共享工况；禁止漏传线圈几何时静默造出默认圆环。
+    shape = str(rx.get("shape") or "").lower()
+    required = ("OD", "ID") if shape == "circ" else ("geomLout", "geomWout", "geomLin", "geomWin")
+    if shape not in ("circ", "sq", "rect") or not all(_supplied(rx, k) for k in (*required, "coilH")):
+        raise ValueError("rx 缺少有效的 shape、内外尺寸或 coilH")
+    shared = ("gap", "ambient", "ambient_C", "cool", "fan", "fanQ", "baseHtc",
+              "contactR", "radiation", "htcCalibrated", "meshType")
+    rq = {k: v for k, v in rx.items() if k not in shared}
+    for key in shared:
+        if key in q:
+            rq[key] = q[key]
+    # rx 是独立热几何对象；任何随几何夹带的 loss_* 键都不可信，逐侧热源只认顶层 *_rx。
+    for key in ("loss_coil", "loss_coil_W", "loss_fer", "loss_alu",
+                "loss_coil_rx", "loss_fer_rx", "loss_alu_rx"):
+        rq.pop(key, None)
+    rq["gap"] = tx["geometry"]["gap"]
+    rq["ambient"] = tx["ambient_C"]
+    rq["contactR"] = tx["contact_R_m2K_W"]
+    rq.setdefault("hEff", tx["hEff_W_m2K"])
+    rq["loss_coil"] = tx["losses"]["coil_rx_W"]
+    # Per-side RX heat comes only from its own *_rx field; never fall back to TX.
+    if _supplied(q, "loss_fer_rx"):
+        rq["loss_fer"] = _number(q, "loss_fer_rx", nonnegative=True)
+    if _supplied(q, "loss_alu_rx"):
+        rq["loss_alu"] = _number(q, "loss_alu_rx", nonnegative=True)
+    try:
+        other = _side_spec(rq)
+    except (ValueError, TypeError) as exc:
+        raise ValueError("rx: %s" % exc) from exc
+    missing = _missing_heat(q, other["layers"], ("loss_coil_rx",), "_rx")
+    missing += _missing_heat(q, tx["layers"], ("loss_coil", "loss_coil_W"), "")
+    if missing:
+        raise ValueError("rx 缺少已装层热源：%s（允许显式 0 W）" % ", ".join(missing))
+    tx["rx"] = other
+    tx["rx_heat_split"] = True
+    tx["loss_mode"] = "split-geometry-per-side-heat"
+    _apply_side_totals(tx, other)
+    tx["geometry_note"] = "TX：%s；RX：%s" % (tx["geometry_note"], other["geometry_note"])
+    return tx
+
+
+def _side_spec(q) -> dict:
     """Return a validated, JSON-friendly thermal model spec.
 
     Raises TypeError for a non-mapping payload and ValueError for non-finite or
@@ -122,8 +292,8 @@ def build_thermal_spec(q) -> dict:
     if coil_shape == "circ" and id_ >= od:
         raise ValueError("ID 必须小于 OD")
 
-    geom_lout = _number(q, "geomLout", default=None, positive=True)
-    geom_wout = _number(q, "geomWout", default=None, positive=True)
+    geom_lout = _number(q, "geomLout", default=None, positive=True) if coil_shape != "circ" else None
+    geom_wout = _number(q, "geomWout", default=None, positive=True) if coil_shape != "circ" else None
     geom_lin = _number(q, "geomLin", default=None, nonnegative=True)
     geom_win = _number(q, "geomWin", default=None, nonnegative=True)
     geometry_fallback = None
@@ -195,7 +365,10 @@ def build_thermal_spec(q) -> dict:
     h_eff = _number(q, "hEff", "h_eff", default=None, positive=True)
     base_htc = _number(q, "baseHtc", "base_htc", default=None, positive=True)
     area_factor = _number(q, "areaFactor", "area_factor", default=DEFAULT_AREA_FACTOR, positive=True)
-    if alu_type == "plate":
+    # The enhancement represents fin area, not a multiplier on bare walls.
+    # Preserve the legacy default only for an installed, potentially finned sink.
+    fin_h = _number(q, "finH", default=None, nonnegative=True)
+    if not layers["alu"]["on"] or alu_type == "plate" or fin_h == 0:
         area_factor = 1.0
 
     contact_r = _number(q, "contactR", "contact_r", default=0.0, nonnegative=True)
@@ -246,11 +419,27 @@ def build_thermal_spec(q) -> dict:
         loss_rx = loss_coil
     loss_alu = _number(q, "loss_alu", default=0.0, nonnegative=True)
     loss_fer = _number(q, "loss_fer", default=0.0, nonnegative=True)
+
+    def _loss_source(part, supplied):
+        if part in ("fer", "alu") and not layers[part]["on"]:
+            return "not-installed"
+        return "explicit" if supplied else "missing-default-0"
+
+    coil_supplied = _supplied(q, "loss_coil") or _supplied(q, "loss_coil_W")
     losses = {
         "coil_tx_W": loss_coil,
         "coil_rx_W": loss_rx,
         "aluminum_both_W": loss_alu * 2.0 if layers["alu"]["on"] else 0.0,
         "core_both_range_W": [loss_fer * 2.0, loss_fer * 2.0] if layers["fer"]["on"] else [0.0, 0.0],
+        # 单侧单板值：全模型逐侧赋热直接消费这三个字段。
+        "coil_W": loss_coil,
+        "fer_W": loss_fer if layers["fer"]["on"] else 0.0,
+        "alu_W": loss_alu if layers["alu"]["on"] else 0.0,
+        "sources": {
+            "coil": _loss_source("coil", coil_supplied),
+            "fer": _loss_source("fer", _supplied(q, "loss_fer")),
+            "alu": _loss_source("alu", _supplied(q, "loss_alu")),
+        },
     }
 
     mesh_type = int(_number(q, "meshType", default=3, positive=True))

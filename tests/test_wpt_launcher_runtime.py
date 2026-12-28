@@ -108,7 +108,9 @@ class BridgeResilienceTests(unittest.TestCase):
         self.assertFalse(L.bridge_api_ok({"ok": True}))
         self.assertFalse(L.bridge_api_ok({"ok": True, "api_version": 1}))
         self.assertFalse(L.bridge_api_ok({"ok": True, "api_version": 2}))
-        self.assertTrue(L.bridge_api_ok({"ok": True, "api_version": 3}))
+        self.assertFalse(L.bridge_api_ok({"ok": True, "api_version": 3}))
+        self.assertFalse(L.bridge_api_ok({"ok": True, "api_version": 4}))
+        self.assertTrue(L.bridge_api_ok({"ok": True, "api_version": 5}))
 
     def test_calib_addr_normalizes_url_input(self):
         import wpt_bridge

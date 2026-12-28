@@ -11,6 +11,8 @@ import shutil
 import tempfile
 import time
 import unittest
+import zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import sys
@@ -178,16 +180,29 @@ class ProjectLibraryPageTests(unittest.TestCase):
                 page.evaluate("update()")
                 page.click("#secReport .sech")
                 page.wait_for_timeout(300)
-                target = Path(self.tmp) / "report.doc"
+                target = Path(self.tmp) / "report.docx"
                 with page.expect_download(timeout=60000) as info:
                     page.click("#wordBtn")
                 download = info.value
-                self.assertTrue(download.suggested_filename.endswith(".doc"))
+                self.assertTrue(download.suggested_filename.endswith(".docx"))
                 download.save_as(str(target))
-                text = target.read_text(encoding="utf-8", errors="replace")
-                self.assertIn("WPT Pad", text)
-                self.assertIn("详细工程附录", text)
-                self.assertIn("urn:schemas-microsoft-com:office:word", text)
+                with zipfile.ZipFile(target) as z:
+                    root = ET.fromstring(z.read("word/document.xml"))
+                    text = "".join(root.itertext())
+                    self.assertIn("WPT Pad", text)
+                    self.assertIn("详细工程附录", text)
+                    self.assertIn("当前电压、工作电流", text)
+                    self.assertNotIn("undefined", text)
+                    self.assertNotIn("${d.", text)
+                    self.assertGreaterEqual(len(root.findall(".//{*}drawing")), 4)
+                    for extent in root.findall(".//{*}extent"):
+                        self.assertLessEqual(int(extent.get("cx")), 10092 * 635)
+                    tables = root.findall(".//{*}tbl")
+                    self.assertTrue(tables)
+                    for table in tables:
+                        grid = table.findall("./{*}tblGrid/{*}gridCol")
+                        self.assertEqual(10092, sum(int(c.get("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}w")) for c in grid))
+                        self.assertIsNone(table.find(".//{*}noWrap"))
             finally:
                 browser.close()
 

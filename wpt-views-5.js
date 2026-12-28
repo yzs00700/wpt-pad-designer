@@ -166,14 +166,17 @@
 
   function buildLegend() {
     var box = el('legend'); if (!box) return;
+    var d = VIEW.d;
+    var sides = !d ? [] : d.side === 'tx' ? [d] : d.side === 'rx' ? [d.rx || d] : [d, d.rx || d];
+    var plate = sides.find(function (sd) { return sd.aluOn; });
     var items = LAYERS.map(function (l) {
-      if (l.k === 'alu' && VIEW.d) {
-        return { k: l.k, n: VIEW.d.aluType === 'heatsink' ? '散热器' : (VIEW.d.aluMetal === false ? '板材' : '铝板'), c: l.c };
+      if (l.k === 'alu' && plate) {
+        return { k: l.k, n: plate.aluType === 'heatsink' ? '散热器' : (plate.aluMetal === false ? '板材' : '铝板'), c: l.c };
       }
       return l;
     }).filter(function (l) {
       /* 散热筋属于散热器本体，不在图例中单列（独立铝板无筋） */
-      return l.k !== 'fin';
+      return l.k !== 'fin' && sides.some(function (sd) { return l.k === 'coil' || !!sd[l.k + 'On']; });
     });
     if (VIEW.d && VIEW.d.shape === 'dd' && (VIEW.d.ddType || 'dd') === 'ddq') {
       items.push({ k: 'coilQ', n: 'Q 线圈', c: '#4da3ff' });

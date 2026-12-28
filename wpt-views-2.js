@@ -79,7 +79,7 @@
     var Ro = d.OD / 2, Ri = d.ID / 2, i;
     /* 线径统一取最终选型 Litz 的成品外径；仅在几何放不下时按节距收敛，避免穿模 */
     var wire = +d.bundleOD > 0 ? +d.bundleOD : 2;
-    var turnGap = +d.turnIns > 0 ? +d.turnIns : 0.2;
+    var turnGap = d.turnIns == null ? 0.2 : +d.turnIns;
     var tight = wire + turnGap;
     var pitchX = (Lout - Lin) / 2 / N, pitchZ = (Wout - Win) / 2 / N;
     /* 匝间紧密排列：以“束径+匝隙”为节距并从外缘起排；窗口不足时才按可用节距收敛 */

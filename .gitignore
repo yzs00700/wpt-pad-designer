@@ -46,6 +46,8 @@ wpt-views.js
 !validation_coils_measured.json
 !validation_split_rx_2d.json
 !validation_split_rx_3d.json
+!validation_split_sq_rect_request.json
+!validation_split_sq_rect_result.json
 !materials.json
 !tools/smoke_2d_request.json
 # 首次启动导入的旧工程种子（随仓库发布，保证首次运行可复现）

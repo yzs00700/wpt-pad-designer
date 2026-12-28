@@ -99,10 +99,15 @@ class PayloadContractTests(unittest.TestCase):
         self.assertEqual(contract.validate_3d_payload(q), [])
         bad_shape = dict(q)
         bad_shape["rx"] = dict(q["rx"], shape="rect")
-        self.assertTrue(any("仅支持圆形" in e for e in contract.validate_3d_payload(bad_shape)))
-        sq_tx = dict(q, shape="sq", geomLout=200, geomWout=200)
-        errors = contract.validate_3d_payload(sq_tx)
-        self.assertTrue(any("TX shape 必须为 circ" in e for e in errors), errors)
+        self.assertTrue(any("rx.geomLout" in e for e in contract.validate_3d_payload(bad_shape)))
+        sq = dict(shape="sq", geomLout=200, geomWout=200, geomLin=110, geomWin=110, N=8)
+        rect = dict(shape="rect", geomLout=230, geomWout=160, geomLin=110, geomWin=70, N=6)
+        for a in (q["rx"], sq, rect):
+            for b in (q["rx"], sq, rect):
+                self.assertEqual(contract.validate_3d_payload({**q, **a, "rx": b}), [], (a,b))
+        for bad in (dict(sq,geomWin=80),dict(rect,geomWin=160),dict(rect,geomLin=float("nan")),
+                    dict(sq,N=2.5),dict(rect,structureType="array"),dict(rect,shape="dd"),{}):
+            self.assertTrue(contract.validate_3d_payload(dict(q,rx=bad)),bad)
         bad_rx = dict(q)
         bad_rx["rx"] = dict(q["rx"], N=0, OD=100, ID=150, tf=float("nan"))
         errors = contract.validate_3d_payload(bad_rx)
@@ -170,7 +175,7 @@ class PayloadContractTests(unittest.TestCase):
 
 
 class Bridge3dSplitGuardTests(unittest.TestCase):
-    """3D 分侧入口守卫：不需要 AEDT，只验证非圆形/非 circ 请求在建模前被拒绝。"""
+    """3D 分侧入口守卫：不需要 AEDT，校验窗口、引线位置与未开放结构。"""
 
     def _load(self, tmpdir):
         import importlib
@@ -203,14 +208,14 @@ class Bridge3dSplitGuardTests(unittest.TestCase):
             finally:
                 sys.modules.pop("wpt_bridge_3d", None)
 
-    def test_non_circular_split_is_rejected_before_modeling(self):
+    def test_incomplete_split_is_rejected_before_modeling(self):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             mod = self._load(tmp)
             with self.assertRaises(ValueError) as cm:
                 mod.build_and_solve_3d({"shape": "rect", "OD": 250, "ID": 120, "N": 12,
                                         "rx": {"shape": "circ", "OD": 180, "ID": 70, "N": 8}})
-            self.assertIn("仅支持圆形", str(cm.exception))
+            self.assertIn("geomLout", str(cm.exception))
             with self.assertRaises(ValueError):
                 mod.build_and_solve_3d({"shape": "sq", "OD": 250, "ID": 120, "N": 12,
                                         "rx": {"shape": "circ"}})
@@ -220,7 +225,79 @@ class Bridge3dSplitGuardTests(unittest.TestCase):
             with self.assertRaises(ValueError) as cm2:
                 mod.build_and_solve_3d({"shape": "circ", "OD": 250, "ID": 120, "N": 12,
                                         "rx": {"shape": "rect", "OD": 180, "ID": 70, "N": 8}})
-            self.assertIn("RX 目前仅支持圆形", str(cm2.exception))
+            self.assertIn("rx.geomWout", str(cm2.exception))
+
+    def test_spiral_does_not_change_requested_conductor(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            mod = self._load(tmp)
+            for kind in ('circ', 'rect', 'sq'):
+                q = dict(OD=100, ID=60, geomLout=100, geomWout=100, geomLin=60, geomWin=60, N=10)
+                with self.subTest(kind=kind):
+                    with self.assertRaisesRegex(ValueError, '窗口不足'):
+                        mod._winding_3d(q, kind, 2, 3)
+                    self.assertEqual(mod._winding_3d(q, kind, 1.5, 3)['wire_d'], 1.5)
+                    with self.assertRaisesRegex(ValueError, '线径'):
+                        mod._winding_3d(q, kind, 0.6, 3)
+
+    def test_rect_spiral_uses_each_axis_and_negative_y_terminals(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            mod = self._load(tmp)
+            q = dict(geomLout=240, geomWout=160, geomLin=120, geomWin=80, N=5)
+            side = mod._winding_3d(q, "rect", 3, 4)
+            pts = mod._spiral_points(side, 8)
+            self.assertEqual(pts[0], [0, -78.5, 8])
+            self.assertEqual(pts[-1], [0, -41.5, 8])
+            self.assertAlmostEqual(max(p[0] for p in pts), 115.65, delta=0.2)
+            self.assertTrue(all(p[2] == 8 for p in pts))
+            with self.assertRaisesRegex(ValueError, "窗口不足"):
+                mod._winding_3d(dict(q, geomWin=158), "rect", 3, 4)
+
+
+class Winding2dTests(unittest.TestCase):
+    def test_ferrite_samples_preserve_phase_and_reject_missing_tile(self):
+        from types import SimpleNamespace
+        from wpt_bridge import _ferrite_phases_2d
+        def read(**kw):
+            self.assertEqual((kw['quantity'], kw['is_vector']), ('Mag_B', False))
+            phase = int(kw['intrinsics']['Phase'][:-3])
+            if kw['object_name'] == 'missing' and phase == 45:
+                return None
+            return (phase + (2 if kw['object_name'] == 'tx' else 1)) / 1000
+        post = SimpleNamespace(get_scalar_field_value=read)
+        rows, errors = _ferrite_phases_2d(post, 'Setup1', 85000, ['tx', 'rx'])
+        self.assertFalse(errors)
+        self.assertEqual([x['max_T'] for x in rows], [.002, .047, .092, .137])
+        rows, errors = _ferrite_phases_2d(post, 'Setup1', 85000, ['tx', 'missing'])
+        self.assertIn('missing@45deg', errors[0])
+        self.assertEqual([x['max_T'] for x in rows], [.002, None, .092, .137])
+        self.assertEqual(_ferrite_phases_2d(post, 'Setup1', 85000, []), ([], []))
+
+    def test_sinusoidal_rms_is_converted_once_at_solver_boundary(self):
+        from wpt_bridge import _excitation_2d
+        q = dict(I_tx=2, I_rx=1, phase_tx=10, phase_rx=-80)
+        e = _excitation_2d(q)
+        self.assertEqual(e['basis'], 'rms_to_peak_v1')
+        for side in ('tx', 'rx'):
+            self.assertEqual(e[f'phase_{side}_deg'], q[f'phase_{side}'])
+            self.assertEqual(e[f'I_{side}_rms'], q[f'I_{side}'])
+            self.assertAlmostEqual(e[f'I_{side}_peak']**2 / 2, q[f'I_{side}']**2)
+        self.assertEqual(_excitation_2d({})['I_rx_peak'], 0)
+        for bad in (dict(I_tx=0), dict(I_tx=float('inf')), dict(I_rx=-1), dict(phase_rx=float('nan'))):
+            with self.assertRaises(ValueError):
+                _excitation_2d(bad)
+
+    def test_zero_gap_bundle_conflicts_and_small_inner_radius(self):
+        from wpt_bridge import _bundle_2d, _radii_2d
+        self.assertEqual(_bundle_2d(dict(turnIns=0, bundleOD=1.6), 100, .1, .55, .2, 'TX'), (1.6, 0))
+        self.assertEqual(_bundle_2d({}, 100, .1, .25, .2, 'TX'), (2, .2))
+        self.assertEqual(_radii_2d(12, 4, 2, 'RX'), (2, 6))
+        for q in (dict(bundleOD=0.8), dict(bundleOD=float('nan')), dict(turnIns=-.1)):
+            with self.assertRaises(ValueError):
+                _bundle_2d(q, 100, .1, .55, .2, 'TX')
+        with self.assertRaises(ValueError):
+            _radii_2d(12, 4, 2.5, 'RX')
 
 
 class BridgeInterfaceTests(unittest.TestCase):

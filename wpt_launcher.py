@@ -29,10 +29,10 @@ from pathlib import Path
 import wpt_projects
 
 APP_NAME = "WPT Pad"
-VERSION = "1.4"
-DISPLAY_VERSION = "2026 R1.4"
+VERSION = "1.4.6"
+DISPLAY_VERSION = "2026 R1.4.6"
 # Bump when the bridge HTTP contract changes; old warm bridges must not be reused.
-API_VERSION = 3
+API_VERSION = 5
 PORTS = list(range(8765, 8786))
 START_TIMEOUT_S = 180.0
 
@@ -330,6 +330,8 @@ def start_static_bridge(port: int, data_dir: Path):
                 return self._file("wpt-pad-designer.html", "text/html; charset=utf-8")
             if path == "/materials.json":
                 return self._file("materials.json", "application/json; charset=utf-8")
+            if path == "/vendor/docx.umd.js":
+                return self._file("vendor/docx.umd.js", "application/javascript; charset=utf-8")
             if path == "/favicon.ico":
                 return self._json({}, 404)
             return self._json({"error": "not found: %s" % path}, 404)
@@ -471,7 +473,7 @@ def _app_menu(data_dir: Path, window):
             import ctypes
             ctypes.windll.user32.MessageBoxW(
                 0,
-                "WPT Pad 2026 R1.4\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
+                "WPT Pad 2026 R1.4.6\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
                 "未安装 AEDT 时可使用本地解析计算。",
                 "关于 WPT Pad", 0x40)
         except Exception:
@@ -703,7 +705,7 @@ def _expose_native_ui(window, data_dir: Path) -> None:
             import ctypes
             ctypes.windll.user32.MessageBoxW(
                 0,
-                "WPT Pad 2026 R1.4\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
+                "WPT Pad 2026 R1.4.6\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
                 "未安装 AEDT 时可使用本地解析计算。",
                 "关于 WPT Pad", 0x40)
         except Exception:
@@ -1046,7 +1048,7 @@ font-size:11.5px;line-height:1.3;color:#8fb3a5}
 </style></head><body><div class="box">
 <div class="logoWrap">__LOGO__</div>
 <div class="en">WPT Pad</div>
-<div class="cn">无线充设计器<span class="ver">2026 R1.4</span></div>
+<div class="cn">无线充设计器<span class="ver">2026 R1.4.6</span></div>
 <div class="rule"></div>
 <div class="support">支持 ANSYS AEDT 2025 R2</div>
 <div class="row"><span class="l">__STATUS__</span><span class="r">__HINT__</span></div>
@@ -1429,13 +1431,13 @@ def ensure_desktop_shortcut(data_dir: Path | None = None):
     script = (
         "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
         "$d=[Environment]::GetFolderPath('Desktop');"
-        "$l=Join-Path $d 'WPT Pad 2026 R1.4.lnk';"
+        "$l=Join-Path $d 'WPT Pad 2026 R1.4.6.lnk';"
         "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($l);"
         "if($s.TargetPath -ne '" + e + "' -or $s.WorkingDirectory -ne '" + w + "'){"
         "$s.TargetPath='" + e + "';"
         "$s.WorkingDirectory='" + w + "';"
         "$s.IconLocation='" + e + ",0';"
-        "$s.Description='WPT Pad 2026 R1.4';"
+        "$s.Description='WPT Pad 2026 R1.4.6';"
         "$s.Save()}"
         ";Write-Output $l"
     )

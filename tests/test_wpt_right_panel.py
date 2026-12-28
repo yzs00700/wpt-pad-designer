@@ -52,7 +52,14 @@ class RightPanelLayoutTests(unittest.TestCase):
                   const item = list.items.find(i => i.file.indexOf('100W-A') >= 0 && i.file.indexOf('TX') >= 0) || list.items[0];
                   await loadProject(item.file);
                   await new Promise(r => setTimeout(r, 300));
-                  const groups = [...document.querySelectorAll('#params tr.grp td')].map(td => td.textContent.trim());
+                  const section = document.getElementById('params').closest('.rsec');
+                  const headings = () => [...section.querySelectorAll('.subhd')].map(h =>
+                    h.querySelector('.subno').textContent + ' ' + h.lastElementChild.textContent);
+                  const groups = headings();
+                  const split = document.getElementById('rxSplit');
+                  split.click();
+                  const splitGroups = headings();
+                  split.click();
                   const labels = id => [...document.querySelectorAll('#' + id + ' tr')]
                     .map(tr => {
                       const td = tr.querySelector('td');
@@ -73,7 +80,7 @@ class RightPanelLayoutTests(unittest.TestCase):
                     }).filter(Boolean);
                   const lead = document.getElementById('leadNote');
                   return {
-                    groups,
+                    groups, splitGroups,
                     dup,
                     topoAligns: aligns('topoTbl'),
                     litz: (document.getElementById('litzODHint') || {}).textContent || '',
@@ -88,9 +95,11 @@ class RightPanelLayoutTests(unittest.TestCase):
 
         self.assertEqual([], errors)
         self.assertEqual(
-            ["4.1 绕组与工作点", "4.2 利兹线与铜截面", "4.3 电阻与损耗", "4.4 磁场与 EMC"],
+            ["4.1 绕组与工作点", "4.2 利兹线与铜截面", "4.3 电阻与损耗", "4.4 磁场与 EMC",
+             "4.5 线圈 TX / RX · 自感与 Q"],
             result["groups"],
         )
+        self.assertEqual(result["groups"], result["splitGroups"])
         self.assertEqual([], result["dup"], result["dup"])
         for align in result["topoAligns"]:
             self.assertEqual(["start", "right"], align, result["topoAligns"])

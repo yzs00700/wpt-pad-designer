@@ -238,7 +238,7 @@ class StaticBridgeProjectHTTPTests(unittest.TestCase):
         self.assertIsInstance(listing["items"], list)
         code, health = _request(self.base + "/health")
         self.assertEqual(code, 200)
-        self.assertEqual(health.get("api_version"), 3)
+        self.assertEqual(health.get("api_version"), 5)
 
         code, saved = _request(self.base + "/projects/save", {
             "name": "HTTP 工程+1",
@@ -324,6 +324,9 @@ class AedtBridgeProjectHTTPTests(unittest.TestCase):
                 self.fail("wpt_bridge.py did not serve /projects in time")
             self.assertTrue(listing["ok"])
             self.assertGreaterEqual(len(listing["items"]), 3, "seed projects missing on AEDT bridge")
+            with urllib.request.urlopen(base + "/vendor/docx.umd.js", timeout=5) as response:
+                self.assertEqual("application/javascript", response.headers.get_content_type())
+                self.assertEqual((HERE / "vendor/docx.umd.js").read_bytes(), response.read())
 
             code, saved = _request(base + "/projects/save", {
                 "name": "桥接工程",

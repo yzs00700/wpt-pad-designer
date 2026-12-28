@@ -132,7 +132,7 @@ class ProjectLibraryPageContractTests(unittest.TestCase):
 
     def test_word_export_is_available(self):
         self.assertIn('id="wordBtn"', HTML)
-        self.assertIn("application/msword", HTML)
+        self.assertIn("application/vnd.openxmlformats-officedocument.wordprocessingml.document", HTML)
         self.assertIn("inlineReportImages", HTML)
 
     def test_delete_active_project_clears_results(self):

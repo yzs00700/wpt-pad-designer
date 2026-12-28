@@ -6,6 +6,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
@@ -73,7 +74,7 @@ class ExportTests(unittest.TestCase):
             page.click("#pdfBtn")
             page.wait_for_timeout(400)
             pdf = page.evaluate(
-                """() => {
+                r"""() => {
                   const wrap = document.getElementById('reportWrap');
                   const frame = document.getElementById('rpFrame');
                   return {
@@ -96,16 +97,18 @@ class ExportTests(unittest.TestCase):
             with page.expect_download(timeout=60000) as download_info:
                 page.click("#wordBtn")
             download = download_info.value
-            self.assertTrue(download.suggested_filename.endswith(".doc"), download.suggested_filename)
+            self.assertTrue(download.suggested_filename.endswith(".docx"), download.suggested_filename)
             self.assertIsNone(download.failure(), download.failure())
             path = download.path()
-            if path:
-                word_text = Path(path).read_text(encoding="utf-8", errors="replace")
-                self.assertIn("border-collapse:collapse", word_text)
-                self.assertIn("@page", word_text)
-                self.assertIn("WordSection1", word_text)
-                self.assertIn(".cover,.cgrid,.figrow", word_text)
-                self.assertIn("mso-paper-source", word_text)
+            self.assertIsNotNone(path)
+            with zipfile.ZipFile(path) as z:
+                doc = z.read("word/document.xml").decode("utf-8")
+                settings = z.read("word/settings.xml").decode("utf-8")
+                self.assertIn("WPT Pad", doc)
+                self.assertIn("单线圈参数", doc)
+                self.assertIn('w:pgSz w:w="11906" w:h="16838" w:orient="portrait"', doc)
+                self.assertIn('<w:view w:val="print"', settings)
+                self.assertIn('<w:zoom w:percent="100"', settings)
             self.assertEqual([], errors)
             browser.close()
 

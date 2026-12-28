@@ -32,6 +32,8 @@ class CalibrationUITests(unittest.TestCase):
         self.dialogs = []
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
         self.page.on("dialog", self._on_dialog)
+        self.page.route("**/calib/state", lambda route: route.fulfill(
+            json={"connected": True, "freq": 85000, "mode": "LSRS"}))
         self.page.goto(self.url)
         self.page.wait_for_function("window.__WPT_READY__", timeout=8000)
         # 让首屏自动连接逻辑结束，避免和测试操作抢占 calDevBusy
@@ -59,6 +61,151 @@ class CalibrationUITests(unittest.TestCase):
             "const cs=getComputedStyle(e);return cs.display!=='none';}",
             selector,
         )
+
+    def test_writeback_round_trip_preserves_measurements_and_drafts(self):
+        self.ev("""() => { $('calL').value='28.9';state.rxEnabled=true;state.rx={N:8}; update(); }""")
+        before=self.ev('readInputs()')
+        self.page.select_option('#calPick','g1-20261215',force=True)
+        self.click('[data-clapply="g1-20261215"]')
+        box=self.page.locator('#calWriteDialog').bounding_box()
+        self.assertAlmostEqual(box['y']+box['height']/2,480,delta=2)
+        self.page.keyboard.press('Escape')
+        self.assertEqual(before,self.ev('readInputs()'))
+        for n, expected in [(1,['tx',107.5,30,23,False,False,1.6]),(3,['both',84,20,14,True,True,2.35]),
+                            (2,['tx',98,47.5,15,True,False,1.7]),(1,['tx',107.5,30,23,False,False,1.6])]:
+            self.ev('state.fem3d={L:123}')
+            self.page.select_option('#calPick',f'g{n}-20261215',force=True)
+            self.click(f'[data-clapply="g{n}-20261215"]')
+            self.page.click('#calWriteOk')
+            self.page.wait_for_function('!state.fem3d')
+            self.assertEqual(self.ev("""()=>{const d=state.last;return [d.side,d.OD,d.ID,d.N,d.ferOn,d.aluOn,d.bundleOD]}"""),expected)
+            self.assertEqual(self.ev("document.querySelector('#sideSel .on').dataset.v"),expected[0])
+            self.assertEqual(self.ev("[$('rxSplit').checked,state.rx,$('calL').value]"),[False,None,'28.9'])
+            self.assertEqual(self.ev("state.vcRows.filter(x=>x.applicable!==false).map(x=>x.id)"),['A12','A14','A15','S01'])
+            if n==3:
+                self.assertEqual(self.ev('[state.last.gap,state.last.tf,state.last.aluMat]'),[20.5,2,'fr4'])
+            if n==2:
+                self.assertEqual(self.ev('[state.last.tf,state.last.minWindow,state.last.windowAvailable]'),[5,26.9,25.25])
+                self.assertEqual(self.ev("state.vcRows.find(x=>x.id==='A12').status"),'NOT_VERIFIED')
+                self.ev("$('turnIns').value=0;update()")
+                self.assertEqual(self.ev('state.last.minWindow'),25.5)
+                self.click('#endSample')
+                self.assertEqual(self.ev("state.vcRows.find(x=>x.id==='A12').status"),'FAIL')
+                self.assertNotIn('A01',self.ev("$('vcTbl').textContent"))
+        before=self.ev('readInputs()')
+        self.page.select_option('#calPick','g4-20261215',force=True)
+        self.click('[data-clapply="g4-20261215"]')
+        self.assertFalse(self.page.locator('#calWriteOk').is_visible())
+        self.page.keyboard.press('Escape')
+        self.assertEqual(before,self.ev('readInputs()'))
+
+    def test_wound_width_stays_distinct_from_per_turn_bundle_diameter(self):
+        self.ev("""() => {
+            const r={...CAL_SEEDS.find(x=>x.id==='g2-20261215'),id:'test-wound-width',base:false,locked:false,
+                layerWidth:24.8,bundleD:1.7,turnGap:0.1,strands:450,wireD:0.08,leadLen:80};
+            calLibSave([r]);calLibRender();
+        }""")
+        self.page.select_option('#calPick','test-wound-width',force=True)
+        self.click('[data-clapply="test-wound-width"]')
+        self.page.click('#calWriteOk')
+        self.page.wait_for_function("state.last && state.sampleRef && state.sampleRef.id==='test-wound-width'")
+        self.assertAlmostEqual(self.ev('state.last.bundleOD'),1.7,places=6)
+        self.assertEqual(self.ev('build3dPayload(state.last).bundleOD'),1.7)
+        self.assertEqual(self.ev("state.vcRows.find(x=>x.id==='A12').status"),'PASS')
+        self.assertEqual(self.ev("calWireMismatch(state.sampleRef,state.last)"),'')
+        self.assertIn('实测 24.80 mm',self.ev("$('vcTbl').textContent"))
+        self.assertAlmostEqual(self.ev('state.last.minWindow'),26.9)
+        self.ev("$('nt').value=16;update()")
+        self.assertEqual(self.ev("state.vcRows.find(x=>x.id==='A12').status"),'NOT_VERIFIED')
+        self.ev("applyInput({...readInputs(),N:15,sampleRef:{...state.sampleRef,layerWidth:25.26}})")
+        self.assertEqual(self.ev("state.vcRows.find(x=>x.id==='A12').status"),'FAIL')
+
+    def test_legacy_width_is_not_a_layer_measurement(self):
+        self.ev("""()=>{
+          const r={...CAL_SEEDS[1],id:'old',base:false,locked:false,woundWidth:1.6};
+          calLibSave([r]);calLibEdit(r);calApplyToDesign(r);
+        }""")
+        self.page.click('#calWriteOk')
+        self.page.wait_for_function("state.sampleRef?.id==='old'")
+        self.assertEqual(self.ev("[state.last.bundleOD,$('calWoundWidth').value,$('calLegacyWidth').hidden]"),[1.7,'',False])
+        self.assertEqual(self.ev("state.vcRows.find(x=>x.id==='A12').status"),'NOT_VERIFIED')
+        self.ev("$('calWoundWidth').value=24.8;$('calLeadLen').value=0;$('calAddBtn').click()")
+        self.assertEqual(self.ev("()=>{const r=calLibAll()[0];return [r.woundWidth,r.layerWidth,r.bundleD,r.leadLen]}"),[1.6,24.8,1.7,0])
+        self.ev("$('calNewBtn').click()")
+        self.assertEqual(self.ev("[$('calWoundWidth').value,$('calLegacyWidth').hidden]"),['',True])
+
+    def test_3d_lead_and_turns_are_job_evidence_only(self):
+        values = self.ev("""()=>{
+          applyInput({...readInputs(),side:'both',rxEnabled:false,rx:null});
+          const old={side:'both',L:12,M:4,k:0.333,lead_L:0.2,params:{rxSplit:false}};
+          render3d(old);
+          const cell=name=>[...$('fem3d').rows].find(x=>x.cells[0].textContent.startsWith(name)).cells[1].textContent;
+          const missing=[cell('3D 引线修正'),cell('3D 匝数'),reportHTML(state.last,null,old,null).includes('修正口径待核')];
+          const split={...old,params:{rxSplit:true,N:8,rx:{N:7}},lead_corr:1.23};
+          render3d(split);
+          const pair=[cell('3D 引线修正'),cell('3D 匝数'),reportHTML(state.last,null,split,null).includes('TX −1.23 µH / RX —')];
+          const rx={...split,side:'rx'};
+          return [missing,pair,leadCorrection3d(rx),leadCorrection3d({...rx,lead_corr_rx:0}).text,
+             leadCorrection3d({params:{ddq:true},lead_corr_q:0.4}).text];
+        }""")
+        self.assertEqual(values[0], ['—','— 匝',True])
+        self.assertEqual(values[1], ['TX −1.23 µH / RX —','TX 8 / RX 7 匝',True])
+        self.assertEqual(values[2], {'text':'RX —','basis':'修正口径待核'})
+        self.assertEqual(values[3:], ['RX 0.00 µH','D — / Q −0.40 µH'])
+
+    def test_combined_3d_l_is_not_tx_or_independent_rx(self):
+        self.ev("""()=>{
+          applyInput({...readInputs(),side:'both',rxEnabled:false,rx:null});
+          const f={side:'both',L:14.51,L_raw:16.38,lead_corr:1.87,L2:null,M:6.87,k:0.4732,
+                   params:{rxSplit:false,gap:state.last.gap,freq:state.last.freq}};
+          render3d(f);
+        }""")
+        self.assertIn('同规格等效 L',self.ev("$('rLLabel').textContent"))
+        self.assertIn('取均值',self.ev("$('rLLabel').title"))
+        self.assertIn('16.38',self.ev("$('fem3d').textContent"))
+        self.assertNotIn('RX 自感 L2',self.ev("$('fem3d').textContent"))
+        html=self.ev("reportHTML(state.last,null,state.fem3d,null)")
+        self.assertIn('同规格等效 L',html)
+        self.assertTrue('修正前 同规格等效 L' in html and '16.38' in html)
+        self.ev("()=>{applyInput({...readInputs(),side:'both',rxEnabled:true,rx:{N:8,autoN:false}});render3d({side:'both',L:15,L2:12,params:{rxSplit:true,rx:{N:8}}})}")
+        self.assertEqual(self.ev("$('rLLabel').textContent"),'TX 自感 L1')
+        self.assertIn('RX 自感 L2',self.ev("$('fem3d').textContent"))
+
+    def test_calibration_external_evidence_never_confirms_local_point(self):
+        for value in (12.3,13.4):
+            self.ev("""l=>calLibImportData(JSON.stringify({record:{id:'foreign',base:true,l,verified:true,
+                     verification:{caseId:'remote',gap:30}}}))""",value)
+            r=self.ev("calLibAll().find(r=>r.id==='foreign')")
+            self.assertEqual(r['l'],value)
+            self.assertFalse(r['verified'] or r['base'])
+            self.assertNotIn('verification',r)
+            self.assertEqual(r['externalVerification']['verification']['caseId'],'remote')
+            self.assertIn('外部记录 · 待核',self.ev("$('calLibList').textContent"))
+            self.assertNotIn('已核对单点',self.ev("$('calLibList').textContent"))
+
+    def test_result_folds_are_independent_and_survive_recalculation(self):
+        self.page.click("#expandL1")
+        self.assertEqual("8.2", self.page.inner_text("#calLibFold .subno"))
+        for selector in ("#calLibFold", "#vcDetail"):
+            summary = self.page.locator(selector + " > summary")
+            summary.click()
+            self.assertTrue(self.ev("s=>document.querySelector(s).open", selector))
+            summary.click()
+            self.ev("update()")
+            self.assertFalse(self.ev("s=>document.querySelector(s).open", selector))
+            self.assertTrue(summary.evaluate("""e =>
+                getComputedStyle(e, '::before').display === 'none' &&
+                getComputedStyle(e, '::after').backgroundImage ===
+                getComputedStyle(document.querySelector('.rsech'), '::after').backgroundImage"""))
+        self.assertEqual(1,self.page.locator('#sampleFold').count())
+        self.assertEqual(0,self.page.locator('.res #sampleFold').count())
+        self.ev('openEngNotes()')
+        self.page.locator('#engNotesHost #sampleFold > summary').click()
+        self.assertTrue(self.page.locator('#sampleNote').is_visible())
+        self.assertIn('TH2830',self.page.inner_text('#sampleNote'))
+        self.page.click('#engNotesClose')
+        self.page.click("#expandAll")
+        self.assertTrue(self.ev("$('calLibFold').open && $('vcDetail').open"))
 
     def test_form_is_folded_by_default_and_sections_work_as_accordion(self):
         self.assertFalse(self.ev("$('calFormFold').open"))
@@ -170,6 +317,7 @@ class CalibrationUITests(unittest.TestCase):
         self.assertTrue(self.ev("$('calRxDiff').checked"))
         self.assertTrue(self.ev("$('calRxDiff').closest('details').open"))
         self.assertTrue(self.visible("#calRxWrap"))
+        self.assertTrue(self.ev("calPairMode()"))
         self.assertEqual(self.ev("""() => {
             const secs = [...document.querySelectorAll('#calBody details.calSec')];
             return secs[1].querySelector('.calSecBody').lastElementChild.id;
@@ -251,10 +399,157 @@ class CalibrationUITests(unittest.TestCase):
         rec = self.ev("calLibAll()[0]")
         self.assertEqual(rec["name"], "UI回归定标")
         self.assertEqual(rec["gap"], 20.5)
+        self.assertEqual(rec["scan"][0]["ls"], 14.1171)
+        self.assertIn("固定高度", self.ev("$('calLibList').firstElementChild.textContent"))
+        self.assertFalse(self.ev("!!$('calLibList').firstElementChild.querySelector('svg')"))
         self.assertEqual(rec["l"], 15.4505)
         self.assertFalse(rec["verified"])
         self.assertIn("待 2D/3D 仿真验证", self.ev("$('statusMsg').textContent"))
         self.assertIn("待仿真验证", self.ev("$('calLibList').textContent"))
+
+    def test_pair_scan_matches_height_round_trips_and_stays_out_of_single(self):
+        self.assertIsNone(self.ev("$('calCapModeSel')"))
+        self.click('#calModeSel button[data-v="pair"]')
+        self.click('#calInputModeSel button[data-v="measure"]')
+        self.page.wait_for_function("!calDevBusy")
+        err = self.ev("""async () => {
+            let samples=[59.41,68,52.02,48];
+            calDevApi=async()=>({latest:{primary_raw:samples.shift(),p_unit:'uH',secondary_raw:0.10167,s_unit:'Ω'}});
+            const read=(g,kind)=>{ $('calScanGap').value=g; return calDevScanReadRaw(kind); };
+            await read(43,'open');
+            let msg='';
+            try {await read(25,'short');}catch(e){msg=e.message;}
+            await read(25,'open');
+            await read(43,'short');
+            calScanTo82();
+            await read(25,'short');
+            return msg;
+        }""")
+        self.assertIn("25 mm", err)
+        self.click("#calAddBtn")
+        record = self.ev("calLibAll()[0]")
+        self.assertEqual(record["gap"], 43)
+        self.assertEqual([(x["g"], x["lo"], x["ls"]) for x in record["scan"]],
+                         [(43, 59.41, 52.02), (25, 68, 48)])
+        self.assertAlmostEqual(record["scan"][0]["ro"], 101.67)
+        self.assertTrue(record['scan'][0]['mDerived'] and record['scan'][0]['kDerived'])
+        self.assertIsNone(record['levelV'])
+        self.assertIn('M 估算',self.ev("$('calTbl').textContent"))
+        self.page.reload()
+        self.page.wait_for_function("window.__WPT_READY__")
+        self.assertEqual(self.ev("calDevRows.length"), 2)
+        self.assertEqual(self.ev("calScanRef.gap"), 43)
+        fold = "$('calLibList').firstElementChild.querySelector('details')"
+        self.assertFalse(self.ev(fold + ".open"))
+        self.ev(fold + ".querySelector('summary').click()")
+        self.assertTrue(self.ev(fold + ".open"))
+        self.assertEqual(self.ev(fold + ".querySelectorAll('svg').length"), 2)
+        self.ev("renderVerdict()")
+        self.assertTrue(self.ev(fold + ".open"))
+        self.click("#calNewBtn")
+        self.assertEqual(self.ev("calDevRows.length"), 0)
+        self.click('#calLibList .matItem:first-child [data-clselect]')
+        self.click('#calOps [data-cledit]')
+        self.assertEqual(self.ev("calCollect().scan"), record["scan"])
+        self.click("#calAddBtn")
+        self.assertEqual(self.ev("calLibAll()[0].id"), record["id"])
+        self.assertEqual(self.ev("calLibAll()[0].scan"), record["scan"])
+        self.click("#calLockBtn")
+        self.click('#calModeSel button[data-v="single"]')
+        self.ev("$('calL').value='56.62'")
+        single = self.ev("calCollect()")
+        self.assertNotIn("scan", single)
+        for key in ("gap", "m", "k"):
+            self.assertIsNone(single[key])
+
+    def test_compare_only_uses_same_height_and_matching_fem(self):
+        results = self.ev("""() => {
+            const r={mode:'pair',freqHz:85000,align:'rated',shape:'circ',strands:450,wireD:0.08,bundleD:2.35,leadLen:0,ferOn:false,od:100,ID:40,n:10,l:30,gap:20,k:0.7,
+              scan:[{g:20,lo:60,m:42,k:0.7},{g:43,lo:50,m:10,k:0.2}]};
+            const coil={shape:'circ',OD:100,ID:40,N:10,ferOn:false,aluOn:false,insOn:false,timOn:false};
+            state.last={...coil,side:'both',freq:85000,gap:43,bundleOD:2.35,nStr:450,litzD:0.08,leadLen:0,copperEqD:Math.sqrt(450)*0.08,rxLinked:true};
+            state.fem=null; state.fem3d=null;
+            const out=[calCompare(r)];
+            const tg={turns:10,mode:'explicit',bundle_d_mm:2.35};
+            state.fem={L:50,L2:50,M:10,k:0.2,model_objects:['tx','rx'].flatMap(t=>Array.from({length:10},(_,i)=>t+'_turn_'+String(i+1).padStart(2,'0'))),audit:{case_id:'fixture'},converged:true,turn_geometry:{...tg,rx:tg},
+              params:{...coil,freq:85000,gap:43,rxSplit:false,litzN:450,litzD:0.08,bundleD:2.35,ins:0,tim:0}};
+            out.push(calCompare(r));
+            state.fem.M=13;state.fem.k=0.26;
+            out.push(calCompare(r));
+            state.fem.k=null;
+            out.push(calCompare(r));
+            state.fem.params.gap=state.last.gap=35;
+            out.push(calCompare(r));
+            state.last.N=12;
+            out.push(calCompare(r));
+            state.last.N=10;state.last.gap=43;state.fem=null;
+            state.fem3d={side:'both',model_objects:[{name:'tx_spiral'},{name:'rx_spiral'}],L:50,M:10,k:0.2,params:{...coil,freq:85000,gap:43,rxSplit:false,
+              lead_mm:0,lead_requested_mm:0,wireD:state.last.copperEqD}};
+            const check={};out.push(calCompare(r,check),check.status);
+            r.scan[1].freqHz=80000;out.push(calCompare(r));
+            return out;
+        }""")
+        for value, expected in zip(results, ["待仿真验证", "43 mm 初筛通过", "超差", "待补", "无对应高度", "几何不一致", "未单列 TX", "NOT_VERIFIED", "测点频率不一致"]):
+            self.assertIn(expected, value)
+
+    def test_stage3_solver_evidence_cannot_be_filled_from_design(self):
+        rows=self.ev("""()=>{
+            const r={mode:'single',shape:'circ',side:'tx',od:110,ID:60,n:10,ferOn:false,aluOn:false,
+              l:50,freqHz:85000,bundleD:1.6,strands:225,wireD:0.08,leadLen:80};
+            const params={shape:'circ',side:'tx',OD:110,ID:60,N:10,freq:85000,wireD:1.2,lead_mm:80,lead_requested_mm:80,
+              ferOn:false,aluOn:false,insOn:false,timOn:false};
+            state.last={...params,bundleOD:1.6,nStr:225,litzD:0.08,leadLen:80,copperEqD:1.2,rxLinked:true};
+            state.fem3dInputs={...state.last};state.fem=null;
+            return [{},{OD:null},{shape:undefined},{ID:undefined},{N:null},{freq:null},{wireD:1.18},
+              {lead_mm:95},{lead_mm:null},{lead_requested_mm:null},{ferOn:undefined},{aluOn:true},{insOn:true},
+              {timOn:undefined},{side:null}].map(delta=>{
+                state.fem3d={L:50,solve_quality:{converged:true},audit:{project_saved:true},
+                  model_objects:[{name:'tx_spiral'}],params:{...params,...delta}};
+                const check={};const msg=calCompare(r,check);return [check.status,msg];
+            });
+        }""")
+        self.assertEqual(rows[0][0],'PASS',rows[0])
+        for status,msg in rows[1:]:
+            self.assertNotEqual(status,'PASS',msg)
+            self.assertNotIn('初筛通过',msg)
+
+    def test_stage3_split_rx_requires_actual_coil_and_matrix(self):
+        rows=self.ev("""()=>{
+            const r={mode:'pair',align:'rated',gap:30,shape:'circ',od:110,ID:60,n:10,ferOn:false,aluOn:false,
+              rxDiff:true,rxOd:90,rxID:50,rxN:8,lo:50,k:0.4,m:12,freqHz:85000,bundleD:1.6,strands:225,wireD:0.08,leadLen:80};
+            const tx={shape:'circ',OD:110,ID:60,N:10,wireD:1.2,lead_mm:80,lead_requested_mm:80,
+              ferOn:false,aluOn:false,insOn:false,timOn:false};
+            const rx={...tx,OD:90,ID:50,N:8};
+            const wire={bundleOD:1.6,nStr:225,litzD:0.08,leadLen:80,copperEqD:1.2};
+            state.last={...tx,...wire,side:'both',gap:30,freq:85000,rxLinked:false,rx:{...rx,...wire}};state.fem=null;
+            const params={...tx,side:'both',gap:30,freq:85000,rxSplit:true,rx};
+            const objs=[{name:'tx_spiral'},{name:'rx_spiral'}];
+            return [{},{model_objects:objs.slice(0,1)},{model_objects:[...objs,{name:'alu_rx'}]},
+                {params:{...params,rx:{...rx,ID:null}}},{params:{...params,rx:{...rx,wireD:1}}},
+                {params:{...params,rx:{...rx,lead_mm:90}}},{L2:null},{k:0.41},{k:1.1},{M:'12'},{converged:null}].map(delta=>{
+                state.fem3d={L:50,L2:18,M:12,k:0.4,converged:true,model_objects:objs,params,...delta};
+                const check={};const msg=calCompare(r,check);return [check.status,msg];
+            });
+        }""")
+        self.assertEqual(rows[0][0],'PASS',rows[0])
+        for status,msg in rows[1:]:
+            self.assertNotEqual(status,'PASS',msg)
+            self.assertNotIn('初筛通过',msg)
+
+    def test_verdict_prescreen_does_not_change_acceptance(self):
+        result = self.ev("""() => {
+            const before=$('vcPill').dataset.status;
+            const rows=JSON.stringify(state.vcRows);
+            state.last.checks=[{n:'预筛示例',v:'1',lim:'0',ok:false},{n:'温升',v:'2',lim:'仅参考',ok:null}];
+            renderVerdict();
+            return [document.querySelectorAll('#vcDetail table').length,
+                    $('vcTbl').textContent, before===$('vcPill').dataset.status,
+                    rows===JSON.stringify(state.vcRows)];
+        }""")
+        self.assertEqual(result[0], 1)
+        self.assertIn("P01预筛示例", result[1])
+        self.assertIn("P02温升", result[1])
+        self.assertEqual(result[2:], [True, True])
 
     def test_manual_measure_shows_countdown_and_locks_other_measure_buttons(self):
         self.click('#calModeSel button[data-v="pair"]')
@@ -324,10 +619,15 @@ class CalibrationUITests(unittest.TestCase):
         self.ev("""() => {
             CAL_TEST_SECONDS = 0.7;
             window.__recordCalls = 0;
-            calDevRecordNow = async () => {
+            calDevApi = async (path, method) => {
+                if(path!=='/calib/record_now'||method!=='POST') throw Error(path);
                 window.__recordCalls++;
                 await new Promise(r => setTimeout(r, 40));
-                return {ok: true};
+                return {ok: true, state:{freq:85000, latest:{
+                    primary:'+3.16760E-05', primary_fmt:'31.676 µH', p_unit:'H', p_label:'Ls',
+                    secondary:'+7.44515E-02', secondary_fmt:'74.452 mΩ', s_unit:'Ω', s_label:'Rs',
+                    status:'+0', time:'09:00:19', mode_label:'Ls-Rs', freq_fmt:'85 kHz'
+                }}};
             };
         }""")
         self.ev("$('calDevRec1').click()")
@@ -347,6 +647,8 @@ class CalibrationUITests(unittest.TestCase):
         self.assertTrue(active["applyDisabled"])
         # 测试期间点击测量按钮不会触发第二次操作
         self.ev("$('calDevRead').click()")
+        self.ev("$('calDevRec1').click()")
+        self.assertTrue(self.ev("$('calDevLast').disabled"))
         self.assertEqual(self.ev("window.__recordCalls"), 1)
         self.page.wait_for_function("!calTestActive", timeout=4000)
         done = self.ev("""() => ({
@@ -358,9 +660,109 @@ class CalibrationUITests(unittest.TestCase):
         })""")
         self.assertIn("完成", done["label"])
         self.assertIn("已在记录台记录一条", done["hint"])
+        self.assertIn("已导入 14.3", done["hint"])
+        self.assertEqual(self.ev("[$('calCapMain').textContent,$('calCapSec').textContent]"),
+                         ["31.676 µH", "74.452 mΩ"])
+        self.assertIn("09:00:19", self.ev("$('calCapMeta').textContent"))
+        self.assertEqual(self.ev("[+$('calL').value,+$('calRac').value]"), [31.676, 74.452])
         self.assertEqual(done["btn"], "立即记录一条")
         self.assertFalse(done["readDisabled"])
         self.assertEqual(done["calls"], 1)
+
+    def test_record_ack_without_reading_and_read_only_recovery(self):
+        self.click('#calInputModeSel button[data-v="measure"]')
+        self.ev("""() => {
+            CAL_TEST_SECONDS=0.2;
+            window.calls=[];
+            calDevApi=async (path,method='GET')=>{
+                calls.push(method+' '+path);
+                if(method==='POST') return {ok:true};
+                return {ok:true,rows:[{func:'Ls-Rs',freq:'85 kHz',volt:'125 mV',time:'09:02:05',
+                    primary:'31.677 µH',primary_raw:'+3.16765E-05',secondary:'74.199 mΩ',
+                    secondary_raw:'+7.41988E-02',status:'+0'}]};
+            };
+            $('calCapMain').textContent='old';
+            $('calDevRec1').click();
+        }""")
+        self.page.wait_for_function("!calTestActive")
+        self.assertIn("读取最近一条", self.ev("$('calTestHint').textContent"))
+        self.assertEqual(self.ev("$('calCapMain').textContent"), "—")
+        self.click('#calDevLast')
+        self.page.wait_for_function("!calTestActive")
+        self.assertEqual(self.ev("window.calls"), ["POST /calib/record_now", "GET /calib/records?limit=1"])
+        self.assertEqual(self.ev("[+$('calL').value,+$('calRac').value]"), [31.6765, 74.199])
+        self.assertEqual(self.ev("calCollect().levelV"), 0.125)
+        self.assertIn("09:02:05", self.ev("$('calCapMeta').textContent"))
+        self.assertIn("未新增记录", self.ev("$('calTestHint').textContent"))
+        self.ev("window.originalSave=calLibSave; calLibSave=()=>false; $('calAddBtn').click()")
+        self.assertEqual(self.ev("$('calCapMain').textContent"), "31.677 µH")
+        self.ev("calLibSave=originalSave; $('calAddBtn').click()")
+        self.assertEqual(self.ev("[$('calCapMain').textContent,$('calCapSec').textContent,calLibAll()[0].l]"),
+                         ["—", "—", 31.6765])
+
+    def test_record_preview_respects_auto_import_and_status(self):
+        self.click('#calInputModeSel button[data-v="measure"]')
+        result = self.ev("""async () => {
+            CAL_TEST_SECONDS=0.2;
+            $('calL').value='12';
+            $('calRac').value='45';
+            let status='+0';
+            calDevApi=async()=>({ok:true,latest:{status,primary:'0.000031',primary_fmt:'31 µH',
+              secondary:'0.05',secondary_fmt:'50 mΩ',p_label:'Ls',s_label:'Rs',p_unit:'H',s_unit:'Ω'}});
+            $('calDevLink82').checked=false;
+            await calManualRecord();
+            const preview=[$('calCapMain').textContent,$('calL').value];
+            $('calDevLink82').checked=true;
+            status='+1';
+            await calManualRecord();
+            return [...preview,$('calL').value,$('calRac').value,$('calTestHint').textContent];
+        }""")
+        self.assertEqual(result[:4], ["31 µH", "12", "12", "45"])
+        self.assertIn("状态异常", result[4])
+
+    def test_clear_display_delete_and_reset_are_local(self):
+        self.click('#calInputModeSel button[data-v="measure"]')
+        self.ev("""() => {
+            calSetPairMode(true);
+            calDevRows=[{gap:20,lo:32,ls:30,k:0.25,m:8},{gap:43,lo:31}];
+            calDevRowIdx=0;
+            calScanTo82();
+            $('calOD').value='150';
+            window.saved=JSON.stringify(calLibAll());
+            window.requests=[];
+            calDevApi=async path=>requests.push(path);
+            calDevCapShow({primary_fmt:'31.676 µH', secondary_fmt:'74.514 mΩ',time:'09:02:00'});
+            calTestBarSet('done','记录完成','3 s','已记录',100);
+        }""")
+        self.click('#calClearScreen')
+        self.assertEqual(self.ev("""[$('calCapMain').textContent,$('calCapSec').textContent,
+            $('calTestLabel').textContent,$('calTestFill').style.width,calDevRows.length,
+            calScanRef.gap,+$('calM').value]"""), ['—', '—', '测试就绪', '0%', 2, 20, 8])
+        self.ev("calDevCapShow({primary_fmt:'30 µH'}); $('calScanDel').click()")
+        self.assertEqual(self.ev("[calDevRows.length,calScanRef,$('calM').value,$('calCapMain').textContent]"),
+                         [1, None, '', '—'])
+        self.click('#calClearGroup')
+        self.assertEqual(self.ev("""[calDevRows.length,calDevRowIdx,$('calScanGap').value,
+            $('calGap').value,$('calOD').value,JSON.stringify(calLibAll())===saved,requests]"""),
+                         [0, -1, '', '', '150', True, []])
+
+    def test_clear_during_auto_read_ignores_late_response(self):
+        self.click('#calInputModeSel button[data-v="measure"]')
+        self.ev("""async () => {
+            $('calL').value='12';
+            calAutoSet(true);
+            let reply;
+            calDevApi=()=>new Promise(r=>reply=r);
+            const pending=calDevReadOnce();
+            $('calClearScreen').click();
+            reply({latest:{primary:'0.000031',primary_fmt:'31 µH',p_unit:'H',p_label:'Ls',
+                           secondary:'0.05',s_unit:'Ω',s_label:'Rs'}});
+            await pending;
+        }""")
+        self.assertEqual(self.ev("[calDevTimer,$('calL').value,$('calCapMain').textContent,$('calCapMeta').textContent]"),
+                         [None, '12', '—', '尚未读数'])
+        self.click('#calClearGroup')
+        self.assertEqual(self.ev("$('calL').value"), '')
 
     def test_scan_buttons_show_countdown_and_compute_row(self):
         self.click('#calModeSel button[data-v="pair"]')
@@ -407,6 +809,7 @@ class CalibrationUITests(unittest.TestCase):
         self.assertAlmostEqual(open_done["openL"], 16.7, places=3)
         self.assertFalse(open_done["modeDisabled"])
         self.assertIn("16.70", open_done["table"])
+        self.assertEqual(self.ev("$('calCapMain').textContent"), "mock L")
         self.ev("$('calScanShort').click()")
         self.page.wait_for_function("calTestActive", timeout=1000)
         self.assertIn("短接中", self.ev("$('calScanShort').textContent"))
@@ -416,6 +819,8 @@ class CalibrationUITests(unittest.TestCase):
             row: calDevRows[0], calls: window.__scanCalls, table: $('calScanTbl').textContent,
         })""")
         self.assertIn("短接读数完成", short_done["label"])
+        self.assertEqual(self.ev("[$('calCapMain').textContent,$('calCapSec').textContent]"), ["—", "—"])
+        self.assertIn("已写入扫描表", self.ev("$('calCapMeta').textContent"))
         self.assertIn("已记录短接读数", short_done["hint"])
         self.assertEqual(short_done["calls"], 2)
         self.assertAlmostEqual(short_done["row"]["ls"], 13.0, places=3)
@@ -433,6 +838,10 @@ class CalibrationUITests(unittest.TestCase):
         self.assertTrue(dl["name"].endswith(".csv"))
         self.assertIn("高度 mm,开路 L µH,开路 R mΩ,短接 L µH,短接 R mΩ,k,M µH", dl["text"])
         self.assertIn("20,16.7000,29.00,13.0000,29.00,0.4707,7.861", dl["text"])
+        self.assertIn("频率 Hz,测试电平 V,k 来源,M 来源", dl["text"])
+        self.assertIn("开短路推算,同规格估算", dl["text"])
+        self.ev("$('calRxDiff').checked=true;calScanExportCsv()")
+        self.assertNotIn("7.861",self.ev("window.__dl.text"))
         self.assertIn("导出 1 行定标扫描数据", self.ev("$('statusMsg').textContent"))
 
     def test_split_rx_3d_payload_carries_rx_geometry_without_confirm(self):
@@ -452,15 +861,6 @@ class CalibrationUITests(unittest.TestCase):
             try {
                 if ($('simMaster')) $('simMaster').checked = true;
                 if ($('emOpt')) $('emOpt').checked = true;
-                const linkedOk = confirmSplitRxSolve({rxLinked: true}, '测试');
-                const splitAsk = confirmSplitRxSolve({
-                    rxLinked: false,
-                    tx: {N: 14, OD: 84, ID: 20},
-                    rx: {N: 10, OD: 60, ID: 20},
-                }, 'Icepak 热模型');
-                const askCount = msgs.length;
-                const askMsgs = msgs.slice();
-                msgs.length = 0;
                 state.last = Object.assign({}, state.last, {
                     shape: 'circ', ferShape: 'round', rxLinked: false,
                     tx: Object.assign({}, state.last.tx || state.last, {N: 14, OD: 84, ID: 20}),
@@ -478,13 +878,13 @@ class CalibrationUITests(unittest.TestCase):
                 const postBody = post && post.body ? JSON.parse(post.body) : null;
                 clearInterval(job3dTimer); job3dTimer = null; job3d = null;
                 state.last = Object.assign({}, state.last, {
-                    rx: Object.assign({}, state.last.rx, {shape: 'rect'}),
+                    rx: Object.assign({}, state.last.rx, {shape: 'rect',geomLout:180,geomWout:140,geomLin:110,geomWin:70}),
                 });
                 const before = calls.length;
                 await startSolve3d();
                 const s3dRect = $('stat3d').textContent;
-                const postedRect = calls.length > before;
-                return {linkedOk, splitAsk, askCount, askMsgs, msgs, s3d, payload, p3, postBody,
+                const postedRect = calls.length > before && JSON.parse(calls[before].body).rx;
+                return {msgs, s3d, payload, p3, postBody,
                         s3dRect, postedRect};
             } finally {
                 window.confirm = origConfirm; window.fetch = origFetch;
@@ -494,11 +894,6 @@ class CalibrationUITests(unittest.TestCase):
                 try { setSimLock(false); update3dBtn(); } catch (e) {}
             }
         }""")
-        self.assertTrue(res["linkedOk"])
-        self.assertTrue(res["splitAsk"])
-        self.assertEqual(res["askCount"], 1)
-        self.assertIn("只按 TX 几何", res["askMsgs"][0])
-        self.assertIn("Icepak 热模型", res["askMsgs"][0])
         # 3D 分侧不再弹确认框，直接提交并携带 RX 几何
         self.assertEqual(res["msgs"], [])
         self.assertNotIn("已取消", res["s3d"])
@@ -507,9 +902,9 @@ class CalibrationUITests(unittest.TestCase):
         self.assertEqual(res["postBody"]["rx"]["shape"], "circ")
         self.assertEqual(res["postBody"]["rx"]["N"], 10)
         self.assertEqual(res["postBody"]["rx"]["OD"], 60)
-        # RX 非圆形：前端明确阻止，不提交
-        self.assertIn("仅支持圆形", res["s3dRect"])
-        self.assertFalse(res["postedRect"])
+        self.assertEqual(res["postedRect"]["shape"], "rect")
+        self.assertEqual([res["postedRect"][k] for k in ("geomLout","geomWout","geomLin","geomWin")],
+                         [180,140,110,70])
         rx = res["payload"]["rx"]
         self.assertEqual((rx["N"], rx["OD"], rx["ID"]), (10, 60, 20))
         self.assertEqual((rx["tf"], rx["ta"], rx["Dfer"]), (2, 1, 70))
@@ -519,6 +914,114 @@ class CalibrationUITests(unittest.TestCase):
         self.assertEqual((rx3["shape"], rx3["N"], rx3["OD"], rx3["ID"]), ("circ", 10, 60, 20))
         self.assertEqual((rx3["tf"], rx3["ta"], rx3["Dfer"]), (2, 1, 70))
         self.assertEqual(res["p3"]["N"], 14)
+
+    def test_selection_drives_toolbar_and_preview_independently_from_applied_sample(self):
+        self.page.click('#expandAll')
+        self.assertTrue(self.ev("$('calOps').hidden && $('calComparison').hidden"))
+        self.page.select_option('#calPick','g1-20261215')
+        self.assertTrue(self.page.is_checked('[data-clselect="g1-20261215"]'))
+        self.assertEqual(self.ev("[...$('calOps').children].map(b=>b.textContent)"),['反写设计','设为基准','复制记录','导出选中'])
+        self.assertEqual(self.page.locator('#calLibList button').count(),0)
+        self.page.click('[data-clapply]')
+        self.page.click('#calWriteOk')
+        self.page.wait_for_function("state.sampleRef?.id==='g1-20261215'")
+        self.assertIn('35.1232',self.ev("$('calTbl').textContent"))
+        self.assertIn('线规待核',self.ev("$('calNote').textContent"))
+        self.ev("state.fem3d={side:'tx',L:31.45,converged:true,params:{freq:85000}};update(true)")
+        self.assertNotEqual('PASS',self.ev("state.vcRows.find(x=>x.id==='S01').status"))
+        self.assertIn('仿真列暂不对照',self.ev("$('calNote').textContent"))
+        self.ev('update()')
+        self.page.locator('[data-clselect="g2-20261215"]').check()
+        self.assertEqual(self.ev("$('calPick').value"),'g2-20261215')
+        self.assertIn('31.027',self.ev("$('calTbl').textContent"))
+        self.assertNotIn('35.1232',self.ev("$('calTbl').textContent"))
+        self.assertIn('不一致',self.ev("$('calNote').textContent"))
+        self.page.click('[data-cluse]')
+        self.page.locator('[data-clselect="g2-20261215"]').uncheck()
+        self.ev('renderVerdict()')
+        self.assertEqual(self.ev("[$('calPick').value,$('calOps').hidden,$('calComparison').hidden,$('calTbl').textContent,calLoad().id,state.sampleRef.id]"),['',True,True,'','g2-20261215','g1-20261215'])
+        self.page.select_option('#calPick','g3-20261215')
+        self.page.click('[data-clcopy]')
+        self.assertEqual(self.ev("$('calOps').children.length"),8)
+        self.assertTrue(self.ev("[...$('calManage').querySelectorAll('button')].every(b=>b.textContent.length===4)"))
+        self.page.click('[data-cldel]')
+        self.assertTrue(self.ev("$('calOps').hidden && $('calComparison').hidden && !$('calPick').value"))
+        self.page.reload()
+        self.page.wait_for_function('window.__WPT_READY__')
+        self.assertTrue(self.ev("$('calComparison').hidden && !document.querySelector('[data-clselect]:checked')"))
+
+    def test_selected_actions_protect_records_and_keep_measurement_draft(self):
+        self.page.click('#expandAll')
+        first='[data-clselect="g1-20261215"]'
+        third='[data-clselect="g3-20261215"]'
+        self.assertFalse(self.page.locator('[data-clapply="g1-20261215"]').is_visible())
+        self.page.locator(first).check()
+        self.page.locator(third).check()
+        self.assertFalse(self.page.locator(first).is_checked())
+        self.ev("$('calL').value='28.9'")
+        self.page.click('[data-cluse="g3-20261215"]')
+        self.assertEqual('28.9', self.ev("$('calL').value"))
+        self.assertIn('16.7107',self.ev("$('calTbl').textContent"))
+        self.assertNotIn('DCR',self.ev("$('calTbl').textContent"))
+        self.assertNotIn('15.4505',self.ev("$('calTbl').textContent"))
+        self.page.click('[data-clcopy="g3-20261215"]')
+        self.page.click('[data-cllock]')
+        self.assertTrue(self.ev("calLibAll()[0].locked"))
+        self.assertTrue(self.ev("document.querySelector('[data-cledit]').disabled"))
+        self.assertTrue(self.ev("""()=>{const r=calLibAll()[0];try{calLibImportData(JSON.stringify([{...r,l:1}]))}catch(e){}return calLibAll()[0].l===r.l;}"""))
+        self.assertEqual('g3-20261215',self.ev('calLoad().id'))
+
+    def test_manual_record_writeback_result_and_invalidation(self):
+        self.ev("""()=>{for(const [id,v] of Object.entries({calOD:107.5,calID:30,calN:23,calL:31.4565,calRac:89.01,calStrands:300,calWireD:0.08,calBundleD:1.6,calLeadLen:80,calFreqKHz:82.55,calLevelV:0.12,calInsSize:'107.5',calTimSize:'96×90',calShellSize:'125×112',calBackSize:'121×101'}))$(id).value=v;
+        for(const k of ['Fer','Ins','Tim','Back','Shell']) $('cal'+k+'On').checked=false;}""")
+        self.click('#calAddBtn')
+        r=self.ev('calLibAll()[0]')
+        self.assertEqual([82550,0.12,'107.5','96×90','125×112'],[r[k] for k in ['freqHz','levelV','insSize','timSize','shellSize']])
+        self.assertFalse(self.ev('!!calLoad().locked'))
+        self.click('#calOps [data-clapply]')
+        self.page.click('#calWriteOk')
+        self.page.wait_for_function('state.last.freq===82550')
+        self.assertIn('82.55 kHz',self.ev("$('coilWinding').textContent"))
+        self.assertIn('单侧 TX',self.ev("$('resultContext').textContent"))
+        self.assertNotIn('系统效率',self.ev("$('loss').textContent"))
+        self.assertNotIn('标称效率',self.ev("$('topoTbl').textContent"))
+        self.ev("""()=>{state.fem3d={L:31.5,side:'tx',converged:true,params:{freq:82550,N:23,OD:107.5,ID:30}};update(true)}""")
+        self.assertIn('线规待核',self.ev('calCompare({...state.sampleRef,strands:null,wireD:null,bundleD:null})'))
+        self.assertIn('引线定义待核',self.ev('calCompare({...state.sampleRef,leadLen:null})'))
+        self.ev('delete state.fem3d.params.freq')
+        self.click('[data-clver]')
+        self.assertFalse(self.ev('calLibAll()[0].verified'))
+        self.assertIn('频率待核', self.ev('calCompare(calLibAll()[0])'))
+        self.ev('state.fem3dInputs={freq:82550,side:"tx"}')
+        self.click('[data-clver]')
+        self.assertFalse(self.ev('calLibAll()[0].verified'))
+        self.ev("state.fem3d.model_objects=[{name:'tx_spiral'}];Object.assign(state.fem3d.params,{shape:'circ',wireD:Math.sqrt(300)*0.08,lead_mm:80,lead_requested_mm:80,ferOn:false,aluOn:false,insOn:false,timOn:false})")
+        self.click('[data-clver]')
+        self.assertFalse(self.ev('calLibAll()[0].verified'), "设计快照的频率不能补齐求解器证据")
+        self.ev("state.fem3d.params.freq=82550")
+        self.click('[data-clver]')
+        self.assertTrue(self.ev('calLibAll()[0].verified'))
+        self.click('[data-cledit]')
+        self.assertEqual('96×90',self.ev("$('calTimSize').value"))
+        self.ev("$('calL').value='32'")
+        self.click('#calAddBtn')
+        self.assertFalse(self.ev('calLibAll()[0].verified'))
+        self.assertNotIn('verification',self.ev('calLibAll()[0]'))
+        self.click('[data-clver]')
+        self.assertFalse(self.ev('calLibAll()[0].verified'))
+        self.ev("$('nt').value='21';update()")
+        self.assertNotIn('3D',self.ev("$('resultContext').textContent"))
+
+    def test_right_outputs_follow_rx_and_never_fill_missing_maxwell_values(self):
+        self.ev("""()=>{const o=readInputs();applyInput({...o,side:'rx',rxEnabled:true,rx:{shape:'circ',circLock:true,circOD:180,circID:70,N:8,autoN:false,autoInnerC:false,ferOn:false}})}""")
+        self.assertIn('8 匝',self.ev("$('coilWinding').textContent"))
+        self.assertIn('Ø180 mm',self.ev("$('dims').textContent"))
+        self.assertIn('单侧 RX',self.ev("$('resultContext').textContent"))
+        self.ev("""()=>{applyInput({...readInputs(),side:'both'});state.fem3d={L:14.556,side:'both'};update(true)}""")
+        self.assertEqual(['—','—'],self.ev("[$('rM').textContent,$('rk').textContent]"))
+        self.ev('state.fem3d.params={gap:99};update(true)')
+        self.assertEqual('—',self.ev("$('rL').textContent"))
+        self.assertIn('气隙不一致',self.ev("$('resultContext').textContent"))
 
     def test_calibration_library_import_merges_and_overwrites(self):
         import json as _json
