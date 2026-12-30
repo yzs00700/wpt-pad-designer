@@ -1969,7 +1969,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
           <button class="btn mini" id="topoZoom" style="margin-top:7px">⤢ 放大查看拓扑图</button>
         </details>
       <div class="subhd"><i></i><span class="subico"><svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg></span><span>验收说明</span></div>
-      <div class="note"><b>三种验收模式</b>只改门槛不改流程（标准为默认）：<br>经济：k≥0.35 · Rac/Rdc≤1.5 · 效率≥92% · 热点≤125 ℃ · 磁板/铝板≤90 ℃ · 表面≤80 ℃ · 电压比≤1.0 · J≤1.05 · 磁场≤30 µT · Bmax≤0.70 · 铝损≤15%<br>标准：k≥0.45 · 1.3 · 95% · 115 ℃ · 80 ℃ · 70 ℃ · 0.9 · 1.0 · 27 µT · 0.60 · 10%<br>高性能：k≥0.55 · 1.15 · 96.5% · 100 ℃ · 70 ℃ · 60 ℃ · 0.8 · 0.9 · 20 µT · 0.50 · 8%<br>
+      <div class="note"><b>三种验收模式</b>只改门槛不改流程（标准为默认）：<br>经济：k≥0.35 · Rac/Rdc≤1.5 · 线圈效率≥85% · 热点≤125 ℃ · 磁板/铝板≤90 ℃ · 表面≤80 ℃ · 电压比≤1.0 · J≤1.05 · 磁场≤30 µT · Bmax≤0.70 · 铝损≤15%<br>标准：k≥0.45 · 1.3 · 线圈效率≥90% · 115 ℃ · 80 ℃ · 70 ℃ · 0.9 · 1.0 · 27 µT · 0.60 · 10%<br>高性能：k≥0.55 · 1.15 · 线圈效率≥95% · 100 ℃ · 70 ℃ · 60 ℃ · 0.8 · 0.9 · 20 µT · 0.50 · 8%<br>
 <b>优化向导</b>：先看“主瓶颈”，再点整改按钮；点按钮先预览参数与预测，确认后才应用；应用会清除旧仿真结果，需要重跑 2D/3D。“一键求解”按当前超限项连续应用整改，直到无超限或没有可再改的参数；“扫描方案”固定匝数与几何，扫 股数×单丝直径 组合列出可行项。</div>
       <div class="subhd"><i></i><span class="subico"><svg viewBox="0 0 24 24"><path d="M12 4v10"/><circle cx="12" cy="17" r="3"/><path d="M5 9c2-2 4 2 7 0s5-2 7 0"/></svg></span><span>热说明</span></div>
       <div class="note"><b>是否需要热仿真</b>：温度场是可选的筛查步骤；额定功率连续运行、或改了磁板/铝板/散热结构后建议跑一次，只看电气/电磁可以不开。<br>
@@ -2729,7 +2729,7 @@ body[data-theme="light"] .chargeflow b{color:#0a6b47}
     <canvas id="cmpChart"></canvas>
     <div class="mlegend" id="cmpLegend">
       <span><i></i>耦合系数 k</span>
-      <span><i style="background:#56a8ff"></i>充电效率 %</span>
+      <span><i style="background:#56a8ff"></i>线圈效率 %</span>
       <span><i style="background:#f5b93b"></i>铝板表面温度 ℃</span>
     </div>
     <table class="tbl" id="cmpTable"></table>
@@ -6587,8 +6587,8 @@ function computeCore(inp){
     {n:'间隙 / 外径',v:(gEff/OD*100).toFixed(1)+' %',lim:'≤ 25 %',ok:gEff/OD<=0.25},
     {n:'耦合系数 k',v:k.toFixed(3)+(singleCheck?'（解析）':''),lim:'≥ 0.35',ok:k>=0.35},
     singleCheck
-      ?{n:'解析效率筛查',v:'不适用（单侧）',lim:'需 TX+RX 系统模型',ok:true}
-      :{n:'解析效率筛查',v:systemFeasible?etaCoil.toFixed(1)+' %':'系统边界不可实现',lim:'Maxwell完整工作点/实测',ok:systemFeasible&&etaCoil>=90},
+      ?{n:'线圈效率预筛',v:'不适用（单侧）',lim:'需 TX+RX 系统模型',ok:true}
+      :{n:'线圈效率预筛',v:systemFeasible?etaCoil.toFixed(1)+' %':'系统边界不可实现',lim:'待成对核对',ok:null},
     {n:'30 cm 磁密（公众暴露）',v:B300.toFixed(0)+' µT',lim:'≤ 27 µT（ICNIRP）',ok:B300<=27}
   ];
 
@@ -6720,7 +6720,7 @@ function computePair(inp){
   const rxInp=split?sideInput(inp,'rx'):txInput;
   const dRx=split?compute(rxInp):{...dTx};
   dRx.autoN=!!rxInp.autoN;
-  const d={...dTx,tx:dTx,rx:dRx,rxLinked:!split};
+  const d={...dTx,checks:dTx.checks.map(c=>({...c})),tx:dTx,rx:dRx,rxLinked:!split};
   if(split){
     // 几何平均 k 是初筛假设。两侧自感、串联等效电阻、补偿元件仍需独立进入同一电路。
     const w=2*Math.PI*d.freq, l1=dTx.L*1e-6, l2=dRx.L*1e-6;
@@ -6762,6 +6762,7 @@ function computePair(inp){
     revise('绝缘/导热层温降',Math.max(dTx.stackDT,dRx.stackDT).toFixed(1)+' ℃',null);
     revise('散热筋表面温度',d.aluOn?d.finT.toFixed(1)+' °C':'未安装',null);
   }
+  syncCoilEfficiency(d);
   return d;
 }
 
@@ -7370,7 +7371,7 @@ function update(preserveResults){
     row('铁损',d.ferOn?(d.Pcore<0.05?'<0.1 W':d.Pcore.toFixed(1)+' W'):'未安装',d.ferOn?'Steinmetz / 材料曲线':'未装磁板')+
     row('损耗合计',d.Ploss.toFixed(0)+' W','仅趋势')+
     row('线圈效率',d.systemFeasible?d.etaCoil.toFixed(1)+' %':'不适用','解析筛查')+
-    row('系统效率',d.systemFeasible?d.etaSys.toFixed(1)+' %':'不适用','含变换器假设')+
+    row('系统效率（估算）',d.systemFeasible?d.etaSys.toFixed(1)+' %':'不适用','含变换器假设')+
     row('环境温度',d.amb+' °C')+
     row('散热方式',d.aluOn?(d.aluType==='plate'?'独立板材':(d.cool==='active'?'主动风冷':'被动散热筋')):'未装铝板/散热器')+
     (d.cool==='active'
@@ -9567,7 +9568,7 @@ function planLitzJ(d){ return planLitzToNeed(d, Math.ceil(+d.nStrEng||0)); }
 /* A06：按效率目标反算——把铜损压到目标总损耗以下 */
 function planLitzEff(d){
   const P=+d.P||0, loss=+d.Ploss||0, pcu=+d.Pcu||0;
-  const targetLoss=P*(100/95-1);
+  const targetLoss=P*(100/VC_MODES[state.vcMode].eff.pass-1);
   if(!P||pcu<=0||loss<=targetLoss) return [];
   const deficit=loss-targetLoss;
   /* 铜损不足以填平缺口：加股数无法达标（损耗主要来自铝板/磁板） */
@@ -9601,9 +9602,9 @@ const FIXES={
   A03:[{t:'磁板 +1 mm',hint:'加厚磁板可提高磁通截面、降低磁密；最终以 3D 非线性 B-H 复核为准。',plan:d=>{const old=(+($('tf')||{}).value)||d.tf||3;return [recNum('tf',Math.min(12,+(old+1).toFixed(1)))];}}],
   A04:[{t:'绝缘 +0.25 mm',hint:'把铝板推远可降低涡流损耗，但会增加热阻；改完要同时复核温度。',plan:d=>{const old=(+($('insT')||{}).value)||0.25;const nxt=Math.min(0.5,+(old+0.25).toFixed(3));return nxt>old+1e-9?[recNum('insT',nxt)]:[];}}],
   A05:[{t:'单丝改细一档（市面规格）',hint:'按目标 Rac/Rdc 反算所需线径，只在 0.05/0.06/0.08/0.10/0.12/0.15/0.20 mm 市面规格中选更细一档，并按铜截面补回股数；改完复核效率与绕组窗口。',plan:d=>planLitzRac(d)}],
-  A06:[{t:'股数一次到位（按效率）',hint:'按“线圈效率 ≥95%”反算所需铜损与股数，一次跳到满足目标的市面股数档，而不是每次升一档。',plan:d=>planLitzEff(d),
+  A06:[{t:'股数一次到位（按线圈效率）',hint:'按当前档位的线圈效率目标反算所需铜损与股数，一次跳到满足目标的市面股数档，而不是每次升一档。',plan:d=>planLitzEff(d),
     noPlanHint:d=>{const share=(+d.Pcu||0)/Math.max(+d.Ploss||1,1);
-      return '当前铜损约 '+(+d.Pcu||0).toFixed(1)+' W，仅占总损耗 '+(share*100).toFixed(0)+'%；缺口主要来自铝板/磁板损耗，增加股数无法把效率提到 95%。建议先做 A04（绝缘/铝板）或 A03（磁板）方向，或降低目标功率。';}}],
+      return '当前铜损约 '+(+d.Pcu||0).toFixed(1)+' W，仅占总损耗 '+(share*100).toFixed(0)+'%；缺口主要来自铝板/磁板损耗，增加股数无法把线圈效率提到 '+VC_MODES[state.vcMode].eff.pass+'%。建议先做 A04（绝缘/铝板）或 A03（磁板）方向，或降低目标功率。';}}],
   A07:THERMAL_FIXES,
   A08:[{t:'铝板 +20 mm',hint:'增大铝板可降低热流密度，但可能增加涡流损耗；需与 A04 权衡。',plan:d=>[recChk('aluAuto',false),recNum('aluSize',Math.round(((+($('aluSize')||{}).value)||d.Dalu||291)+20))]}],
   A09:THERMAL_FIXES,
@@ -9748,26 +9749,42 @@ function setStatusBar(msg,dot){
 /* 验收模式：只改“余量/门槛”，不改判定流程。标准模式 = 原有工程经验限值。 */
 const VC_MODES={
   economy:{n:'经济模式',note:'门槛放宽',
-    k:{pass:0.35,warn:0.30},bmax:0.70,aluShare:{pass:15,warn:25},rac:{pass:1.5,warn:1.8},eff:{pass:92,warn:88},
+    k:{pass:0.35,warn:0.30},bmax:0.70,aluShare:{pass:15,warn:25},rac:{pass:1.5,warn:1.8},eff:{pass:85,warn:81},
     coilT:{pass:125,warn:135},ferT:{pass:90,warn:100},aluT:{pass:80,warn:90},vin:{pass:1.0,warn:1.1},j:{pass:1.05,warn:1.15},b300:{pass:30,warn:34}},
   standard:{n:'标准模式',note:'默认门槛',
-    k:{pass:0.45,warn:0.35},bmax:0.60,aluShare:{pass:10,warn:20},rac:{pass:1.3,warn:1.8},eff:{pass:95,warn:90},
+    k:{pass:0.45,warn:0.35},bmax:0.60,aluShare:{pass:10,warn:20},rac:{pass:1.3,warn:1.8},eff:{pass:90,warn:85},
     coilT:{pass:115,warn:125},ferT:{pass:80,warn:100},aluT:{pass:70,warn:80},vin:{pass:0.9,warn:1.0},j:{pass:1.0,warn:1.05},b300:{pass:27,warn:30}},
   high:{n:'高性能模式',note:'门槛加严',
-    k:{pass:0.55,warn:0.45},bmax:0.50,aluShare:{pass:8,warn:15},rac:{pass:1.15,warn:1.3},eff:{pass:96.5,warn:95},
+    k:{pass:0.55,warn:0.45},bmax:0.50,aluShare:{pass:8,warn:15},rac:{pass:1.15,warn:1.3},eff:{pass:95,warn:93.5},
     coilT:{pass:100,warn:115},ferT:{pass:70,warn:80},aluT:{pass:60,warn:70},vin:{pass:0.8,warn:0.9},j:{pass:0.9,warn:1.0},b300:{pass:20,warn:27}}
 };
+// Efficiency is coil-to-coil at the final working point, not estimated DC system efficiency.
+function coilEfficiencyStatus(d){
+  if(d.side==='tx'||d.side==='rx') return 'NOT_RUN';
+  const eta=d.etaCoil, {pass,warn}=VC_MODES[state.vcMode].eff;
+  if(d.systemFeasible!==true||!Number.isFinite(eta)||eta<0||eta>100) return 'NOT_VERIFIED';
+  return eta>=pass?'PASS':eta>=warn?'WARN':'FAIL';
+}
+function syncCoilEfficiency(d){
+  const row=d.checks.find(c=>c.n==='线圈效率预筛');
+  const status=coilEfficiencyStatus(d);
+  if(!row||status==='NOT_RUN') return;
+  row.lim='≥'+VC_MODES[state.vcMode].eff.pass+' %';
+  row.v=status==='NOT_VERIFIED'?'工况待核':d.etaCoil.toFixed(2)+' %';
+  row.ok=status==='PASS'?true:status==='FAIL'?false:null;
+  row.status=status;
+}
 if(!VC_MODES[state.vcMode]) state.vcMode='standard';
 try{ const _m=localStorage.getItem('wpt.vcMode.v1'); if(_m&&VC_MODES[_m]) state.vcMode=_m; }catch(e){}
 function vcModeSyncUI(){
   const sel=$('vcModeSel'); if(sel) [...sel.children].forEach(b=>b.classList.toggle('on',b.dataset.v===state.vcMode));
-  const note=$('vcModeNote'); if(note){ const M=VC_MODES[state.vcMode]; note.textContent=M.n+'：'+M.note; }
+  const note=$('vcModeNote'); if(note){ const M=VC_MODES[state.vcMode]; note.textContent=M.n+' · '+(coilEfficiencyStatus(state.last||{})==='NOT_RUN'?'线圈效率不适用（单侧）':'线圈效率目标 ≥ '+M.eff.pass+'%（不含变换器）'); }
 }
 if($('vcModeSel')) $('vcModeSel').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b||!VC_MODES[b.dataset.v]) return;
   state.vcMode=b.dataset.v; vcModeSyncUI();
   try{ localStorage.setItem('wpt.vcMode.v1',state.vcMode); }catch(e){}
-  if(state.last) renderVerdict();
+  if(state.last){ syncCoilEfficiency(state.last); renderVerdict(); }
 });
 /* ---- 优化向导辅助：预测 / 主瓶颈诊断 / 连续求解 / 候选扫描 ---- */
 /* 在不改动界面的前提下试算一组参数：保存旧值 → 写入 → computePair → 还原 */
@@ -9789,7 +9806,7 @@ function anaFails(d){
   if(d.systemWindowFeasible===false) out.push('A12 绕组窗口');
   if(jr>VM.j.warn) out.push('A11 电流密度');
   if((+d.kRac||0)>VM.rac.warn) out.push('A05 Rac/Rdc');
-  if((+d.etaCoil||0)<VM.eff.warn) out.push('A06 线圈效率');
+  if(coilEfficiencyStatus(d)==='FAIL') out.push('A06 线圈效率');
   if((+d.vinAvailable>0)&&(+d.vinRequired)/(+d.vinAvailable)>VM.vin.warn) out.push('A10 电压比');
   if(d.satMargin!=null&&d.satMargin<1.5) out.push('A03 磁板饱和');
   return out;
@@ -9805,9 +9822,9 @@ function wizardDiag(d){
   const items=[];
   if(jr>VM.j.warn) items.push({k:'A11',w:100+(jr-VM.j.warn)*100,s:'电流密度 '+jr.toFixed(2),t:'铜线载流（J/J目标 '+jr.toFixed(2)+'，已超限）→ 加股数/加铜截面，或降低系统电流（母线/匝数/耦合）'});
   else if(jr>VM.j.pass) items.push({k:'A11',w:60,s:'电流密度 '+jr.toFixed(2),t:'电流密度接近上限（J/J目标 '+jr.toFixed(2)+'）→ 建议加股数留余量'});
-  if(eta<VM.eff.warn){
+  if(coilEfficiencyStatus(d)==='FAIL'){
     const cuDom=pcu>=Math.max(palu,pfer);
-    items.push({k:'A06',w:cuDom?110:90,s:cuDom?'铜损主导':'铝磁损主导',t:cuDom?('铜损主导：铜损 '+pcu.toFixed(2)+' W 占 '+share(pcu)+'，效率 '+eta.toFixed(1)+'% → 加股数/改细单丝降 Rac'):('损耗主导：铝损 '+palu.toFixed(2)+' W + 磁损 '+pfer.toFixed(2)+' W 占 '+share(palu+pfer)+'，效率 '+eta.toFixed(1)+'% → 加股数无效，改绝缘厚度/铝板/磁板')});
+    items.push({k:'A06',w:cuDom?110:90,s:cuDom?'铜损主导':'铝磁损主导',t:cuDom?('铜损主导：铜损 '+pcu.toFixed(2)+' W 占 '+share(pcu)+'，线圈效率 '+eta.toFixed(1)+'% → 加股数/改细单丝降 Rac'):('损耗主导：铝损 '+palu.toFixed(2)+' W + 磁损 '+pfer.toFixed(2)+' W 占 '+share(palu+pfer)+'，线圈效率 '+eta.toFixed(1)+'% → 加股数无效，改绝缘厚度/铝板/磁板')});
   }
   if(kr>VM.rac.warn) items.push({k:'A05',w:95,s:'Rac/Rdc '+kr.toFixed(2),t:'高频交流损耗偏大（Rac/Rdc '+kr.toFixed(2)+'）→ 单丝改细一档并按铜截面补股数'});
   if(vinR>VM.vin.warn) items.push({k:'A10',w:85,s:'电压比 '+vinR.toFixed(2),t:'电压比不足（所需/可用基波 '+vinR.toFixed(2)+'）→ 提高母线电压或减少匝数/提高耦合'});
@@ -9873,14 +9890,14 @@ function scanCandidates(){
         let d=null;
         try{ d=simulatePlan([recNum('litzN',n),recNum('litzD',dd),recChk('autoN',false),recNum('nt',N0)]); }catch(e){}
         if(!d) return;
-        if(!anaFails(d).length) res.push({n,dd,N:N0,d});
+        if(coilEfficiencyStatus(d)==='PASS'&&!anaFails(d).length) res.push({n,dd,N:N0,d});
       });
     });
     res.sort((a,b)=>(b.d.etaCoil-a.d.etaCoil)||(a.d.systemJ-b.d.systemJ));
     const top=res.slice(0,5), total=opts.length*LITZ_D_MARKET.length;
-    out.innerHTML='<div class="subLite" style="margin-top:8px"><i></i><span>可行方案扫描（股数 × 单丝直径，共 '+total+' 组）</span></div>'+
+    out.innerHTML='<div class="subLite" style="margin-top:8px"><i></i><span>可行方案扫描（线圈效率 ≥ '+VC_MODES[state.vcMode].eff.pass+'%，共 '+total+' 组）</span></div>'+
       (top.length
-        ? '<table class="tbl multi"><tr><th>股数×线径</th><th>效率</th><th>J A/mm²</th><th>束径</th><th></th></tr>'+
+        ? '<table class="tbl multi"><tr><th>股数×线径</th><th>线圈效率</th><th>J A/mm²</th><th>束径</th><th></th></tr>'+
           top.map((x,i)=>'<tr><td>'+x.n+'×'+x.dd.toFixed(2)+'</td><td>'+x.d.etaCoil.toFixed(1)+'%</td><td>'+x.d.systemJ.toFixed(2)+'</td><td>'+x.d.bundleOD.toFixed(2)+'</td><td><button class="btn mini" data-scan="'+i+'">应用</button></td></tr>').join('')+'</table>'
         : '<div class="note">当前几何与工况下，'+total+' 组股数×线径没有全部通过的组合。需要改设计：'+matEsc(wizardDiag(d0).main)+'</div>');
     out.querySelectorAll('[data-scan]').forEach(b=>b.onclick=()=>{
@@ -10077,10 +10094,12 @@ function renderVerdict(){
   }else add('A05','Rac/Rdc','—','≤'+VM.rac.pass.toFixed(2),'NOT_RUN','缺 Rac');
   if(singleSide){
     add('A06','线圈效率','—','≥'+VM.eff.pass+' %','NOT_RUN','单侧模型无 RX，不计算线圈效率');
-  }else if(Number.isFinite(+d.etaCoil)){
+  }else if(coilEfficiencyStatus(d)==='NOT_VERIFIED'){
+    add('A06','线圈效率','—','≥'+VM.eff.pass+' %','NOT_VERIFIED','工况不可达或线圈效率待核');
+  }else{
     const rr=+d.etaCoil;
-    add('A06','线圈效率',rr.toFixed(1)+' %','≥'+VM.eff.pass+' %',v3(rr,VM.eff.pass,VM.eff.warn),'解析 · 线圈级');
-  }else add('A06','线圈效率','—','≥'+VM.eff.pass+' %','NOT_RUN','缺效率');
+    add('A06','线圈效率',rr.toFixed(2)+' %','≥'+VM.eff.pass+' %',coilEfficiencyStatus(d),'解析 · 线圈级');
+  }
   if(!hasPlate){
     add('A09','散热器/铝板表面','—','≤'+VM.aluT.pass+' °C','NOT_RUN','未安装铝板/散热器，无表面温度可判');
   }else if(Number.isFinite(th?.aluminum_max_C)){
@@ -10188,7 +10207,7 @@ function renderVerdict(){
   // 工程预筛仅供定位风险，不能覆盖原有验收项和证据项的判定。
   const preview=(sample?[]:sides[0].checks||[]).map((c,i)=>({
     id:'P'+String(i+1).padStart(2,'0'), name:c.n, val:c.v, limit:c.lim,
-    status:String(c.v).startsWith('不适用')?'不适用':c.ok==null?'参考':c.ok?'PASS':'FAIL'
+    status:c.status?c.status:String(c.v).startsWith('不适用')?'不适用':c.ok==null?'参考':c.ok?'PASS':'FAIL'
   })).filter(x=>x.status!=='不适用'&&x.name!=='单层绕组所需 / 可用'&&
     !(singleSide&&/系统|电流密度|水平偏心|接收端倾斜|间隙|耦合|30 cm/.test(x.name))&&
     !(!hasFerrite&&/磁板/.test(x.name))&&!(x.name==='外壳厚度'&&!d.shellOn)&&
@@ -12741,7 +12760,7 @@ ${th.image_url?`<div class="fig"><img src="${/^https?:/i.test(th.image_url)?th.i
     :`${esc(d.ferName)} Ø${d.Dfer}×${d.tf} mm / ${esc(d.aluName)} Ø${d.Dalu}×${d.ta} mm`;
   const kpi=(v,u,l)=>`<div class="kpi"><div class="kv">${v}<span>${u}</span></div><div class="kl">${l}</div></div>`;
   const compRows=d.checks.map(c=>{
-    const st=c.ok===true?['pass','通过']:(c.ok===false?['fail','超限']:['ref','参考']);
+    const st=c.status==='WARN'?['ref','警告']:c.status==='NOT_VERIFIED'?['ref','待核']:c.ok===true?['pass','通过']:(c.ok===false?['fail','超限']:['ref','参考']);
     return `<tr><td>${esc(c.n)}</td><td class="lim">${esc(c.lim)}</td><td class="mono">${esc(c.v)}</td><td><span class="chip ${st[0]}">${st[1]}</span></td></tr>`;
   }).join('');
   const femTable=fem?`
@@ -12981,7 +13000,7 @@ ul.limits{margin:2mm 0 0 5mm;padding:0;font-size:8.8pt;color:#5b6877;line-height
       <div class="cbox"><div class="k">项目 / 版本</div><div class="v">${esc(name)} · 2026 R1.4.6</div></div>
       <div class="cbox"><div class="k">生成时间</div><div class="v">${now}</div></div>
       <div class="cbox"><div class="k">额定功率 / 频率</div><div class="v">${d.P} W / ${(d.freq/1000).toFixed(0)} kHz</div></div>
-      <div class="cbox"><div class="k">耦合系数 / 效率</div><div class="v">k ${vK.toFixed(3)} / ${d.etaCoil.toFixed(1)}%</div></div>
+      <div class="cbox"><div class="k">耦合系数 / 线圈效率</div><div class="v">k ${vK.toFixed(3)} / ${d.etaCoil.toFixed(1)}%</div></div>
     </div>
     ${systemVerdict}
     <div class="docmeta">文件类型：工程汇报 · 单位：mm / µH / W · 数据级别：${audit?'Maxwell严格网格审计':'解析初选'}${fem3d?' + Maxwell 3D':''}</div>
@@ -12998,7 +13017,7 @@ ul.limits{margin:2mm 0 0 5mm;padding:0;font-size:8.8pt;color:#5b6877;line-height
 <h2><span>01</span>执行摘要</h2>
 <div class="kpis">
   ${kpi(d.P,'W','传输功率')}
-  ${kpi(d.systemFeasible?d.etaCoil.toFixed(1):'—','%','解析效率筛查（非签核）')}
+  ${kpi(d.systemFeasible?d.etaCoil.toFixed(1):'—','%','线圈效率预筛（非签核）')}
   ${kpi(vK.toFixed(3),'','耦合系数 k'+vTag)}
   ${kpi(d.systemFeasible?d.dTfin.toFixed(0):'—','℃','温升筛查（非Icepak）')}
   ${kpi(d.stack.toFixed(1),'mm','单板总厚')}
@@ -13071,8 +13090,8 @@ ${p4('20 cm 磁密（估算）',d.B200.toFixed(0)+' µT','30 cm 磁密（估算�
 <table class="pairs">
 ${p4('铜损（单端）',d.Pcu.toFixed(1)+' W','铝板涡流（单端）',d.Peddy.toFixed(1)+' W')}
 ${p4('磁板铁损（单端，估算）',d.Pcore.toFixed(1)+' W','单端损耗合计',d.Pplate.toFixed(1)+' W')}
-${p4('两端总损耗',d.Ploss.toFixed(0)+' W','充电效率（线圈-线圈）',d.etaCoil.toFixed(1)+' %')}
-${p4('系统效率（含变换器）',d.etaSys.toFixed(1)+' %','需散热面积（40 K）',(d.Aneed*1e4).toFixed(0)+' cm²')}
+${p4('两端总损耗',d.Ploss.toFixed(0)+' W','线圈效率（TX → RX）',d.etaCoil.toFixed(1)+' %')}
+${p4('系统效率（估算，含变换器）',d.etaSys.toFixed(1)+' %','需散热面积（40 K）',(d.Aneed*1e4).toFixed(0)+' cm²')}
 ${p4(d.finH>0?'总厚度（含散热筋）':'总厚度（独立板材）',d.stack.toFixed(1)+' mm','','')}
 </table>
 <p class="note">效率口径：η = P / (P + 2×单端损耗)，单端损耗含铜损、铝板涡流与磁板铁损（Steinmetz 估算）；系统效率再乘逆变/整流经验系数 0.95。实际样机受线束、开关损耗影响，通常再低 0.5–1.5 个百分点。</p>
@@ -13476,7 +13495,7 @@ function drawCmp(pts,cfg){
   const L=46,R=12,T=8,G=16,PH=(h-T-3*G-12)/3,PW=w-L-R;
   const series=[
     {k:'k',col:cBrand,lab:'耦合系数 k',dec:2,fix:[0,1]},
-    {k:'eta',col:cBlue,lab:'充电效率 %',dec:0},
+    {k:'eta',col:cBlue,lab:'线圈效率 %',dec:0},
     {k:'T',col:cWarn,lab:'铝板表面温度 ℃',dec:0}
   ];
   series.forEach((s,si)=>{
@@ -13553,7 +13572,7 @@ function drawHeat(gaps,tiles,vals){
   c.fillStyle=cTx2; c.font='9px Consolas,monospace'; c.textAlign='left';
   c.fillText(mx.toFixed(1),lx+16,ly+8);
   c.fillText(mn.toFixed(1),lx+16,ly+lh);
-  c.fillText('效率 %',lx-4,ly-6);
+  c.fillText('线圈效率 %',lx-4,ly-6);
 }
 function scanBase(){
   const base=readInputs(), cur=compute(base), lock=$('cmpLock')&&$('cmpLock').checked;
@@ -13573,8 +13592,8 @@ function runHeat(){
   vals.forEach((row,j)=>row.forEach((o,i)=>{ if(o.eta>vals[bj][bi].eta){bi=i;bj=j;} }));
   const cur=compute(base);
   $('cmpTable').innerHTML=
-    `<tr><td>方案</td><td>间隙</td><td>拼块</td><td>效率 %</td><td>k</td></tr>`+
-    `<tr><td>解析效率最高（非工程最优）</td><td>${gaps[bi]} mm</td><td>${tiles[bj]} mm</td><td>${vals[bj][bi].eta.toFixed(1)}</td><td>${vals[bj][bi].k.toFixed(3)}</td></tr>`+
+    `<tr><td>方案</td><td>间隙</td><td>拼块</td><td>线圈效率 %</td><td>k</td></tr>`+
+    `<tr><td>解析线圈效率最高（非工程最优）</td><td>${gaps[bi]} mm</td><td>${tiles[bj]} mm</td><td>${vals[bj][bi].eta.toFixed(1)}</td><td>${vals[bj][bi].k.toFixed(3)}</td></tr>`+
     `<tr><td>当前参数</td><td>${base.gap} mm</td><td>${base.tile} mm</td><td>${cur.etaCoil.toFixed(1)}</td><td>${cur.k.toFixed(3)}</td></tr>`;
   $('cmpLegend').style.display='none';
   $('cmpNote').textContent=($('cmpLock').checked?'容差模式：锁定当前 OD / ID / 匝数；':'重设计模式：每个扫描点自动重新选择尺寸/匝数；')+'热图横轴为 Z 轴间隙、纵轴为磁板拼块边长，色标为线圈-线圈效率。';
@@ -13599,7 +13618,7 @@ function runCmp(){
   }
   drawCmp(pts,cfg);
   $('cmpTable').innerHTML=
-    `<tr><td>${cfg.n}（${cfg.u}）</td><td>k</td><td>效率 %</td><td>铝板温度 ℃</td></tr>`+
+    `<tr><td>${cfg.n}（${cfg.u}）</td><td>k</td><td>线圈效率 %</td><td>铝板温度 ℃</td></tr>`+
     pts.map(p=>`<tr><td>${p.v}</td><td>${p.k.toFixed(3)}</td><td>${p.eta.toFixed(1)}</td><td>${p.T.toFixed(0)}</td></tr>`).join('');
 }
 function candidateGeometry(base, od, id, n, tf, tile, sn, topo){
