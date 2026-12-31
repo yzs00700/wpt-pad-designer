@@ -15,6 +15,18 @@ import wpt_launcher as L  # noqa: E402
 
 
 class SplashContentTests(unittest.TestCase):
+    def test_two_coils_share_one_open_spiral_with_distinct_pads(self):
+        path = L._splash_winding_path()
+        self.assertEqual(path.upper().count("M"), 1)
+        self.assertNotIn("Z", path.upper())
+        self.assertTrue(path.startswith("M86 -56 "))
+        self.assertTrue(path.endswith("20 8 H4"))
+        self.assertEqual(path.count(" A"), 4 * 8)
+        html = L._desktop_loading_html()
+        self.assertEqual(html.count('<use href="#coil"'), 2)
+        self.assertIn(f'<path d="{path}"/>', html)
+        self.assertNotIn("<rect ", html)
+
     def test_splash_has_no_long_english_tagline(self):
         html = L._desktop_loading_html()
         self.assertNotIn("Wireless Power Transfer", html)
@@ -25,15 +37,33 @@ class SplashContentTests(unittest.TestCase):
         self.assertIn("支持 ANSYS AEDT 2025 R2", html)
         self.assertNotIn("未安装", html)
 
-    def test_version_sits_right_after_chinese_name(self):
+    def test_chinese_name_and_build_version(self):
+        from unittest.mock import patch
+        with patch.object(L, "DISPLAY_VERSION", "2026 TEST"):
+            html = L._desktop_loading_html()
+        self.assertIn('<div class="cn">无线充电设计器</div>', html)
+        self.assertNotIn('无线充设计器', html)
+        self.assertIn('<span class="ver">2026 TEST</span>', html)
+        self.assertLess(html.index('class="cn"'), html.index('class="meta"'))
+        self.assertLess(html.index('class="support"'), html.index('class="ver"'))
+
+    def test_restart_escapes_text_and_omits_initial_timeout(self):
+        html = L._desktop_loading_html("A <B> & $hint", "<img>")
+        self.assertIn("A &lt;B&gt; &amp; $hint", html)
+        self.assertIn("&lt;img&gt;", html)
+        self.assertNotIn("首次启动", L._desktop_loading_html("重启"))
+
+    def test_logo_fallback_and_reduced_motion(self):
+        from unittest.mock import patch
+        with patch.object(L, "_brand_data_uri", return_value=""):
+            html = L._desktop_loading_html()
+        self.assertIn('class="logo fallback"', html)
+        self.assertIn("prefers-reduced-motion:reduce", html)
+
+    def test_splash_default_status(self):
         html = L._desktop_loading_html()
-        self.assertIn(f'<span class="ver">{L.DISPLAY_VERSION}</span>', html)
-        cn = html.index('class="cn"')
-        ver = html.index('class="ver"')
-        sup = html.index('class="support"')
-        self.assertLess(cn, ver)
-        self.assertLess(ver, sup)
-        self.assertIn(".ver{margin-left:10px;font-size:10px", html)
+        self.assertIn(f"首次启动最长约 {L.START_TIMEOUT_S:g} 秒", html)
+        self.assertIn("正在检测 AEDT 并启动桥接", html)
 
     def test_splash_status_is_replaceable(self):
         html = L._desktop_loading_html("桥接已停止，正在自动重启…")
@@ -42,17 +72,12 @@ class SplashContentTests(unittest.TestCase):
         self.assertNotIn("__HINT__", html)
         self.assertNotIn("__LOGO__", html)
 
-    def test_splash_uses_one_grid_column(self):
+    def test_splash_has_shared_edges_and_status_region(self):
         html = L._desktop_loading_html()
-        self.assertIn(".box{width:300px", html)
-        # every block shares the column edges: full-width rule and progress bar
-        self.assertIn(".rule{margin-top:10px;height:1px;width:100%", html)
-        self.assertIn(".b{margin-top:8px;width:100%", html)
-        # status row is a two-line column, compact line spacing
-        self.assertIn('<div class="row"><span class="l">', html)
-        self.assertIn('<span class="r">首次启动最长约 180 秒</span>', html)
-        self.assertIn(".row{display:flex;flex-direction:column", html)
-        self.assertIn("line-height:1.3", html)
+        self.assertIn('<main class="box">', html)
+        self.assertIn('<div class="row" role="status">', html)
+        self.assertIn('<div class="b" aria-hidden="true">', html)
+        self.assertIn("justify-content:space-between", html)
 
     def test_splash_has_no_capsule_support_badge(self):
         html = L._desktop_loading_html()

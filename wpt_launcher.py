@@ -473,7 +473,7 @@ def _app_menu(data_dir: Path, window):
             import ctypes
             ctypes.windll.user32.MessageBoxW(
                 0,
-                "WPT Pad 2026 R1.4.6\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
+                f"WPT Pad {DISPLAY_VERSION}\n无线充电设计器\n\n支持 ANSYS AEDT 2025 R2\n"
                 "未安装 AEDT 时可使用本地解析计算。",
                 "关于 WPT Pad", 0x40)
         except Exception:
@@ -705,7 +705,7 @@ def _expose_native_ui(window, data_dir: Path) -> None:
             import ctypes
             ctypes.windll.user32.MessageBoxW(
                 0,
-                "WPT Pad 2026 R1.4.6\n无线充设计器\n\n支持 ANSYS AEDT 2025 R2\n"
+                f"WPT Pad {DISPLAY_VERSION}\n无线充电设计器\n\n支持 ANSYS AEDT 2025 R2\n"
                 "未安装 AEDT 时可使用本地解析计算。",
                 "关于 WPT Pad", 0x40)
         except Exception:
@@ -1008,56 +1008,104 @@ def _brand_data_uri() -> str:
         return ""
 
 
-def _desktop_loading_html(status: str | None = None, hint: str | None = None) -> str:
-    """Branded start page.
+def _splash_winding_path() -> str:
+    """An open, rounded square spiral from the outer pad to the inner pad."""
+    path = ["M86 -56 H82 Q76 -56 76 -50"]
+    pitch = 6
+    for turn in range(8):
+        side = 76 - pitch * turn
+        radius = 24 - 2 * turn
+        tangent = side - radius
+        # Step inward before the fourth corner. The next turn continues on
+        # that same vertical, without closing a loop or crossing the feed.
+        right = side - pitch
+        arc = f"A{radius} {radius} 0 0 1"
+        path.extend((
+            f"V{tangent} {arc} {tangent} {side}",
+            f"H{-tangent} {arc} {-side} {tangent}",
+            f"V{-tangent} {arc} {-tangent} {-side}",
+            f"H{right-radius} {arc} {right} {-tangent}",
+        ))
+    path.append("V0 Q28 8 20 8 H4")
+    return " ".join(path)
 
-    Layout rules: one 380px column, every block spans the same left/right edge,
-    spacing follows a 4px scale (28 / 10 / 26 / 22 / 26 / 12).
-    """
+
+def _desktop_loading_html(status: str | None = None, hint: str | None = None) -> str:
+    """One layout for the frozen splash, WebView startup and bridge restarts."""
+    from html import escape
+    from string import Template
+
     uri = _brand_data_uri()
-    logo = ('<img class="logo" src="' + uri + '" alt="WPT Pad">') if uri else '<div class="logoFallback">⚡</div>'
-    html = """<!doctype html><html><head><meta charset="utf-8">
+    logo = (f'<img class="logo" src="{uri}" alt="">' if uri else
+            '<span class="logo fallback" aria-hidden="true">⚡</span>')
+    page = Template("""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 *{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;padding:32px;background:radial-gradient(900px 620px at 50% 42%,#12251d 0%,#0e1a16 62%,#0b1512 100%);
-color:#d6e4dc;font-family:'Microsoft YaHei UI','Segoe UI',sans-serif;display:flex;align-items:center;
-justify-content:center;overflow:hidden}
-.box{width:300px;max-width:100%;margin:0 auto;display:flex;flex-direction:column;align-items:stretch;text-align:center}
-.logoWrap{position:relative;width:124px;height:124px;margin:0 auto 10px;display:grid;place-items:center}
-.logo{width:112px;height:112px;object-fit:contain;border-radius:28px;position:relative;z-index:2;
-animation:float 3.2s ease-in-out infinite;box-shadow:0 16px 44px rgba(0,0,0,.38),0 0 0 1px rgba(39,192,138,.18)}
-.logoFallback{font-size:64px;line-height:112px;width:112px;height:112px;border-radius:28px;background:#16271f;
-position:relative;z-index:2;animation:float 3.2s ease-in-out infinite}
-.logoWrap:after{content:"";position:absolute;inset:0;border-radius:32px;border:1px solid rgba(39,192,138,.5);
-animation:framePulse 3.2s ease-out infinite;pointer-events:none}
-.en{font-size:32px;font-weight:800;letter-spacing:.8px;line-height:1.15}
-.cn{margin-top:10px;font-size:15px;font-weight:600;color:#cfe8dd;letter-spacing:3px;line-height:1.2}
-.ver{margin-left:10px;font-size:10px;font-weight:500;color:#7fa596;letter-spacing:1.2px}
-.rule{margin-top:10px;height:1px;width:100%;background:linear-gradient(90deg,transparent,rgba(39,192,138,.38),transparent)}
-.support{margin-top:8px;font-size:12px;line-height:1.3;color:#8fb3a5;letter-spacing:.6px}
-.row{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;margin-top:8px;
-font-size:11.5px;line-height:1.3;color:#8fb3a5}
-.row .l{text-align:center;white-space:nowrap}
-.row .r{text-align:center;color:#6f9485;white-space:nowrap;font-size:10.5px}
-.b{margin-top:8px;width:100%;height:3px;background:#20342b;border-radius:2px;overflow:hidden}
-.b i{display:block;width:40%;height:100%;background:#27c08a;animation:m 1.4s ease-in-out infinite}
-@keyframes m{0%{margin-left:-40%}100%{margin-left:100%}}
-@keyframes float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.02)}}
-@keyframes framePulse{0%{transform:scale(.98);opacity:.7}100%{transform:scale(1.14);opacity:0}}
-</style></head><body><div class="box">
-<div class="logoWrap">__LOGO__</div>
-<div class="en">WPT Pad</div>
-<div class="cn">无线充设计器<span class="ver">2026 R1.4.6</span></div>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#081719;
+color:#f2faf8;font:14px/1.5 'Segoe UI','Microsoft YaHei UI',sans-serif}
+.box{position:relative;isolation:isolate;width:min(640px,100%);padding:48px;
+background:radial-gradient(ellipse at 81% 17%,#164347 0%,transparent 51%),
+linear-gradient(122deg,#11282f,#0a1e22 70%,#0a2325);overflow:hidden}
+.art{position:absolute;z-index:-1;top:0;right:0;width:315px;height:205px;pointer-events:none}
+header{height:100px;display:flex;gap:22px;align-items:center}
+.logo{width:88px;height:88px;border-radius:22px;box-shadow:0 8px 24px #0003,0 0 0 1px #ffffff12}
+.fallback{display:grid;place-items:center;background:#142535;font-size:44px;color:#ffd167}
+.en{margin:0;font-size:40px;line-height:48px;font-weight:700;letter-spacing:-1px}
+.cn{font:500 19px/32px 'Microsoft YaHei UI',sans-serif;letter-spacing:3px;color:#d2e9e7}
+.meta,.row{display:flex;align-items:center;justify-content:space-between;gap:8px 20px;flex-wrap:wrap}
+.meta{margin-top:43px;color:#b1cbcb;line-height:24px}
+.ver{font-variant-numeric:tabular-nums;color:#d6e9e9;letter-spacing:.6px;font-weight:600}
+.rule{margin:20px 0 32px;border-top:1px solid #b6f0f029}
+.row{line-height:24px;overflow-wrap:anywhere}
+.l{font-weight:500;font-size:15px}
+.r{color:#9ebbbb;font-size:13px}
+.r:empty{display:none}
+.b{margin-top:16px;width:100%;height:4px;background:#25454a;border-radius:3px;overflow:hidden}
+.b i{display:block;width:39%;height:100%;background:linear-gradient(90deg,#23ba9c,#78f7d8);
+border-radius:3px;animation:scan 1.65s ease-in-out infinite alternate}
+@keyframes scan{to{transform:translateX(156%)}}
+@media(prefers-reduced-motion:reduce){.b i{animation:none}}
+@media(min-width:681px) and (min-height:401px){
+.box{border-radius:18px;box-shadow:0 20px 80px #0004,0 0 0 1px #a0dacf20}}
+@media(max-width:609px){.box{padding:34px 28px}.art{width:42%;height:auto;top:14px}
+.logo{width:70px;height:70px;border-radius:18px}header{gap:16px}.en{font-size:34px}.cn{font-size:17px}}
+@media(max-width:489px){.art{display:none}.meta,.row{flex-direction:column;align-items:flex-start;gap:3px}
+.meta{margin-top:24px}.rule{margin:18px 0}.box{padding:24px}.cn{letter-spacing:1px}}
+@media(max-height:400px){.box:has(.r:empty) .rule{margin:12px 0 16px}}
+@media(max-height:340px){.box{padding-top:16px;padding-bottom:16px}.rule{margin:12px 0}
+.meta{margin-top:16px}.art{height:142px;width:auto}}
+</style></head><body><main class="box">
+<svg class="art" viewBox="0 0 315 205" fill="none" aria-hidden="true">
+<defs>
+ <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse">
+ <circle cx="7" cy="7" r=".85" fill="#a4f6dc" opacity=".23"/></pattern>
+ <linearGradient id="fade" x1="0" x2="0" y1="0" y2="1">
+ <stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+ <mask id="wash"><path fill="url(#fade)" d="M0 0h315v205H0z"/></mask>
+ <linearGradient id="copper" x1="0" x2="1" y1="1" y2="0">
+ <stop stop-color="#d89045"/><stop offset=".46" stop-color="#ffce83"/><stop offset="1" stop-color="#c98543"/></linearGradient>
+ <g id="coil" stroke-width="1.8" stroke-linecap="round">
+   <path d="$winding"/>
+   <g fill="currentColor" stroke="none"><circle cx="86" cy="-56" r="3.9"/><circle cx="4" cy="8" r="3.9"/></g>
+ </g>
+</defs>
+<path fill="url(#dots)" mask="url(#wash)" d="M0 0h315v205H0z"/>
+<g transform="translate(162 56)">
+ <g stroke="#8ddad2" stroke-dasharray="3 5" opacity=".54">
+ <path d="M-99 0v86M99 0v86M0 -40v86M0 40v86"/></g>
+ <use href="#coil" color="#80ffe0" stroke="#4de1c4" opacity=".85" transform="matrix(.72 .29 -.72 .29 0 86)"/>
+ <use href="#coil" color="#ffcf82" stroke="url(#copper)" transform="matrix(.72 .29 -.72 .29 0 0)"/>
+</g></svg>
+<header>$logo<div><h1 class="en">WPT Pad</h1><div class="cn">无线充电设计器</div></div></header>
+<div class="meta"><div class="support">支持 ANSYS AEDT 2025 R2</div><span class="ver">$version</span></div>
 <div class="rule"></div>
-<div class="support">支持 ANSYS AEDT 2025 R2</div>
-<div class="row"><span class="l">__STATUS__</span><span class="r">__HINT__</span></div>
-<div class="b"><i></i></div></div></body></html>"""
-    left = status or "正在检测 AEDT 并启动桥接…"
-    right = hint if hint is not None else ("" if status else "首次启动最长约 180 秒")
-    return (html.replace("__LOGO__", logo)
-                .replace("__STATUS__", left)
-                .replace("__HINT__", right))
+<div class="row" role="status"><span class="l">$status</span><span class="r">$hint</span></div>
+<div class="b" aria-hidden="true"><i></i></div></main></body></html>""")
+    if hint is None:
+        hint = "" if status else f"首次启动最长约 {START_TIMEOUT_S:g} 秒"
+    return page.substitute(logo=logo, winding=_splash_winding_path(), version=escape(DISPLAY_VERSION),
+                           status=escape(status or "正在检测 AEDT 并启动桥接…"), hint=escape(hint))
 
 
 def _desktop_error_html(msg: str, data_dir: Path) -> str:
